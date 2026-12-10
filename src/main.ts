@@ -3,7 +3,7 @@ import { GENERALS, MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
 import { mountBoard } from './board';
 import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
-import { portraitSvg } from './portraits';
+import { portraitHtml } from './portraits';
 import { auth, ensureSignedIn } from './firebase';
 
 const app = document.getElementById('app')!;
@@ -63,10 +63,12 @@ function home() {
         <h4>ขุนพล</h4>
         <div class="gallery">${Object.entries(GENERALS)
           .map(
-            ([key, g]) => `<div class="g-card">${portraitSvg(key)}
+            ([key, g]) => `<div class="g-card">${portraitHtml(key)}
               <div><b>${esc(g.name)}</b> <small>${g.hp} พลัง</small><br><span class="g-skill">${esc(g.skillName)}</span>: ${esc(g.skillText)}</div></div>`,
           )
           .join('')}</div>
+        <p class="sub credits">ภาพขุนพล: ภาพวาดจีนโบราณสมัยหมิงและชิง (สาธารณสมบัติ) จาก Wikimedia Commons —
+          <a href="${import.meta.env.BASE_URL}portraits/CREDITS.md" target="_blank" rel="noopener">ดูที่มาของแต่ละภาพ</a></p>
       </details>
     </div>`;
 

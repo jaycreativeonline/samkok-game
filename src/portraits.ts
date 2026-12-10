@@ -228,6 +228,26 @@ function extra(l: Look): string {
 
 let counter = 0;
 
+/**
+ * Public-domain Ming/Qing portraits (see public/portraits/CREDITS.md).
+ * `pos` is the CSS object-position used to frame the face.
+ */
+export const PHOTO_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(
+  ['liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun', 'caocao', 'sunquan', 'lubu', 'diaochan'].map((k) => [
+    k,
+    { src: `${import.meta.env.BASE_URL}portraits/${k}.jpg`, pos: '50% 0%' },
+  ]),
+);
+
+/** A portrait for a general: the historical picture if we have one, otherwise the drawn SVG. */
+export function portraitHtml(general: string): string {
+  const photo = PHOTO_PORTRAITS[general];
+  if (photo) {
+    return `<img class="portrait photo" src="${photo.src}" style="object-position:${photo.pos}" alt="" loading="lazy" draggable="false">`;
+  }
+  return portraitSvg(general);
+}
+
 /** Returns an <svg> string for a general (key from GENERALS). */
 export function portraitSvg(general: string): string {
   const l = LOOKS[general];
