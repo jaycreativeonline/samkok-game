@@ -16,6 +16,7 @@ import {
 } from '../shared/engine';
 import type { GameClient } from './clients';
 import { esc, toast } from './dom';
+import { portraitSvg } from './portraits';
 
 const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const KINGDOM_CLASS: Record<string, string> = { shu: 'k-shu', wei: 'k-wei', wu: 'k-wu', qun: 'k-qun' };
@@ -181,6 +182,8 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   return `
     <div class="player ${KINGDOM_CLASS[g.kingdom]} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
+      <div class="p-portrait" title="${esc(g.name)} — ${esc(g.skillName)}: ${esc(g.skillText)}">${portraitSvg(p.general)}</div>
+      <div class="p-body">
       <div class="p-head">
         <span class="p-name">${esc(p.name)}${p.isBot ? ' 🤖' : ''}</span>
         ${role ? `<span class="role-chip role-${role}">${ROLE_NAMES[role]}</span>` : ''}
@@ -194,6 +197,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${isPrompted ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       <div class="p-equip">${equip.map((c) => `<span class="eq" title="${esc(CARD_DEFS[c.def].text)}">${esc(CARD_DEFS[c.def].name)}</span>`).join('')}</div>
+      </div>
       ${p.alive ? '' : '<div class="dead-mark">สิ้นชีพ</div>'}
     </div>`;
 }
@@ -250,7 +254,7 @@ function overlay(v: PlayerView) {
         <h2>${won ? '🎉 คุณชนะ!' : 'คุณแพ้'}</h2>
         <p>${WINNER_TEXT[v.winner!]}</p>
         <ul class="final">${v.players
-          .map((p) => `<li>${esc(p.name)} — ${esc(GENERALS[p.general].name)} — <b>${p.role ? ROLE_NAMES[p.role] : ''}</b></li>`)
+          .map((p) => `<li><span class="final-portrait">${portraitSvg(p.general)}</span>${esc(p.name)} — ${esc(GENERALS[p.general].name)} — <b>${p.role ? ROLE_NAMES[p.role] : ''}</b></li>`)
           .join('')}</ul>
         <button class="btn" data-act="leave">กลับหน้าแรก</button>
       </div>

@@ -3,6 +3,7 @@ import { GENERALS, MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
 import { mountBoard } from './board';
 import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
+import { portraitSvg } from './portraits';
 import { auth, ensureSignedIn } from './firebase';
 
 const app = document.getElementById('app')!;
@@ -60,9 +61,12 @@ function home() {
           <li>พลังหมดแล้วยังรอดได้ ถ้ามีคนใช้ยาวิเศษช่วย</li>
         </ul>
         <h4>ขุนพล</h4>
-        <ul>${Object.values(GENERALS)
-          .map((g) => `<li><b>${esc(g.name)}</b> (${g.hp} พลัง) — ${esc(g.skillName)}: ${esc(g.skillText)}</li>`)
-          .join('')}</ul>
+        <div class="gallery">${Object.entries(GENERALS)
+          .map(
+            ([key, g]) => `<div class="g-card">${portraitSvg(key)}
+              <div><b>${esc(g.name)}</b> <small>${g.hp} พลัง</small><br><span class="g-skill">${esc(g.skillName)}</span>: ${esc(g.skillText)}</div></div>`,
+          )
+          .join('')}</div>
       </details>
     </div>`;
 
