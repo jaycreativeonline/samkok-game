@@ -34,22 +34,29 @@ export interface PublicView {
 export interface PrivateView {
   hand: Card[];
   role: Role;
+  /** Generals you may choose from, while it's your turn to pick. */
+  pickOptions: string[];
+  /** Your own general, even while others' picks are still hidden. */
+  general: string;
 }
 
 export interface PlayerView extends PublicView {
   you: string;
   hand: Card[];
   myRole: Role;
+  pickOptions: string[];
 }
 
 export function publicView(s: GameState): PublicView {
   const over = s.phase === 'over';
+  const picking = s.phase === 'pick';
   return {
     players: s.players.map((p) => ({
       id: p.id,
       name: p.name,
       seat: p.seat,
-      general: p.general,
+      // While picking, only the ruler's choice is public.
+      general: picking && p.role !== 'ruler' ? '' : p.general,
       hp: p.hp,
       maxHp: p.maxHp,
       handCount: p.hand.length,
@@ -75,11 +82,13 @@ export function publicView(s: GameState): PublicView {
 
 export function privateView(s: GameState, playerId: string): PrivateView {
   const p = s.players.find((x) => x.id === playerId)!;
-  return { hand: p.hand, role: p.role };
+  const myPick = s.prompt?.kind === 'pick' && s.prompt.player === playerId;
+  return { hand: p.hand, role: p.role, pickOptions: myPick ? s.pickOptions : [], general: p.general };
 }
 
 export function combineView(pub: PublicView, priv: PrivateView, you: string): PlayerView {
-  return { ...pub, you, hand: priv.hand, myRole: priv.role };
+  const players = pub.players.map((p) => (p.id === you && !p.general ? { ...p, general: priv.general } : p));
+  return { ...pub, players, you, hand: priv.hand, myRole: priv.role, pickOptions: priv.pickOptions ?? [] };
 }
 
 export function playerView(s: GameState, playerId: string): PlayerView {

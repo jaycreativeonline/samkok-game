@@ -11,6 +11,7 @@ import { publicView } from './view';
 export function botAction(s: GameState, botId: string): Action {
   if (currentActor(s) !== botId) throw new Error('not bot turn');
   const me = getPlayer(s, botId);
+  if (s.prompt?.kind === 'pick') return { type: 'pick', general: choosePick(s.pickOptions) };
   if (s.prompt) return answerPrompt(s, me);
   return playTurn(s, me);
 }
@@ -46,6 +47,12 @@ function attitude(s: GameState, me: Player, other: Player): number {
       return 5;
     }
   }
+}
+
+/** Bots prefer sturdier generals with strong skills. */
+const PICK_ORDER = ['caocao', 'zhaoyun', 'guanyu', 'zhangfei', 'lubu', 'liubei', 'sunquan', 'zhugeliang', 'diaochan'];
+function choosePick(options: string[]): string {
+  return [...options].sort((a, b) => PICK_ORDER.indexOf(a) - PICK_ORDER.indexOf(b))[0];
 }
 
 function answerPrompt(s: GameState, me: Player): Action {

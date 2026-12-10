@@ -27,13 +27,17 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let selected: number | null = null;
   let discardSel = new Set<number>();
   let busy = false;
+  // Online moves are confirmed before the new state arrives; ignore clicks until it does.
+  let waitSeq: number | null = null;
   let lastPromptKey = '';
 
   const send = async (action: Parameters<GameClient['send']>[0]) => {
-    if (busy) return;
+    if (busy || (waitSeq !== null && view?.seq === waitSeq)) return;
     busy = true;
+    const before = view?.seq ?? null;
     try {
       await client.send(action);
+      if (view && view.seq === before) waitSeq = before;
       selected = null;
       discardSel = new Set();
     } catch (e) {
@@ -46,6 +50,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
   client.subscribe((v) => {
     view = v;
+    if (waitSeq !== null && v.seq !== waitSeq) waitSeq = null;
     const key = `${v.seq}:${v.prompt?.player}:${v.prompt?.kind}`;
     if (key !== lastPromptKey) {
       lastPromptKey = key;
@@ -58,6 +63,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || !view) return;
+    if (waitSeq !== null && view.seq === waitSeq && el.dataset.act !== 'leave') return;
     const act = el.dataset.act!;
     const v = view;
     const me = v.players.find((p) => p.id === v.you)!;
@@ -102,6 +108,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       send({ type: 'play', cardId: selected, target: el.dataset.id! });
       return;
     }
+    if (act === 'pick') {
+      send({ type: 'pick', general: el.dataset.general! });
+      return;
+    }
     if (act === 'pass') send({ type: 'respond', cardIds: [] });
     if (act === 'discard') send({ type: 'respond', cardIds: [...discardSel] });
     if (act === 'end') send({ type: 'endPlay' });
@@ -117,6 +127,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     const v = view;
+    if (v.phase === 'pick') {
+      root.innerHTML = pickScreen(v);
+      return;
+    }
     const me = v.players.find((p) => p.id === v.you)!;
     const n = v.players.length;
     const others = Array.from({ length: n - 1 }, (_, i) => v.players[(me.seat + 1 + i) % n]);
@@ -154,6 +168,56 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   }
 
   render();
+}
+
+const KINGDOM_NAME: Record<string, string> = { shu: 'จ๊ก', wei: 'วุย', wu: 'ง่อ', qun: 'อิสระ' };
+
+function pickScreen(v: PlayerView): string {
+  const picker = v.prompt ? v.players.find((p) => p.id === v.prompt!.player) : undefined;
+  const myTurn = v.prompt?.player === v.you;
+  const rulerBonus = v.myRole === 'ruler' && v.players.length >= 5;
+  return `
+    <header class="topbar">
+      <div><b>เลือกขุนพล</b></div>
+      <div class="role-badge role-${v.myRole}">บทบาทของคุณ: ${ROLE_NAMES[v.myRole]}</div>
+      <button class="btn small ghost" data-act="leave">ออก</button>
+    </header>
+    <div class="pick">
+      <div class="status">${
+        myTurn
+          ? `<b class="alert">${esc(v.prompt!.reason)}</b>`
+          : `รอ <b>${esc(picker?.name ?? '')}</b> เลือกขุนพล…`
+      }</div>
+      ${
+        myTurn
+          ? `<div class="pick-options">${v.pickOptions
+              .map((key) => {
+                const g = GENERALS[key];
+                return `<button class="pick-card ${KINGDOM_CLASS[g.kingdom]}" data-act="pick" data-general="${esc(key)}">
+                  ${portraitSvg(key)}
+                  <div class="pick-info">
+                    <div class="pick-name">${esc(g.name)} <small>${KINGDOM_NAME[g.kingdom]}</small></div>
+                    <div>${'●'.repeat(g.hp)}${rulerBonus ? '<span class="bonus">●</span>' : ''} <small>${g.hp + (rulerBonus ? 1 : 0)} พลัง</small></div>
+                    <div><span class="g-skill">${esc(g.skillName)}</span>: ${esc(g.skillText)}</div>
+                  </div>
+                </button>`;
+              })
+              .join('')}</div>`
+          : ''
+      }
+      <ol class="pick-order">${v.players
+        .map((p, i) => {
+          const done = i < v.current;
+          const now = i === v.current;
+          const g = p.general ? GENERALS[p.general] : null;
+          return `<li class="${now ? 'now' : ''}">
+            <span>${esc(p.name)}${p.isBot ? ' 🤖' : ''}${p.id === v.you ? ' (คุณ)' : ''}</span>
+            ${p.role ? `<span class="role-chip role-${p.role}">${ROLE_NAMES[p.role]}</span>` : ''}
+            <span class="pick-state">${g ? esc(g.name) : done ? '✓ เลือกแล้ว' : now ? 'กำลังเลือก…' : 'รอ'}</span>
+          </li>`;
+        })
+        .join('')}</ol>
+    </div>`;
 }
 
 function errorText(e: unknown): string {

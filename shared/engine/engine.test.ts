@@ -8,6 +8,7 @@ import { playerView, publicView } from './view';
 const seats = (n: number): SeatInfo[] =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
 
+const NO_PICK = { pickGenerals: false };
 let nextId = 1000;
 const card = (def: string, suit: Card['suit'] = 'spade'): Card => ({ id: nextId++, def, suit, rank: 5 });
 
@@ -34,7 +35,7 @@ function playOut(seed: number, n: number, maxSteps = 5000) {
 
 describe('setup', () => {
   it('deals roles, generals and 4 cards (+ first draw) to everyone', () => {
-    const s = createGame(seats(5), 42);
+    const s = createGame(seats(5), 42, NO_PICK);
     expect(s.players).toHaveLength(5);
     expect(s.players[0].role).toBe('ruler');
     const roles = s.players.map((p) => p.role).sort();
@@ -54,9 +55,59 @@ describe('setup', () => {
   });
 });
 
+describe('picking generals', () => {
+  it('ruler picks first from 4 public-facing options, others from 3 hidden ones', () => {
+    let s = createGame(seats(5), 21);
+    expect(s.phase).toBe('pick');
+    expect(s.prompt).toMatchObject({ player: s.players[0].id, kind: 'pick' });
+    expect(s.players.every((p) => p.hand.length === 0)).toBe(true);
+    const ruler = s.players[0];
+    const rulerView = playerView(s, ruler.id);
+    expect(rulerView.pickOptions).toHaveLength(4);
+    expect(playerView(s, s.players[1].id).pickOptions).toEqual([]);
+    expect(JSON.stringify(publicView(s))).not.toContain(rulerView.pickOptions[1]);
+
+    expect(() => applyAction(s, ruler.id, { type: 'pick', general: 'nope' })).toThrow(GameError);
+    expect(() => applyAction(s, ruler.id, { type: 'endPlay' })).toThrow(GameError);
+    s = applyAction(s, ruler.id, { type: 'pick', general: rulerView.pickOptions[2] });
+    expect(publicView(s).players[0].general).toBe(rulerView.pickOptions[2]);
+
+    const second = s.players[1];
+    expect(s.prompt).toMatchObject({ player: second.id, kind: 'pick' });
+    const opts = playerView(s, second.id).pickOptions;
+    expect(opts).toHaveLength(3);
+    expect(opts).not.toContain(rulerView.pickOptions[2]);
+    s = applyAction(s, second.id, { type: 'pick', general: opts[0] });
+    // others can't see a non-ruler's pick yet, but the picker can
+    expect(publicView(s).players[1].general).toBe('');
+    expect(playerView(s, second.id).players[1].general).toBe(opts[0]);
+
+    for (const p of s.players.slice(2)) {
+      s = applyAction(s, p.id, { type: 'pick', general: playerView(s, p.id).pickOptions[0] });
+    }
+    expect(s.phase).toBe('play');
+    expect(s.current).toBe(0);
+    expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
+    expect(s.players[0].maxHp).toBeGreaterThanOrEqual(4); // ruler +1 with 5 players
+    expect(s.players[0].hand.length).toBe(6 + (s.players[0].general === 'zhugeliang' ? 1 : 0));
+    expect(s.players[1].hand).toHaveLength(4);
+    expect(publicView(s).players.every((p) => p.general !== '')).toBe(true);
+  });
+
+  it('8 players always have enough generals to choose from', () => {
+    let s = createGame(seats(8), 5);
+    while (s.phase === 'pick') {
+      const id = s.prompt!.player;
+      expect(s.pickOptions.length).toBeGreaterThanOrEqual(2);
+      s = applyAction(s, id, botAction(s, id));
+    }
+    expect(s.phase).toBe('play');
+  });
+});
+
 describe('hidden information', () => {
   it('public view hides hands and non-ruler roles', () => {
-    const s = createGame(seats(5), 3);
+    const s = createGame(seats(5), 3, NO_PICK);
     const pub = publicView(s);
     const json = JSON.stringify(pub);
     expect(json).not.toContain('"hand"');
@@ -69,7 +120,7 @@ describe('hidden information', () => {
 
 describe('distance', () => {
   it('counts around the table with horses', () => {
-    const s = createGame(seats(6), 11);
+    const s = createGame(seats(6), 11, NO_PICK);
     for (const p of s.players) p.general = 'liubei';
     const [a, , , d] = s.players;
     expect(distance(s.players, a.id, d.id)).toBe(3);
@@ -83,7 +134,7 @@ describe('distance', () => {
 
 describe('combat', () => {
   function setup() {
-    const s = createGame(seats(4), 5);
+    const s = createGame(seats(4), 5, NO_PICK);
     for (const p of s.players) {
       p.general = 'liubei'; // simple skill (elixir heals +1) for predictable tests
       p.hand = [];

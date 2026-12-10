@@ -33,7 +33,15 @@ export class GameError extends Error {}
 
 // ---------------------------------------------------------------- setup
 
-export function createGame(seats: SeatInfo[], seed: number): GameState {
+export interface GameOptions {
+  /** Let players choose their general (default). false = deal generals at random. */
+  pickGenerals?: boolean;
+}
+
+const RULER_CHOICES = 4;
+const PLAYER_CHOICES = 3;
+
+export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = {}): GameState {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) {
     throw new GameError(`ต้องมีผู้เล่น ${MIN_PLAYERS}-${MAX_PLAYERS} คน`);
   }
@@ -44,7 +52,9 @@ export function createGame(seats: SeatInfo[], seed: number): GameState {
     discard: [],
     players: [],
     current: 0,
-    phase: 'play',
+    phase: 'pick',
+    pool: [],
+    pickOptions: [],
     stack: [],
     prompt: null,
     log: [],
@@ -55,24 +65,21 @@ export function createGame(seats: SeatInfo[], seed: number): GameState {
   };
   s.deck = shuffle(s, buildDeck());
   const roles = shuffle(s, [...ROLE_SETS[seats.length]]);
-  const generals = shuffle(s, Object.keys(GENERALS));
+  s.pool = shuffle(s, Object.keys(GENERALS));
 
   // The ruler sits in seat 0 and takes the first turn; the rest keep their order.
   const rulerIdx = roles.indexOf('ruler');
   const order = seats.map((_, i) => (i + rulerIdx) % seats.length);
   s.players = order.map((seatIdx, seat) => {
     const info = seats[seatIdx];
-    const role = roles[seatIdx];
-    const general = generals[seat];
-    const maxHp = GENERALS[general].hp + (role === 'ruler' && seats.length >= 5 ? 1 : 0);
     return {
       id: info.id,
       name: info.name,
       seat,
-      general,
-      role,
-      hp: maxHp,
-      maxHp,
+      general: '',
+      role: roles[seatIdx],
+      hp: 0,
+      maxHp: 0,
       hand: [],
       equip: {},
       alive: true,
@@ -80,13 +87,58 @@ export function createGame(seats: SeatInfo[], seed: number): GameState {
       strikesUsed: 0,
     };
   });
+  for (const p of s.players) s.heat[p.id] = 0;
+
+  if (opts.pickGenerals === false) {
+    for (const p of s.players) p.general = s.pool.shift()!;
+    finishSetup(s);
+  } else {
+    log(s, `${s.players[0].name} เป็นเจ้าผู้ครอง — เริ่มเลือกขุนพล`);
+    offerPick(s);
+  }
+  return s;
+}
+
+/** Offer the current player a few generals from the pool. */
+function offerPick(s: GameState) {
+  const p = s.players[s.current];
+  shuffle(s, s.pool);
+  const n = Math.min(p.role === 'ruler' ? RULER_CHOICES : PLAYER_CHOICES, s.pool.length);
+  s.pickOptions = s.pool.slice(0, n);
+  s.prompt = {
+    player: p.id,
+    kind: 'pick',
+    reason: p.role === 'ruler' ? 'คุณเป็นเจ้าผู้ครอง เลือกขุนพลก่อนใคร (ทุกคนจะเห็น)' : 'เลือกขุนพลของคุณ',
+  };
+}
+
+function pickGeneral(s: GameState, me: Player, general: string) {
+  if (!s.pickOptions.includes(general)) throw new GameError('เลือกขุนพลนี้ไม่ได้');
+  me.general = general;
+  s.pool = s.pool.filter((g) => g !== general);
+  s.pickOptions = [];
+  s.prompt = null;
+  log(s, me.role === 'ruler' ? `เจ้าผู้ครอง ${me.name} เลือก ${GENERALS[general].name}` : `${me.name} เลือกขุนพลแล้ว`);
+  if (s.current + 1 < s.players.length) {
+    s.current++;
+    offerPick(s);
+  } else {
+    finishSetup(s);
+  }
+}
+
+/** Everyone has a general: set life, deal starting hands and begin the first turn. */
+function finishSetup(s: GameState) {
+  const n = s.players.length;
   for (const p of s.players) {
-    s.heat[p.id] = 0;
+    p.maxHp = GENERALS[p.general].hp + (p.role === 'ruler' && n >= 5 ? 1 : 0);
+    p.hp = p.maxHp;
     draw(s, p, 4);
   }
+  s.current = 0;
+  s.pool = [];
   log(s, `เริ่มเกม! ${s.players[0].name} (${GENERALS[s.players[0].general].name}) เป็นเจ้าผู้ครอง`);
   startTurn(s);
-  return s;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -401,7 +453,10 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
   if (currentActor(s) !== actorId) throw new GameError('ยังไม่ถึงตาของคุณ');
   const me = getPlayer(s, actorId);
 
-  if (s.prompt) {
+  if (s.prompt?.kind === 'pick') {
+    if (action.type !== 'pick') throw new GameError('ต้องเลือกขุนพลก่อน');
+    pickGeneral(s, me, action.general);
+  } else if (s.prompt) {
     if (action.type !== 'respond') throw new GameError('ต้องตอบสนองก่อน');
     respond(s, me, action.cardIds);
   } else if (action.type === 'endPlay') {

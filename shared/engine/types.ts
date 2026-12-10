@@ -61,7 +61,7 @@ export type Task =
   | { t: 'dying'; who: string; src: string | null; idx: number }
   | { t: 'duel'; src: string; tgt: string; turnOf: string };
 
-export type PromptKind = 'guard' | 'strike' | 'elixir' | 'discard';
+export type PromptKind = 'guard' | 'strike' | 'elixir' | 'discard' | 'pick';
 
 export interface Prompt {
   player: string;
@@ -79,7 +79,11 @@ export interface GameState {
   discard: Card[];
   players: Player[];
   current: number; // index into players
-  phase: 'play' | 'discard' | 'over';
+  phase: 'pick' | 'play' | 'discard' | 'over';
+  /** Generals not yet taken (used while picking). */
+  pool: string[];
+  /** The choices offered to the player currently picking (secret: only they see it). */
+  pickOptions: string[];
   stack: Task[];
   prompt: Prompt | null;
   log: string[];
@@ -93,6 +97,8 @@ export interface GameState {
 export type Action =
   | { type: 'play'; cardId: number; target?: string }
   | { type: 'endPlay' }
+  /** Choose a general from the offered options during the 'pick' phase. */
+  | { type: 'pick'; general: string }
   /** Answer the current prompt. Empty list = pass (not allowed for discard). */
   | { type: 'respond'; cardIds: number[] };
 

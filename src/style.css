@@ -151,3 +151,27 @@ input, select {
   .card { width: 84px; height: 124px; }
   .card .c-text { display: none; }
 }
+
+/* ---------- general pick ---------- */
+.pick { max-width: 900px; margin: 0 auto; padding: 16px 12px 40px; }
+.pick-options { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 16px 0; }
+.pick-card {
+  width: 200px; padding: 0; overflow: hidden; cursor: pointer; text-align: left; font: inherit; color: var(--text);
+  background: var(--panel); border: 2px solid var(--line); border-top: 6px solid var(--qun); border-radius: 12px;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.pick-card.k-shu { border-top-color: var(--shu); }
+.pick-card.k-wei { border-top-color: var(--wei); }
+.pick-card.k-wu { border-top-color: var(--wu); }
+.pick-card:hover { transform: translateY(-6px); border-color: var(--gold); }
+.pick-card .portrait { height: auto; }
+.pick-info { padding: 8px 10px 12px; font-size: 0.9em; color: #e9584b; }
+.pick-info > div:last-child, .pick-info small { color: var(--muted); }
+.pick-info .g-skill { color: var(--gold); }
+.pick-name { font-family: 'Mitr', sans-serif; font-size: 1.2em; color: var(--text); }
+.bonus { color: var(--gold); }
+.pick-order { list-style: none; padding: 0; margin: 16px auto; max-width: 420px; }
+.pick-order li { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.pick-order li.now { background: var(--panel2); border-radius: 6px; }
+.pick-state { margin-left: auto; color: var(--muted); }
+@media (max-width: 640px) { .pick-card { width: calc(50% - 8px); } }

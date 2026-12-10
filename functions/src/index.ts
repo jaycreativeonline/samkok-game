@@ -212,6 +212,7 @@ function parseAction(v: unknown): Action {
   const a = v as Action;
   if (!a || typeof a !== 'object') throw new HttpsError('invalid-argument', 'คำสั่งไม่ถูกต้อง');
   if (a.type === 'endPlay') return { type: 'endPlay' };
+  if (a.type === 'pick' && typeof a.general === 'string' && a.general.length <= 32) return { type: 'pick', general: a.general };
   if (a.type === 'play' && Number.isInteger(a.cardId) && (a.target === undefined || typeof a.target === 'string')) {
     return { type: 'play', cardId: a.cardId, target: a.target };
   }
