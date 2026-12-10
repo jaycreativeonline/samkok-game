@@ -13,6 +13,8 @@ export interface PublicPlayer {
   alive: boolean;
   isBot: boolean;
   strikesUsed: number;
+  poisoned: boolean;
+  poisonUsed: boolean;
   /** Shown only for the ruler, dead players, or after the game. */
   role: Role | null;
 }
@@ -65,6 +67,8 @@ export function publicView(s: GameState): PublicView {
       alive: p.alive,
       isBot: p.isBot,
       strikesUsed: p.strikesUsed,
+      poisoned: !!p.poisoned,
+      poisonUsed: !!p.poisonUsed,
       role: over || !p.alive || p.role === 'ruler' ? p.role : null,
     })),
     current: s.current,

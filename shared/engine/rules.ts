@@ -10,6 +10,7 @@ export interface TablePlayer {
   alive: boolean;
   equip: Equipment;
   strikesUsed: number;
+  poisonUsed?: boolean;
   hp: number;
   maxHp: number;
 }
@@ -81,6 +82,8 @@ export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
       return me.strikesUsed >= strikeLimit(me) ? 'ใช้การ์ดโจมตีครบจำนวนแล้วในเทิร์นนี้' : null;
     case 'elixir':
       return me.hp >= me.maxHp ? 'พลังชีวิตเต็มอยู่แล้ว' : null;
+    case 'poison':
+      return me.poisonUsed ? 'ใช้ยาพิษได้เทิร์นละครั้ง' : null;
     default:
       return null;
   }

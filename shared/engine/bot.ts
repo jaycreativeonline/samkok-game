@@ -62,7 +62,9 @@ function answerPrompt(s: GameState, me: Player): Action {
     const sorted = [...me.hand].sort((a, b) => cardValue(me, a) - cardValue(me, b));
     return { type: 'respond', cardIds: sorted.slice(0, n).map((c) => c.id) };
   }
-  const card = me.hand.find((c) => kindOf(c) === prompt.kind);
+  let card = me.hand.find((c) => kindOf(c) === prompt.kind);
+  // When it's our own life on the line, poison works as a last resort.
+  if (!card && prompt.kind === 'elixir' && prompt.about === me.id) card = me.hand.find((c) => kindOf(c) === 'poison');
   if (!card) return { type: 'respond', cardIds: [] };
 
   if (prompt.kind === 'elixir') {
@@ -88,6 +90,8 @@ function cardValue(me: Player, c: Card): number {
       return 10;
     case 'guard':
       return 8;
+    case 'poison':
+      return 7;
     case 'strike':
       return me.hand.filter((x) => kindOf(x) === 'strike').length > 1 ? 3 : 6;
     case 'weapon':
@@ -141,7 +145,14 @@ function playTurn(s: GameState, me: Player): Action {
     if (score > 0) return { type: 'play', cardId: c.id };
   }
 
-  // 5. Strike
+  // 5. Poison right before a strike that has a target
+  const poison = byKind('poison')[0];
+  const strikeCard = byKind('strike')[0];
+  if (poison && strikeCard && !me.poisoned && enemies(validTargets(table, me.id, strikeCard)).length > 0) {
+    return { type: 'play', cardId: poison.id };
+  }
+
+  // 6. Strike
   for (const c of byKind('strike')) {
     let target = enemies(validTargets(table, me.id, c))[0];
     // Late in the game a ruler-side bot with no leads strikes an unknown player rather than stalling.

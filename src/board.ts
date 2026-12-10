@@ -85,7 +85,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
           if (discardSel.has(id)) discardSel.delete(id);
           else if (discardSel.size < (myPrompt.count ?? 0)) discardSel.add(id);
           render();
-        } else if (kindOf(card) === myPrompt.kind) {
+        } else if (kindOf(card) === myPrompt.kind || (kindOf(card) === 'poison' && myPrompt.kind === 'elixir' && myPrompt.about === v.you)) {
           send({ type: 'respond', cardIds: [id] });
         } else {
           toast(`ต้องใช้การ์ด${PROMPT_NAME[myPrompt.kind]}`);
@@ -160,7 +160,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         ${playerPanel(v, me, me, false)}
         <div class="hand">
           ${v.hand.length === 0 ? '<div class="empty">ไม่มีการ์ดในมือ</div>' : ''}
-          ${v.hand.map((c) => handCard(c, me, myPrompt?.kind ?? null, myTurn, c.id === selected, discardSel.has(c.id))).join('')}
+          ${v.hand.map((c) => handCard(c, me, myPrompt?.kind ?? null, myTurn, c.id === selected, discardSel.has(c.id), myPrompt?.about === v.you)).join('')}
         </div>
       </section>
       ${v.phase === 'over' ? overlay(v) : ''}
@@ -258,6 +258,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         <span title="การ์ดในมือ">🂠 ${p.handCount}</span>
         ${dist !== null ? `<span class="${inRange ? 'in-range' : ''}" title="ระยะห่างจากคุณ">↔ ${dist}</span>` : ''}
         ${isCurrent ? '<span class="tag">กำลังเล่น</span>' : ''}
+        ${p.poisoned ? '<span class="tag poison" title="การโจมตีครั้งถัดไป +1 ดาเมจ">🧪 ยาพิษ</span>' : ''}
         ${isPrompted ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       <div class="p-equip">${equip.map((c) => `<span class="eq" title="${esc(CARD_DEFS[c.def].text)}">${esc(CARD_DEFS[c.def].name)}</span>`).join('')}</div>
@@ -266,11 +267,11 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
     </div>`;
 }
 
-function handCard(c: Card, me: PublicPlayer, promptKind: string | null, myTurn: boolean, selected: boolean, discarding: boolean) {
+function handCard(c: Card, me: PublicPlayer, promptKind: string | null, myTurn: boolean, selected: boolean, discarding: boolean, selfDying: boolean) {
   const def = CARD_DEFS[c.def];
   let usable = false;
   if (promptKind === 'discard') usable = true;
-  else if (promptKind) usable = def.kind === promptKind;
+  else if (promptKind) usable = def.kind === promptKind || (selfDying && promptKind === 'elixir' && def.kind === 'poison');
   else if (myTurn) usable = !cannotPlayReason(me, c);
   return `
     <button class="card ${isRed(c) ? 'red' : ''} kind-${def.kind} ${usable ? 'usable' : 'dim'} ${selected ? 'selected' : ''} ${discarding ? 'discarding' : ''}"

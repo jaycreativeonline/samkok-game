@@ -198,6 +198,64 @@ describe('combat', () => {
     expect(getPlayer(s, d.id).hand).toHaveLength(0);
   });
 
+  it('poison: next strike deals +1, once per turn, spent even if guarded', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const p1 = card('poison');
+    const p2 = card('poison');
+    const st = card('strike');
+    a.hand = [p1, p2, st];
+    s = applyAction(s, a.id, { type: 'play', cardId: p1.id });
+    expect(getPlayer(s, a.id).poisoned).toBe(true);
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: p2.id })).toThrow('เทิร์นละครั้ง');
+    s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(getPlayer(s, b.id).hp).toBe(2);
+    expect(getPlayer(s, a.id).poisoned).toBe(false);
+
+    // guarded: poison is used up, no damage
+    s = setup();
+    const [c, d] = s.players;
+    const p3 = card('poison');
+    const st2 = card('strike');
+    const g = card('guard');
+    c.hand = [p3, st2];
+    d.hand = [g];
+    s = applyAction(s, c.id, { type: 'play', cardId: p3.id });
+    s = applyAction(s, c.id, { type: 'play', cardId: st2.id, target: d.id });
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [g.id] });
+    expect(getPlayer(s, d.id).hp).toBe(4);
+    expect(getPlayer(s, c.id).poisoned).toBe(false);
+  });
+
+  it('poison saves yourself to 1 hp when dying, but cannot save others', () => {
+    let s = setup();
+    const [a, b, c] = s.players;
+    b.hp = 1;
+    const st = card('strike');
+    const po = card('poison');
+    a.hand = [st];
+    b.hand = [po];
+    c.hand = [card('poison')]; // c can't use poison on b, so c is never asked
+    s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'elixir', about: b.id });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [po.id] });
+    expect(getPlayer(s, b.id).hp).toBe(1);
+    expect(getPlayer(s, b.id).alive).toBe(true);
+
+    // someone else's poison is not accepted as a rescue
+    s = setup();
+    const [x, y, z] = s.players;
+    y.hp = 1;
+    const st2 = card('strike');
+    const el = card('elixir');
+    const zp = card('poison');
+    x.hand = [st2];
+    z.hand = [zp, el];
+    s = applyAction(s, x.id, { type: 'play', cardId: st2.id, target: y.id });
+    expect(s.prompt).toMatchObject({ player: z.id, kind: 'elixir' });
+    expect(() => applyAction(s, z.id, { type: 'respond', cardIds: [zp.id] })).toThrow(GameError);
+  });
+
   it('only one strike per turn by default and range is enforced', () => {
     let s = setup();
     const [a, b, c] = s.players;

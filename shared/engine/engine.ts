@@ -236,6 +236,8 @@ function adjustHeat(s: GameState, src: Player, tgt: Player) {
 function startTurn(s: GameState) {
   const p = s.players[s.current];
   p.strikesUsed = 0;
+  p.poisoned = false;
+  p.poisonUsed = false;
   s.phase = 'play';
   const n = 2 + (hasSkill(p, 'drawBonus') ? 1 : 0);
   draw(s, p, n);
@@ -406,7 +408,8 @@ function step(s: GameState, task: Task) {
       if (!p.alive || p.hp > 0) return pop(s);
       if (task.idx === 0) log(s, `⚠ ${who(p)} ใกล้ตาย! ต้องการยาวิเศษ ${1 - p.hp} ขวด`);
       const order = rescueOrder(s);
-      while (task.idx < order.length && !hasKind(order[task.idx], 'elixir')) task.idx++;
+      const canSave = (x: Player) => hasKind(x, 'elixir') || (x.id === p.id && hasKind(x, 'poison'));
+      while (task.idx < order.length && !canSave(order[task.idx])) task.idx++;
       if (task.idx >= order.length) {
         pop(s);
         kill(s, p, task.src);
@@ -416,7 +419,8 @@ function step(s: GameState, task: Task) {
       s.prompt = {
         player: asker.id,
         kind: 'elixir',
-        reason: asker.id === p.id ? `คุณกำลังจะตาย! ใช้ยาวิเศษช่วยตัวเองไหม?` : `${who(p)} กำลังจะตาย ใช้ยาวิเศษช่วยไหม?`,
+        about: p.id,
+        reason: asker.id === p.id ? `คุณกำลังจะตาย! ใช้ยาวิเศษหรือยาพิษช่วยตัวเองไหม?` : `${who(p)} กำลังจะตาย ใช้ยาวิเศษช่วยไหม?`,
       };
       return;
     }
@@ -488,13 +492,19 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
   const task = s.stack[s.stack.length - 1];
   if (cardIds.length > 1) throw new GameError('เลือกได้ 1 ใบ');
   const card = cardIds.length === 1 ? me.hand.find((c) => c.id === cardIds[0]) : undefined;
-  if (cardIds.length === 1 && (!card || kindOf(card) !== prompt.kind)) throw new GameError('การ์ดไม่ตรงกับที่ต้องใช้');
+  const selfPoison = !!card && kindOf(card) === 'poison' && prompt.kind === 'elixir' && prompt.about === me.id;
+  if (cardIds.length === 1 && (!card || (kindOf(card) !== prompt.kind && !selfPoison))) throw new GameError('การ์ดไม่ตรงกับที่ต้องใช้');
   s.prompt = null;
 
   if (prompt.kind === 'elixir' && task.t === 'dying') {
     if (card) {
       s.discard.push(takeFromHand(me, card.id));
       const dying = getPlayer(s, task.who);
+      if (selfPoison) {
+        dying.hp = 1;
+        log(s, `☠ ${who(me)} ใช้ยาพิษฝืนลมหายใจ พลังกลับมาเป็น 1`);
+        return;
+      }
       const n = 1 + (hasSkill(me, 'healBonus') ? 1 : 0);
       dying.hp += n;
       if (dying.role === 'ruler' && me.id !== dying.id) s.heat[me.id] -= 2;
@@ -566,15 +576,17 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
   switch (def.kind) {
     case 'strike': {
       me.strikesUsed++;
+      const poisonBonus = me.poisoned ? 1 : 0;
+      me.poisoned = false;
       adjustHeat(s, me, target!);
       const matchless = hasSkill(me, 'matchless');
-      log(s, `⚔ ${who(me)} โจมตี ${who(target!)}${matchless ? ' (ศึกด่านหูเหลา: ต้องตั้งรับ 2 ใบ)' : ''}`);
+      log(s, `⚔ ${who(me)} โจมตี ${who(target!)}${matchless ? ' (ศึกด่านหูเหลา: ต้องตั้งรับ 2 ใบ)' : ''}${poisonBonus ? ' 🧪 ยาพิษ +1 ดาเมจ' : ''}`);
       s.stack.push({
         t: 'need',
         who: target!.id,
         need: 'guard',
         src: me.id,
-        dmg: 1,
+        dmg: 1 + poisonBonus,
         fromStrike: true,
         armorChecked: false,
         left: matchless ? 2 : 1,
@@ -588,6 +600,11 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
       log(s, `🍑 ${who(me)} ใช้ยาวิเศษ ฟื้นพลัง (→ ${me.hp})`);
       return;
     }
+    case 'poison':
+      me.poisoned = true;
+      me.poisonUsed = true;
+      log(s, `🧪 ${who(me)} ชโลมอาวุธด้วยยาพิษ การโจมตีครั้งถัดไป +1 ดาเมจ`);
+      return;
     case 'supply':
       draw(s, me, 2);
       log(s, `${who(me)} ใช้${name} จั่ว 2 ใบ`);

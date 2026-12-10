@@ -102,6 +102,8 @@ input, select {
 .in-range { color: var(--gold); font-weight: 700; }
 .tag { background: var(--green); color: #fff; border-radius: 4px; padding: 0 5px; font-size: 0.85em; }
 .tag.warn { background: var(--red); }
+.tag.poison { background: #6b3fa0; }
+.card.kind-poison { border-color: #6b3fa0; }
 .p-equip { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .eq { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 0.8em; }
 

@@ -4,6 +4,7 @@ export type CardKind =
   | 'strike'
   | 'guard'
   | 'elixir'
+  | 'poison'
   | 'sabotage'
   | 'raid'
   | 'duel'
@@ -42,6 +43,10 @@ export interface Player {
   alive: boolean;
   isBot: boolean;
   strikesUsed: number;
+  /** Poison applied this turn: the next strike deals +1. */
+  poisoned?: boolean;
+  /** Poison already used this turn (once per turn). */
+  poisonUsed?: boolean;
 }
 
 /** Things the engine must resolve, processed as a stack (last in, first out). */
@@ -70,6 +75,8 @@ export interface Prompt {
   kind: PromptKind;
   count?: number; // for discard
   reason: string;
+  /** For a dying prompt: who is dying. */
+  about?: string;
 }
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
