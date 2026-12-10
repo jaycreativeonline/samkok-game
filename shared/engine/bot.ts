@@ -72,7 +72,13 @@ function answerPrompt(s: GameState, me: Player): Action {
     const save = dying.id === me.id || attitude(s, me, dying) < 0;
     return { type: 'respond', cardIds: save ? [card.id] : [] };
   }
-  // Guard / strike when attacked or dueling: always defend.
+  // Guard / strike when attacked or dueling: defend, unless there aren't enough cards to succeed
+  // (e.g. Lu Bu needs two guards) — then keep the card instead of wasting it.
+  const task = s.stack[s.stack.length - 1];
+  if (task?.t === 'need') {
+    const have = me.hand.filter((c) => kindOf(c) === prompt.kind).length;
+    if (have < (task.left ?? 1)) return { type: 'respond', cardIds: [] };
+  }
   return { type: 'respond', cardIds: [card.id] };
 }
 

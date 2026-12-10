@@ -54,6 +54,8 @@ export type Task =
       dmg: number;
       fromStrike: boolean;
       armorChecked: boolean;
+      /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
+      left?: number;
       reason: string;
     }
   | { t: 'damage'; src: string | null; tgt: string; n: number }

@@ -364,14 +364,19 @@ function step(s: GameState, task: Task) {
           if (c) {
             log(s, `${who(p)} ใช้เกราะหนังแรด เปิดตัดสินได้ ${cardLabel(c)}`);
             if (isRed(c)) {
-              log(s, `→ ตั้งรับสำเร็จ!`);
-              return pop(s);
+              task.left = (task.left ?? 1) - 1;
+              if (task.left <= 0) {
+                log(s, `→ ตั้งรับสำเร็จ!`);
+                return pop(s);
+              }
+              log(s, `→ เกราะกันได้ 1 ครั้ง ยังต้องตั้งรับอีก ${task.left} ใบ`);
             }
           }
         }
       }
       if (hasKind(p, task.need)) {
-        s.prompt = { player: p.id, kind: task.need, reason: task.reason };
+        const left = task.left ?? 1;
+        s.prompt = { player: p.id, kind: task.need, reason: left > 1 ? `${task.reason} (ต้องใช้ ${left} ใบ)` : task.reason };
         return;
       }
       return failNeed(s, task);
@@ -437,12 +442,7 @@ function failNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
   pop(s);
   const tgt = getPlayer(s, task.who);
   const src = getPlayer(s, task.src);
-  let n = task.dmg;
-  if (task.fromStrike && hasSkill(src, 'crushing') && tgt.hand.length === 0) {
-    n += 1;
-    log(s, `${who(src)} ใช้สกิล ไร้เทียมทาน ดาเมจ +1`);
-  }
-  s.stack.push({ t: 'damage', src: src.id, tgt: tgt.id, n });
+  s.stack.push({ t: 'damage', src: src.id, tgt: tgt.id, n: task.dmg });
 }
 
 // ---------------------------------------------------------------- actions
@@ -513,7 +513,8 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
         draw(s, me, 1);
         log(s, `${who(me)} ใช้สกิล ทะลวงทัพ จั่ว 1 ใบ`);
       }
-      pop(s);
+      task.left = (task.left ?? 1) - 1;
+      if (task.left <= 0) pop(s);
     } else {
       failNeed(s, task);
     }
@@ -566,8 +567,19 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
     case 'strike': {
       me.strikesUsed++;
       adjustHeat(s, me, target!);
-      log(s, `⚔ ${who(me)} โจมตี ${who(target!)}`);
-      s.stack.push({ t: 'need', who: target!.id, need: 'guard', src: me.id, dmg: 1, fromStrike: true, armorChecked: false, reason: `${who(me)} โจมตีคุณ! ใช้ตั้งรับไหม?` });
+      const matchless = hasSkill(me, 'matchless');
+      log(s, `⚔ ${who(me)} โจมตี ${who(target!)}${matchless ? ' (ศึกด่านหูเหลา: ต้องตั้งรับ 2 ใบ)' : ''}`);
+      s.stack.push({
+        t: 'need',
+        who: target!.id,
+        need: 'guard',
+        src: me.id,
+        dmg: 1,
+        fromStrike: true,
+        armorChecked: false,
+        left: matchless ? 2 : 1,
+        reason: `${who(me)} โจมตีคุณ! ใช้ตั้งรับไหม?`,
+      });
       return;
     }
     case 'elixir': {

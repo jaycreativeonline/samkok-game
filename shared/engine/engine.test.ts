@@ -168,6 +168,36 @@ describe('combat', () => {
     expect(currentActor(s)).toBe(a.id);
   });
 
+  it("Lu Bu's strike needs two guards (one guard is not enough)", () => {
+    let s = setup();
+    const [a, b] = s.players;
+    a.general = 'lubu';
+    const st = card('strike');
+    const g1 = card('guard');
+    const g2 = card('guard');
+    a.hand = [st];
+    b.hand = [g1, g2];
+    s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(s.prompt?.reason).toContain('2 ใบ');
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g1.id] });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g2.id] });
+    expect(getPlayer(s, b.id).hp).toBe(4);
+
+    // with only one guard the first one is spent and the hit still lands
+    s = setup();
+    const [c, d] = s.players;
+    c.general = 'lubu';
+    const st2 = card('strike');
+    const g3 = card('guard');
+    c.hand = [st2];
+    d.hand = [g3];
+    s = applyAction(s, c.id, { type: 'play', cardId: st2.id, target: d.id });
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [g3.id] });
+    expect(getPlayer(s, d.id).hp).toBe(3);
+    expect(getPlayer(s, d.id).hand).toHaveLength(0);
+  });
+
   it('only one strike per turn by default and range is enforced', () => {
     let s = setup();
     const [a, b, c] = s.players;
