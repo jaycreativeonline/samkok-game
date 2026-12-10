@@ -1,0 +1,25 @@
+{
+  "name": "samkok-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:emu": "VITE_USE_EMULATORS=1 vite",
+    "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,database,functions",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && npm --prefix functions exec tsc -- --noEmit -p .",
+    "deploy": "firebase deploy"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.39.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

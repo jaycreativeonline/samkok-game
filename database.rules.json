@@ -1,0 +1,16 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomId": {
+        "meta": { ".read": "auth != null" },
+        "lobby": { ".read": "auth != null" },
+        "public": { ".read": "auth != null" },
+        "private": {
+          "$uid": { ".read": "auth != null && auth.uid === $uid" }
+        }
+      }
+    }
+  }
+}

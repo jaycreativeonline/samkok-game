@@ -1,0 +1,103 @@
+export type Suit = 'spade' | 'heart' | 'club' | 'diamond';
+
+export type CardKind =
+  | 'strike'
+  | 'guard'
+  | 'elixir'
+  | 'sabotage'
+  | 'raid'
+  | 'duel'
+  | 'volley'
+  | 'barbarian'
+  | 'supply'
+  | 'feast'
+  | 'weapon'
+  | 'armor'
+  | 'horsePlus'
+  | 'horseMinus';
+
+export type EquipSlot = 'weapon' | 'armor' | 'horsePlus' | 'horseMinus';
+
+export interface Card {
+  id: number;
+  def: string; // key in CARD_DEFS
+  suit: Suit;
+  rank: number; // 1-13
+}
+
+export type Role = 'ruler' | 'loyal' | 'rebel' | 'spy';
+
+export type Equipment = Partial<Record<EquipSlot, Card>>;
+
+export interface Player {
+  id: string;
+  name: string;
+  seat: number;
+  general: string; // key in GENERALS
+  role: Role;
+  hp: number;
+  maxHp: number;
+  hand: Card[];
+  equip: Equipment;
+  alive: boolean;
+  isBot: boolean;
+  strikesUsed: number;
+}
+
+/** Things the engine must resolve, processed as a stack (last in, first out). */
+export type Task =
+  | {
+      t: 'need';
+      who: string;
+      need: 'guard' | 'strike';
+      src: string;
+      dmg: number;
+      fromStrike: boolean;
+      armorChecked: boolean;
+      reason: string;
+    }
+  | { t: 'damage'; src: string | null; tgt: string; n: number }
+  | { t: 'afterDamage'; tgt: string; n: number }
+  | { t: 'dying'; who: string; src: string | null; idx: number }
+  | { t: 'duel'; src: string; tgt: string; turnOf: string };
+
+export type PromptKind = 'guard' | 'strike' | 'elixir' | 'discard';
+
+export interface Prompt {
+  player: string;
+  kind: PromptKind;
+  count?: number; // for discard
+  reason: string;
+}
+
+export type Winner = 'ruler' | 'rebel' | 'spy';
+
+export interface GameState {
+  version: 1;
+  rng: number;
+  deck: Card[];
+  discard: Card[];
+  players: Player[];
+  current: number; // index into players
+  phase: 'play' | 'discard' | 'over';
+  stack: Task[];
+  prompt: Prompt | null;
+  log: string[];
+  winner: Winner | null;
+  turn: number;
+  seq: number;
+  /** Public "hostility towards the ruler" estimate, used by bots. >0 looks rebel, <0 looks loyal. */
+  heat: Record<string, number>;
+}
+
+export type Action =
+  | { type: 'play'; cardId: number; target?: string }
+  | { type: 'endPlay' }
+  /** Answer the current prompt. Empty list = pass (not allowed for discard). */
+  | { type: 'respond'; cardIds: number[] };
+
+export interface SeatInfo {
+  id: string;
+  name: string;
+  isBot: boolean;
+}
