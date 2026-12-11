@@ -27,7 +27,7 @@ export const GENERALS: Record<string, General> = {
   caocao: { name: 'โจโฉ', kingdom: 'wei', hp: 4, skill: 'drawOnDamaged', skillName: 'ฉวยโอกาส', skillText: 'เมื่อเสียพลัง จั่วการ์ด 1 ใบต่อพลังที่เสีย' },
   sunquan: { name: 'ซุนกวน', kingdom: 'wu', hp: 4, skill: 'handLimit', skillName: 'คลังกังตั๋ง', skillText: 'ถือการ์ดในมือได้เกินพลังชีวิต 2 ใบ' },
   lubu: { name: 'ลิโป้', kingdom: 'qun', hp: 4, skill: 'matchless', skillName: 'ศึกด่านหูเหลา', skillText: 'ผู้ที่ถูกคุณโจมตีต้องใช้การ์ดตั้งรับ 2 ใบจึงจะป้องกันได้ · ขณะสวมม้า รอบละครั้ง เมื่อการโจมตีถูกป้องกัน โจมตีซ้ำได้อีก 1 ครั้ง' },
-  diaochan: { name: 'เตียวเสี้ยน', kingdom: 'qun', hp: 3, skill: 'elusive', skillName: 'งามล่มเมือง', skillText: 'ผู้อื่นนับระยะมาหาคุณ +1' },
+  diaochan: { name: 'เตียวเสี้ยน', kingdom: 'qun', hp: 3, skill: 'elusive', skillName: 'งามล่มเมือง', skillText: 'ระยะป้องกัน +1' },
 };
 
 export const hasSkill = (p: { general: string }, s: SkillKey) => GENERALS[p.general]?.skill === s;

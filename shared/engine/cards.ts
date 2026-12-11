@@ -28,8 +28,8 @@ export const CARD_DEFS: Record<string, CardDef> = {
   repeater: { kind: 'weapon', slot: 'weapon', range: 1, extraStrikes: 1, name: 'หน้าไม้กล', text: 'อาวุธ ระยะ 1 ใช้การ์ดโจมตีได้เพิ่ม 1 ครั้งต่อเทิร์น' },
   greatBow: { kind: 'weapon', slot: 'weapon', range: 5, name: 'คันธนูยักษ์', text: 'อาวุธ ระยะโจมตี 5' },
   rhinoArmor: { kind: 'armor', slot: 'armor', name: 'เกราะหนังแรด', text: 'เมื่อต้องตั้งรับ เปิดการ์ดตัดสิน ถ้าเป็นสีแดงถือว่าตั้งรับสำเร็จ' },
-  warHorse: { kind: 'horsePlus', slot: 'horsePlus', name: 'ม้าศึก (+1)', text: 'ผู้อื่นนับระยะมาหาคุณ +1' },
-  swiftHorse: { kind: 'horseMinus', slot: 'horseMinus', name: 'ม้าเร็ว (−1)', text: 'คุณนับระยะไปหาผู้อื่น −1' },
+  warHorse: { kind: 'horsePlus', slot: 'horsePlus', name: 'ม้าศึก', text: 'ระยะป้องกัน +1' },
+  swiftHorse: { kind: 'horseMinus', slot: 'horseMinus', name: 'ม้าเร็ว', text: 'ระยะโจมตี +1' },
 };
 
 /** How many copies of each card are in the deck. */
