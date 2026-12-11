@@ -38,7 +38,7 @@ export function distance(players: TablePlayer[], fromId: string, toId: string): 
   if (to.equip.horsePlus) d += 1;
   if (hasSkill(to, 'retreat') && to.hp <= 2) d += 1;
   // "Attack range +1" is the same as everyone being one step closer.
-  if (from.equip.horseMinus) d -= 1;
+  if (from.equip.horseMinus) d -= CARD_DEFS[from.equip.horseMinus.def].reach ?? 1;
   return Math.max(1, d);
 }
 

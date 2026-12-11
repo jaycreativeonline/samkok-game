@@ -108,6 +108,8 @@ export type Task =
       helperIdx?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
       left?: number;
+      /** Blood sword: this strike cannot be guarded. */
+      unguardable?: boolean;
       /** How many answers were needed in all, to show "card 2 of 2". */
       total?: number;
       reason: string;
@@ -183,6 +185,9 @@ export interface GameState {
   /** Recent visual effects for clients to animate (numbered so each plays once). */
   fx?: Fx[];
   fxN?: number;
+  /** Wall-clock times (ms) stamped by whoever hosts the game, for the game clock. */
+  startedAt?: number;
+  endedAt?: number;
   winner: Winner | null;
   turn: number;
   seq: number;

@@ -205,6 +205,10 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     }
     case 'cottage':
       return 'skill';
+    case 'bloodSword': {
+      const t = getPlayer(s, d.tgt);
+      return me.hp >= 3 && isEnemy(s, me, t) && t.hp <= 2 ? 'yes' : 'no';
+    }
     case 'eastWind': {
       const j = s.stack[s.stack.length - 2];
       if (j?.t !== 'judge' || !j.card) return 'no';

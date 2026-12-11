@@ -531,3 +531,134 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 .player > .p-equip.slots .eq-slot.on b { font-size: 12.5px; }
 .player > .p-equip.slots .eq-slot small { display: block; }
 .eq-slot.on { flex-wrap: wrap; justify-content: center; }
+
+/* Game clock */
+.game-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.game-clock b { color: var(--gold); }
+.game-time { font-size: 1.05em; margin: 6px 0 12px; }
+.game-time b { color: var(--gold); }
+
+/* ==========================================================================
+   PHONE: the whole table on one screen. Top bar, small plaques, status, then
+   my plaque and a one-row hand pinned to the bottom. The log is a sheet.
+   ========================================================================== */
+.log-toggle, .log-close { display: none; }
+@media (max-width: 640px) {
+  .screen.in-game { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; box-shadow: none; }
+  .screen.in-game > * { flex-shrink: 0; }
+
+  /* top bar: one line */
+  .in-game .topbar { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; font-size: 13px; }
+  .in-game .topbar .wide-only, .in-game .topbar .lbl { display: none; }
+  .in-game .top-info { white-space: nowrap; }
+  .in-game .role-badge { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+  .in-game .top-right { gap: 4px; }
+  .in-game .top-right select { font-size: 12px; padding: 2px; }
+  .in-game .top-right .btn.small { padding: 3px 8px; font-size: 12px; }
+  .in-game .log-toggle { display: inline-block; }
+
+  /* turn order: one scrolling line */
+  .in-game .turn-order { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 4px 8px; font-size: 12px; gap: 4px; scrollbar-width: none; }
+  .in-game .turn-order .to-label { display: none; }
+  .in-game .turn-order ol { flex-wrap: nowrap; gap: 3px; }
+  .in-game .turn-order li { padding: 1px 7px 1px 2px; }
+  .in-game .turn-order .to-no { width: 16px; height: 16px; font-size: 10px; }
+
+  /* the middle of the table scrolls if it must; my area stays pinned */
+  .in-game .opponents { flex: 1 1 auto; flex-shrink: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 6px; padding: 14px 8px 6px; align-content: start; }
+  .in-game .opponents .player { width: auto; padding: 5px 5px 5px; font-size: 11px; border-top-width: 4px; border-radius: 9px; gap: 5px; }
+  .in-game .opponents .player.current, .in-game .opponents .player.targetable { transform: none; }
+  .in-game .opponents .p-portrait { width: 34px; height: 41px; border-width: 1px; }
+  .in-game .opponents .p-skills, .in-game .opponents .role-chip { display: none; }
+  .in-game .opponents .p-name { font-size: 11.5px; }
+  .in-game .opponents .p-general { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .in-game .opponents .p-hp { font-size: 9px; letter-spacing: 0; line-height: 1.2; }
+  .in-game .opponents .p-meta { gap: 4px; font-size: 10.5px; }
+  .in-game .opponents .hand-backs i { width: 8px; height: 12px; margin-right: -5px; }
+  .in-game .opponents .hand-backs b { margin-left: 7px; }
+  .in-game .opponents .seat-no { width: 18px; height: 18px; top: -7px; left: -6px; font-size: 10px; }
+  .in-game .opponents .turn-flag { top: -12px; font-size: 10px; padding: 0 7px; }
+  .in-game .opponents .p-equip.slots { gap: 2px; margin-top: 2px; }
+  .in-game .opponents .p-equip.slots .eq-slot { min-height: 0; padding: 1px 2px; gap: 1px; flex-direction: column; }
+  .in-game .opponents .eq-slot i { font-size: 11px; }
+  .in-game .opponents .eq-slot b { font-size: 0; }          /* empty slots: icon only */
+  .in-game .opponents .eq-slot.on b { font-size: 9px; line-height: 1.1; }
+  .in-game .opponents .eq-slot small { display: none !important; }
+  .in-game .opponents .dead-mark { font-size: 13px; }
+
+  /* status + deck */
+  .in-game .middle { padding: 4px 8px; }
+  .in-game .table-row { gap: 8px; }
+  .in-game .deck-pile { width: 32px; height: 46px; }
+  .in-game .deck-pile b { font-size: 10px; min-width: 20px; padding: 0 3px; right: -6px; bottom: -6px; }
+  .in-game .discard-pile { display: none; }
+  .in-game .status { display: block; text-align: center; min-height: 0; padding: 6px 8px; font-size: 13px; line-height: 1.45; }
+  .in-game .status .btn { margin: 3px 2px; padding: 5px 10px; font-size: 13px; }
+  .in-game .status.my-turn > b:first-child { font-size: 1.05em; }
+  .in-game .status .end-hint { display: none; }
+  .in-game .tray { max-height: 34vh; overflow-y: auto; }
+
+  /* log: a sheet from the bottom */
+  .in-game .log-wrap { display: none; }
+  .in-game.log-open .log-wrap { display: block; position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 40; margin: 0; max-height: 70dvh; box-shadow: 0 -10px 40px rgba(0,0,0,.8); background: #1a110b; }
+  .in-game.log-open .log-wrap .log { height: auto; max-height: calc(70dvh - 40px); }
+  .in-game .log-title { display: flex; justify-content: space-between; align-items: center; }
+  .in-game .log-close { display: inline-block; }
+
+  /* my area: compact plaque, hand in one sideways-scrolling row */
+  .in-game .mine { margin-top: 0; padding: 14px 8px 8px; gap: 6px; flex-direction: column; align-items: stretch; }
+  .in-game .mine .player { width: auto; padding: 5px 8px; font-size: 12px; gap: 6px; }
+  .in-game .mine .p-portrait { width: 40px; height: 48px; }
+  .in-game .mine .p-skills .sk { font-size: 10.5px; }
+  .in-game .mine .p-equip.slots .eq-slot { min-height: 0; padding: 2px 4px; }
+  .in-game .mine .eq-slot small { display: none !important; }
+  .in-game .mine .turn-flag { top: -13px; font-size: 11px; }
+  .in-game .mine .seat-no { width: 20px; height: 20px; font-size: 10px; }
+  .in-game section.mine > .btn.end-turn { position: absolute; top: -18px; right: 8px; padding: 6px 14px; font-size: 14px; }
+  .in-game .hand { flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; gap: 6px; padding: 16px 2px 4px; margin-top: -10px; scrollbar-width: thin; }
+  .in-game .hand .card { flex: none; width: 74px; height: 106px; }
+  .in-game .hand .card .c-name { font-size: 15px; }
+  .in-game .hand .card.selected, .in-game .hand .card.discarding { transform: translateY(-10px); }
+  .in-game .hand .card .pick-badge { font-size: 11px; padding: 2px 7px; bottom: 8px; }
+  .in-game .hand .empty { padding: 10px; }
+}
+@media (max-width: 640px) {
+  .in-game .eq-slot.on { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+  .in-game .eq-slot.on b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .in-game .ask .btn { margin: 4px; }
+}
+@media (max-width: 640px) {
+  /* opponents: only gear they actually wear */
+  .in-game .opponents .p-equip.slots { display: flex; flex-wrap: wrap; }
+  .in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none; }
+  .in-game .opponents .eq-slot:not(.on) { display: none; }
+  .in-game .opponents .eq-slot.on { flex: 1 1 0; flex-direction: row; gap: 2px; }
+  /* my plaque: hearts and hand on one line, slim gear row */
+  .in-game .mine .p-hp, .in-game .mine .p-meta { display: inline-flex; vertical-align: middle; margin-right: 8px; }
+  .in-game .mine .p-skills { margin: 1px 0; }
+  .in-game .mine .p-equip.slots { margin-top: 2px; }
+  .in-game .mine .p-equip.slots .eq-slot { flex-direction: row; gap: 4px; padding: 1px 4px; }
+  .in-game .mine .p-equip.slots .eq-slot b { font-size: 11px; }
+}
+@media (max-width: 640px) {
+  .in-game .opponents .p-equip.slots .eq-slot.on { flex-direction: row; min-height: 0; padding: 1px 3px; }
+  .in-game .opponents .p-equip.slots .eq-slot.on i { font-size: 10px; }
+  .in-game .opponents .p-general small, .in-game .mine .p-general small { display: none; }
+  .in-game .opponents { gap: 10px 6px; padding-top: 12px; }
+  .in-game .opponents .p-hp, .in-game .opponents .p-meta { line-height: 1.15; }
+  .in-game .mine .p-equip.slots .eq-slot:not(.on) { padding: 0 4px; }
+  .in-game .mine .p-equip.slots .eq-slot:not(.on) i { font-size: 11px; }
+  .in-game .mine .player { padding-top: 4px; padding-bottom: 4px; }
+}
+@media (max-width: 640px) {
+  .pick { padding: 10px 8px 24px; }
+  .pick-options { gap: 8px; margin: 10px 0; }
+  .pick-card { width: 100%; display: flex; align-items: stretch; border-top-width: 1px; border-left: 5px solid var(--qun); }
+  .pick-card.k-shu { border-left-color: var(--shu); }
+  .pick-card.k-wei { border-left-color: var(--wei); }
+  .pick-card.k-wu { border-left-color: var(--wu); }
+  .pick-card > .portrait { flex: none; width: 84px !important; height: auto !important; aspect-ratio: auto; align-self: stretch; object-fit: cover; }
+  .pick-info { flex: 1; min-width: 0; padding: 6px 10px 8px; font-size: 13px; }
+  .pick-name { font-size: 1.1em; }
+  .pick-card:hover { transform: none; }
+}

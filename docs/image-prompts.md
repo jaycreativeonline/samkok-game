@@ -95,6 +95,11 @@ anime style, chibi, 3d render, photorealistic, extra fingers, deformed hands, co
 | key | ชื่อ | Prompt |
 |---|---|---|
 | `ironSword` | กระบี่เหล็ก | A straight iron jian sword on a stand, simple and sturdy |
+| `thunderSword` | ดาบสายฟ้า | A straight sword with faint lightning crackling along a dark steel blade |
+| `bloodSword` | ดาบเลือด | A curved saber with a deep red blade and a red silk tassel |
+| `veilBow` | ธนูม่านศร | A lacquered recurve bow with a fan of arrows in a quiver beside it |
+| `ironShield` | โล่เหล็ก | A round iron shield with riveted rim and a tiger boss |
+| `thunderHorse` | ม้าสายฟ้า | A grey stallion mid-gallop with a streaming white mane |
 | `longSpear` | ทวนยาว | A long spear with red tassel, stretched diagonally across the image |
 | `repeater` | หน้าไม้กล | A Chinese repeating crossbow with a bolt magazine on top |
 | `greatBow` | คันธนูยักษ์ | A huge recurve bow taller than a man, drawn string, eagle in the sky |

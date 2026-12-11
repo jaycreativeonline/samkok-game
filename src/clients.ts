@@ -4,6 +4,7 @@ import {
   botAction,
   combineView,
   createGame,
+  stampClock,
   currentActor,
   getPlayer,
   playerView,
@@ -36,7 +37,7 @@ export class LocalClient implements GameClient {
   constructor(players: number, name: string) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
     for (let i = 1; i < players; i++) seats.push({ id: `bot${i}`, name: BOT_NAMES[i - 1], isBot: true });
-    this.state = createGame(seats, (Math.random() * 2 ** 31) | 0, { drawRoles: true });
+    this.state = stampClock(createGame(seats, (Math.random() * 2 ** 31) | 0, { drawRoles: true }), Date.now());
   }
 
   subscribe(cb: (v: PlayerView) => void) {
@@ -46,7 +47,7 @@ export class LocalClient implements GameClient {
   }
 
   async send(action: Action) {
-    this.state = applyAction(this.state, this.me, action);
+    this.state = stampClock(applyAction(this.state, this.me, action), Date.now());
     this.lastVisible = true;
     this.emit();
     this.scheduleBots();
@@ -70,7 +71,7 @@ export class LocalClient implements GameClient {
       const a = currentActor(this.state);
       if (!a || !getPlayer(this.state, a).isBot) return;
       const before = this.state.log[this.state.log.length - 1];
-      this.state = applyAction(this.state, a, botAction(this.state, a));
+      this.state = stampClock(applyAction(this.state, a, botAction(this.state, a)), Date.now());
       this.lastVisible = this.state.log[this.state.log.length - 1] !== before;
       this.emit();
       this.scheduleBots();

@@ -1,7 +1,7 @@
 import { buildDeck, CARD_DEFS, cardLabel, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter, SUIT_SYMBOL } from './cards';
 import { GENERALS, hasSkill, kingdomOf, type SkillKey } from './generals';
 import { randInt, shuffle } from './rng';
-import { activeSkills, answersPrompt, cannotPlayReason, handLimit, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets } from './rules';
+import { activeSkills, answersPrompt, cannotPlayReason, distance, handLimit, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets } from './rules';
 import type {
   EquipSlot,
   Fx, Action, Card, CardKind, EffectInfo, GameState, JudgeKind, Player, Prompt, Role, SeatInfo, Task, Winner } from './types';
@@ -656,6 +656,23 @@ function launchStrike(s: GameState, src: Player, tgt: Player, cards: Card[], opt
     cards: cards.map((c) => c.id),
     used: [],
   });
+  // weapons that act as the strike goes out (pushed after the need, so they happen first)
+  const w = src.equip.weapon?.def;
+  if (w === 'bloodSword' && !used(src.turnUsed, 'bloodSword') && src.hp > 1) choice(s, 'bloodSword', src.id, { tgt: tgt.id });
+  if (w === 'veilBow' && !used(src.turnUsed, 'veilBow')) {
+    src.turnUsed.push('veilBow');
+    if (s.deck.length === 0) {
+      s.deck = shuffle(s, s.discard);
+      s.discard = [];
+    }
+    const top = s.deck[s.deck.length - 1];
+    if (top && kindOf(top) === 'strike') {
+      src.hand.push(s.deck.pop()!);
+      log(s, `🏹 ธนูม่านศร: ${who(src)} เปิดได้ ${cardLabel(top)} เก็บเข้ามือ`);
+    } else if (top) {
+      log(s, `🏹 ธนูม่านศร: ${who(src)} เปิดได้ ${cardLabel(top)} ไม่ใช่การ์ดโจมตี วางคืนบนกอง`);
+    }
+  }
 }
 
 function ignoresArmor(src: Player) {
@@ -692,6 +709,10 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
     task.trapAsked = true;
     if (!used(p.roundUsed, 'trap') && p.plans.length > 0) choice(s, 'trap', p.id);
     return;
+  }
+  if (task.unguardable && task.need === 'guard') {
+    log(s, `🩸 การโจมตีนี้ตั้งรับไม่ได้ (ดาบเลือด) — ตั้งรับและเกราะช่วยไม่ได้`);
+    return failNeed(s, task);
   }
   if (task.need === 'guard' && !task.armorChecked) {
     task.armorChecked = true;
@@ -736,6 +757,15 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
       log(s, `⭐ ${who(src)} อัศวินเกราะเงิน: เก็บการ์ดตั้งรับ ${cards.length} ใบ`);
     }
   }
+  if (task.via === 'strike' && src.alive && p.alive && src.equip.weapon?.def === 'thunderSword') {
+    const c = revealTop(s);
+    if (c) {
+      const hit = c.suit === 'spade';
+      fx(s, { kind: 'judge', to: p.id, label: cardLabel(c), good: !hit });
+      log(s, `⚡ ดาบสายฟ้า: เปิดได้ ${cardLabel(c)}${hit ? ` — ฟ้าผ่า ${who(p)}!` : ' — ไม่เกิดผล'}`);
+      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike' });
+    }
+  }
   attackStopped(s, task);
 }
 
@@ -766,6 +796,13 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
   }
   pop(s);
   const real = getPlayer(s, task.tgt); // Liu Bei may have stepped in
+  if (task.via === 'strike' && task.n > 1 && real.equip.armor?.def === 'ironShield') {
+    const by = task.src ? getPlayer(s, task.src) : null;
+    if (!by || !ignoresArmor(by)) {
+      log(s, `🛡️ โล่เหล็กของ ${who(real)} ลดดาเมจเหลือ 1`);
+      task.n = 1;
+    }
+  }
   real.hp -= task.n;
   fx(s, { kind: 'damage', from: task.src ?? undefined, to: real.id, label: `-${task.n}` });
   const src = task.src ? getPlayer(s, task.src) : null;
@@ -799,6 +836,7 @@ function stepAfterDamage(s: GameState, task: Extract<Task, { t: 'afterDamage' }>
       }
       return;
     case 2:
+      if (src?.alive && tgt.alive && fromOther && task.via === 'strike') weaponOnHit(s, src, tgt);
       if (src?.alive && tgt.alive && fromOther && task.via === 'strike' && hasSkill(src, 'tigerBow') && src.equip.weapon && exposed(tgt).length > 0) {
         choice(s, 'tigerBow', src.id, { tgt: tgt.id });
       }
@@ -1193,6 +1231,8 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return { ...base, kind: 'cards', zone: 'hand', filter: 'any', count: Math.min(2, p.hand.length), reason: 'เยือนกระท่อมสามครั้ง: เลือกทิ้งการ์ดในมือ 2 ใบ' };
     case 'longPlan':
       return { ...base, kind: 'cards', zone: 'hand', filter: 'any', count: 1, optional: true, reason: `วางแผนระยะยาว: เลือกการ์ด 1 ใบวางเป็นแผน (มีอยู่ ${p.plans.length}/2)` };
+    case 'bloodSword':
+      return { ...base, kind: 'choose', reason: `ดาบเลือด: ยอมเสียพลัง 1 ให้การโจมตี ${who(getPlayer(s, d.tgt))} ครั้งนี้ตั้งรับไม่ได้?`, options: yesNo('เสียพลัง 1 (ตั้งรับไม่ได้)', 'ไม่ใช้') };
     case 'trap':
       return { ...base, kind: 'cards', zone: 'plans', filter: 'any', count: 1, optional: true, reason: 'ล่อเข้ากับดัก: ทิ้งการ์ดแผน 1 ใบเพื่อยกเลิกการโจมตีนี้?' };
     case 'eastWind': {
@@ -1337,6 +1377,15 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (cards.length) {
         me.plans.push(removeCard(me, cards[0].id));
         log(s, `📜 ${who(me)} วางแผนระยะยาว: วางการ์ดเป็นแผน (มี ${me.plans.length} ใบ)`);
+      }
+      return;
+    case 'bloodSword':
+      if (opt === 'yes') {
+        me.turnUsed.push('bloodSword');
+        const need = [...s.stack].reverse().find((x) => x.t === 'need');
+        if (need?.t === 'need') need.unguardable = true;
+        log(s, `🩸 ${who(me)} ดาบเลือด: ยอมเสียพลัง 1`);
+        s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
       }
       return;
     case 'trap':
@@ -1839,4 +1888,42 @@ function needReason(task: Extract<Task, { t: 'need' }>, left: number) {
   if (total <= 1) return task.reason;
   const n = total - left + 1;
   return `${task.reason} — ใบที่ ${n}/${total}${n > 1 ? ` (ใช้ไปแล้ว ${n - 1} ใบ ต้องใช้อีก ${left} ใบ ไม่งั้นยังโดน)` : ''}`;
+}
+
+/** What a weapon does when its wielder's strike deals damage. */
+function weaponOnHit(s: GameState, src: Player, tgt: Player) {
+  const w = src.equip.weapon;
+  if (!w) return;
+  const name = CARD_DEFS[w.def].name;
+  const dropRandom = (why: string) => {
+    if (!tgt.hand.length) return;
+    const c = tgt.hand.splice(randInt(s, tgt.hand.length), 1)[0];
+    s.discard.push(c);
+    log(s, `${why} ${who(tgt)} ทิ้ง ${cardLabel(c)}`);
+  };
+  switch (w.def) {
+    case 'ironSword':
+      dropRandom(`🗡️ ${name} ปลดอาวุธ:`);
+      return;
+    case 'longSpear': {
+      for (const slot of ['horsePlus', 'horseMinus'] as const) {
+        const h = tgt.equip[slot];
+        if (!h) continue;
+        delete tgt.equip[slot];
+        s.discard.push(h);
+        log(s, `🐎 ${name} แทงตกม้า: ${who(tgt)} ทิ้ง ${CARD_DEFS[h.def].name}`);
+      }
+      return;
+    }
+    case 'greatBow':
+      if (distance(tableFor(s), src.id, tgt.id) >= 3) dropRandom(`🔥 ${name} ศรเพลิง:`);
+      return;
+  }
+}
+
+/** Stamp the game clock: call with the current time after creating a game and after each action. */
+export function stampClock(s: GameState, now: number): GameState {
+  s.startedAt ??= now;
+  if (s.phase === 'over') s.endedAt ??= now;
+  return s;
 }

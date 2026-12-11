@@ -6,6 +6,7 @@ import {
   applyAction,
   botAction,
   createGame,
+  stampClock,
   currentActor,
   GameError,
   getPlayer,
@@ -100,6 +101,7 @@ function runBots(s: GameState): GameState {
 }
 
 function writeGame(room: Room, s: GameState): Room {
+  stampClock(s, Date.now());
   room.secret = { json: JSON.stringify(s) };
   room.public = { json: JSON.stringify(publicView(s)), seq: s.seq };
   room.private = {};

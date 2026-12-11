@@ -193,6 +193,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let seenLog: string[] = [];
   const effects = createFxPlayer(root);
   const draws = createDrawPlayer(root, () => render());
+  // tick the game clock once a second without re-rendering the board
+  const clockTick = setInterval(() => {
+    if (!root.isConnected) return clearInterval(clockTick);
+    const el = root.querySelector<HTMLElement>('.game-clock b');
+    if (el && view?.startedAt && !view.endedAt) el.textContent = shortDuration(Date.now() - view.startedAt);
+  }, 1000);
 
   const send = async (action: Parameters<GameClient['send']>[0]) => {
     if (busy || (waitSeq !== null && view?.seq === waitSeq)) return;
@@ -261,6 +267,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (act === 'info') {
       infoFor = el.dataset.id!;
       render();
+      return;
+    }
+    if (act === 'log') {
+      root.classList.toggle('log-open');
       return;
     }
     if (act === 'closeInfo') {
@@ -386,6 +396,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const reveal = sawRolePhase && !roleRevealed && v.roleDrawn && v.phase !== 'over' ? roleReveal(v, !revealAnimated) : '';
     if (reveal) revealAnimated = true;
     const leaveBox = confirmLeave && v.phase !== 'over' ? leaveDialog() : '';
+    root.classList.remove('in-game');
     if (v.phase === 'role') {
       root.innerHTML = roleScreen(v) + reveal + leaveBox;
       return;
@@ -394,6 +405,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       root.innerHTML = pickScreen(v) + reveal + leaveBox;
       return;
     }
+    root.classList.add('in-game');
     const me = v.players.find((p) => p.id === v.you)!;
     const n = v.players.length;
     const others = Array.from({ length: n - 1 }, (_, i) => v.players[(me.seat + 1 + i) % n]);
@@ -412,10 +424,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
     root.innerHTML = `
       <header class="topbar">
-        <div><b>เทิร์น ${v.turn}</b> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</div>
-        <div class="role-badge role-${v.myRole}">บทบาทของคุณ: ${ROLE_NAMES[v.myRole]}</div>
+        <div class="top-info"><b>เทิร์น ${v.turn}</b> · ${clockHtml(v)}<span class="wide-only"> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</span></div>
+        <div class="role-badge role-${v.myRole}"><span class="lbl">บทบาทของคุณ: </span>${ROLE_NAMES[v.myRole]}</div>
         <div class="top-right">
-          <label class="speed">ความเร็ว <select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
+          <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜 บันทึก</button>
+          <label class="speed"><span class="lbl">ความเร็ว </span><select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
             .map((k) => `<option value="${k}" ${k === getSpeed() ? 'selected' : ''}>${SPEED_LABEL[k]}</option>`)
             .join('')}</select></label>
           <button class="btn small ghost" data-act="leave">ออก</button>
@@ -443,7 +456,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
                 .join('')}</div>`
             : ''
         }
-        <div class="log-wrap"><div class="log-title">บันทึกศึก</div><ol class="log"></ol></div>
+        <div class="log-wrap"><div class="log-title">บันทึกศึก <button class="btn small ghost log-close" data-act="log">✕ ปิด</button></div><ol class="log"></ol></div>
       </section>
       <section class="mine ${v.players[v.current]?.id === v.you && v.phase === 'play' ? 'my-turn' : ''}">
         ${myTurn && !myPrompt && !v.prompt && !skill && !selCard ? '<button class="btn end-turn" data-act="end">จบเทิร์น</button>' : ''}
@@ -725,6 +738,7 @@ function overlay(v: PlayerView) {
       <div class="dialog">
         <h2>${won ? '🎉 คุณชนะ!' : 'คุณแพ้'}</h2>
         <p>${WINNER_TEXT[v.winner!]}</p>
+        ${v.startedAt ? `<p class="game-time">⏱ เวลาเล่นทั้งหมด <b>${longDuration((v.endedAt ?? Date.now()) - v.startedAt)}</b> · ${v.turn} เทิร์น</p>` : ''}
         <ul class="final">${v.players
           .map((p) => `<li><span class="final-portrait">${portraitHtml(p.general)}</span>${pname(p)} — ${esc(GENERALS[p.general].name)} — <b>${p.role ? ROLE_NAMES[p.role] : ''}</b></li>`)
           .join('')}</ul>
@@ -919,7 +933,44 @@ function equipSlots(p: PublicPlayer) {
       ? `<span class="eq-slot on" title="${esc(CARD_DEFS[c.def].name)}: ${esc(CARD_DEFS[c.def].text)}"><i>${icon}</i><b>${esc(CARD_DEFS[c.def].name)}</b>${extra}</span>`
       : `<span class="eq-slot" title="ยังไม่มี${label}"><i>${icon}</i><b>${label}</b></span>`;
   const w = p.equip.weapon;
-  const range = w && CARD_DEFS[w.def].range ? `<small>ระยะ ${CARD_DEFS[w.def].range}</small>` : '';
-  const hx = p.equip.horseMinus ? '<small>+1 ระยะ</small>' : p.equip.horsePlus ? '<small>คนอื่น −1</small>' : '';
+  const range = w && CARD_DEFS[w.def].range ? `<small>ระยะ ${CARD_DEFS[w.def].range}${WEAPON_TAG[w.def] ? ` · ${WEAPON_TAG[w.def]}` : ''}</small>` : '';
+  const hx = p.equip.horseMinus ? `<small>+${CARD_DEFS[p.equip.horseMinus.def].reach ?? 1} ระยะ</small>` : p.equip.horsePlus ? '<small>คนอื่น −1</small>' : '';
   return `<div class="p-equip slots">${slot('⚔️', 'อาวุธ', w, range)}${slot('🛡️', 'เกราะ', p.equip.armor)}${slot('🐎', 'ม้า', horse, hx)}</div>`;
+}
+
+/** A weapon's power in two words, for its equipment slot. */
+const WEAPON_TAG: Record<string, string> = {
+  ironSword: 'ปลดอาวุธ',
+  longSpear: 'แทงตกม้า',
+  greatBow: 'ศรเพลิง',
+  repeater: 'โจมตี +1 ครั้ง',
+  piercer: 'ทะลวงเกราะ',
+  thunderSword: 'ฟ้าผ่าตามดาบ',
+  bloodSword: 'แลกเลือด',
+  veilBow: 'ม่านศร',
+};
+
+/** The running game clock for the top bar. */
+function clockHtml(v: PlayerView) {
+  if (!v.startedAt) return '';
+  return `<span class="game-clock" title="เวลาที่เล่นไปแล้ว">⏱ <b>${shortDuration((v.endedAt ?? Date.now()) - v.startedAt)}</b></span>`;
+}
+
+/** 75 000 ms -> "1:15", an hour or more -> "1:02:03". */
+function shortDuration(ms: number) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** 1 395 000 ms -> "23 นาที 15 วินาที". */
+function longDuration(ms: number) {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return [h && `${h} ชั่วโมง`, m && `${m} นาที`, `${s} วินาที`].filter(Boolean).join(' ');
 }

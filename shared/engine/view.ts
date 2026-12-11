@@ -45,6 +45,8 @@ export interface PublicView {
   roleCards: number;
   /** The roles in this game, to show what is in the pile. */
   roleSet: Role[];
+  startedAt: number | null;
+  endedAt: number | null;
   /** Who still has to draw, in order. */
   drawOrder: string[];
 }
@@ -117,6 +119,8 @@ export function publicView(s: GameState): PublicView {
     heat: s.heat,
     roleCards: s.roleDeck?.length ?? 0,
     roleSet: ROLE_SETS[s.players.length] ?? [],
+    startedAt: s.startedAt ?? null,
+    endedAt: s.endedAt ?? null,
     drawOrder: s.drawOrder ?? [],
   };
 }
