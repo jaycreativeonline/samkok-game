@@ -12,6 +12,10 @@ export type CardKind =
   | 'barbarian'
   | 'supply'
   | 'feast'
+  | 'nullify'
+  | 'alliance'
+  | 'lightning'
+  | 'confine'
   | 'weapon'
   | 'armor'
   | 'horsePlus'
@@ -40,63 +44,130 @@ export interface Player {
   maxHp: number;
   hand: Card[];
   equip: Equipment;
+  /** Delayed tactics waiting in front of this player (public). */
+  delayed: Card[];
+  /** Sima Yi's face-down plans: usable like hand cards, but not in the hand. */
+  plans: Card[];
+  /** Dong Zhuo's gold. */
+  gold: number;
   alive: boolean;
   isBot: boolean;
   strikesUsed: number;
-  /** Lu Bu's mounted re-strike already used this turn. */
-  chargeUsed?: boolean;
+  /** Extra strikes allowed this turn (skills). */
+  bonusStrikes: number;
+  /** Used a strike this turn (for Lu Xun). */
+  struck: boolean;
+  /** Zhang Fei: lost HP, so next turn gets an extra strike. */
+  rageNext: boolean;
+  /** Confinement: skip the play phase this turn. */
+  skipPlay: boolean;
+  /** Dong Zhuo gave a gift: no strikes on female generals this turn. */
+  noStrikeFemale: boolean;
+  /** Sun Quan's investment: who got the card. */
+  invest?: string;
+  /** Skills used this turn (cleared at the start of every turn). */
+  turnUsed: string[];
+  /** Skills used this round (cleared at the start of the player's own turn). */
+  roundUsed: string[];
+  /** Skills used this game. */
+  gameUsed: string[];
   /** Poison applied this turn: the next strike deals +1. */
   poisoned?: boolean;
   /** Poison already used this turn (once per turn). */
   poisonUsed?: boolean;
 }
 
+/** Where a damage came from. */
+export type Via = 'strike' | 'tactic' | 'loss';
+
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine';
+
+export interface EffectInfo {
+  kind: CardKind;
+  src: string;
+  tgt?: string;
+}
+
 /** Things the engine must resolve, processed as a stack (last in, first out). */
 export type Task =
+  | { t: 'turnStart'; stage: number }
+  | { t: 'turnEnd'; stage: number }
   | {
       t: 'need';
       who: string;
       need: 'guard' | 'strike';
       src: string;
       dmg: number;
-      fromStrike: boolean;
+      via: 'strike' | 'tactic';
       armorChecked: boolean;
+      charmChecked?: boolean;
+      trapAsked?: boolean;
+      /** Sun Quan's ruler skill: which helper we are asking. */
+      helperIdx?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
       left?: number;
       reason: string;
+      /** The cards used as the strike (Diaochan may take them). */
+      cards?: number[];
+      /** The guard cards used to block (Zhao Yun may take them). */
+      used?: number[];
+      blocked?: boolean;
+      cancelled?: boolean;
     }
-  | { t: 'damage'; src: string | null; tgt: string; n: number }
-  | { t: 'afterDamage'; tgt: string; n: number }
-  | { t: 'dying'; who: string; src: string | null; idx: number }
-  | { t: 'duel'; src: string; tgt: string; turnOf: string };
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean }
+  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number }
+  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number }
+  | { t: 'duel'; src: string; tgt: string; turnOf: string }
+  | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean }
+  /** Ask everyone holding a nullify whether to cancel the effect underneath. */
+  | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean }
+  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  | { t: 'choice'; key: string; who: string; data: any };
 
-export type PromptKind = 'guard' | 'strike' | 'elixir' | 'discard' | 'pick';
+export type PromptKind = 'guard' | 'strike' | 'elixir' | 'nullify' | 'discard' | 'pick' | 'choose' | 'cards';
+
+/** Where a 'cards' prompt picks from. */
+export type CardZone = 'hand' | 'usable' | 'equipAll' | 'equipped' | 'plans' | 'reveal' | 'list';
 
 export interface Prompt {
   player: string;
   kind: PromptKind;
-  count?: number; // for discard
   reason: string;
-  /** For a dying prompt: who is dying. */
+  /** For a dying prompt: who is dying. For a helper's guard: who is protected. */
   about?: string;
+  /** discard / cards: how many cards to choose. */
+  count?: number;
+  /** cards: passing (choosing none) is allowed. */
+  optional?: boolean;
+  zone?: CardZone;
+  filter?: import('./cards').CardFilter;
+  /** cards with zone 'list': the cards to choose from (public). */
+  list?: Card[];
+  /** choose: the buttons. */
+  options?: { id: string; label: string }[];
+  /** guard: may instead answer with this many cards of any kind (Zhang Fei). */
+  alt?: { count: number; label: string };
 }
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
 
 export interface GameState {
-  version: 1;
+  version: 2;
   rng: number;
   deck: Card[];
   discard: Card[];
   players: Player[];
   current: number; // index into players
-  phase: 'pick' | 'play' | 'discard' | 'over';
+  phase: 'pick' | 'play' | 'over';
   /** Generals not yet taken (used while picking). */
   pool: string[];
   /** The choices offered to the player currently picking (secret: only they see it). */
   pickOptions: string[];
   stack: Task[];
   prompt: Prompt | null;
+  /** Cards shown to one player only (Diaochan looking at a hand). */
+  reveal: { player: string; cards: Card[] } | null;
   log: string[];
   winner: Winner | null;
   turn: number;
@@ -110,8 +181,12 @@ export type Action =
   | { type: 'endPlay' }
   /** Choose a general from the offered options during the 'pick' phase. */
   | { type: 'pick'; general: string }
-  /** Answer the current prompt. Empty list = pass (not allowed for discard). */
-  | { type: 'respond'; cardIds: number[] };
+  /** Answer the current prompt with cards. Empty list = pass (where allowed). */
+  | { type: 'respond'; cardIds: number[] }
+  /** Answer a 'choose' prompt. */
+  | { type: 'choose'; id: string }
+  /** Use an active skill in your play phase. */
+  | { type: 'skill'; key: string; cardIds: number[]; target?: string };
 
 export interface SeatInfo {
   id: string;

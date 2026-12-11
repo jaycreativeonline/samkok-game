@@ -179,3 +179,13 @@ input, select {
 .pick-order li.now { background: var(--panel2); border-radius: 6px; }
 .pick-state { margin-left: auto; color: var(--muted); }
 @media (max-width: 640px) { .pick-card { width: calc(50% - 8px); } }
+
+/* skills, choices, selection tray */
+.p-skills { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+.p-skills .sk { font-size: 11px; padding: 1px 5px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); cursor: help; white-space: nowrap; }
+.p-skills .sk.off, .sk-off { opacity: 0.4; }
+.pick-info > div { margin-top: 2px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.btn.skill { background: #3d2f5c; border-color: #8e7cc3; }
+.tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; margin: 6px 0; border: 1px dashed var(--gold); border-radius: 8px; }
+.card.plan { outline: 2px dashed #8e7cc3; outline-offset: -4px; }

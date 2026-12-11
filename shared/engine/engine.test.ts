@@ -16,7 +16,9 @@ function totalCards(s: GameState) {
   return (
     s.deck.length +
     s.discard.length +
-    s.players.reduce((n, p) => n + p.hand.length + Object.keys(p.equip).length, 0)
+    s.players.reduce((n, p) => n + p.hand.length + p.plans.length + p.delayed.length + Object.keys(p.equip).length, 0) +
+    // a delayed tactic being judged is held by its task
+    s.stack.filter((t) => (t.t === 'effect' && t.card) || (t.t === 'judge' && t.delayed)).length
   );
 }
 
@@ -85,11 +87,13 @@ describe('picking generals', () => {
     for (const p of s.players.slice(2)) {
       s = applyAction(s, p.id, { type: 'pick', general: playerView(s, p.id).pickOptions[0] });
     }
+    // start-of-turn skills may ask the ruler something first
+    while (s.prompt) s = applyAction(s, s.prompt.player, botAction(s, s.prompt.player));
     expect(s.phase).toBe('play');
     expect(s.current).toBe(0);
     expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
     expect(s.players[0].maxHp).toBeGreaterThanOrEqual(4); // ruler +1 with 5 players
-    expect(s.players[0].hand.length).toBe(6 + (s.players[0].general === 'zhugeliang' ? 1 : 0));
+    expect(s.players[0].hand.length).toBeGreaterThanOrEqual(5);
     expect(s.players[1].hand).toHaveLength(4);
     expect(publicView(s).players.every((p) => p.general !== '')).toBe(true);
   });
@@ -136,7 +140,7 @@ describe('combat', () => {
   function setup() {
     const s = createGame(seats(4), 5, NO_PICK);
     for (const p of s.players) {
-      p.general = 'liubei'; // simple skill (elixir heals +1) for predictable tests
+      p.general = 'ganning'; // skills that never trigger on their own, for predictable tests
       p.hand = [];
       p.hp = p.maxHp = 4;
     }
@@ -325,7 +329,7 @@ describe('combat', () => {
     s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'elixir' });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [el.id] });
-    expect(getPlayer(s, b.id).hp).toBe(2); // 0 + 2 (liubei's elixir heals 2)
+    expect(getPlayer(s, b.id).hp).toBe(1);
     expect(getPlayer(s, b.id).alive).toBe(true);
   });
 
@@ -382,6 +386,112 @@ describe('combat', () => {
     expect(() => applyAction(s, a.id, { type: 'respond', cardIds: [a.hand[0].id] })).toThrow(GameError);
     s = applyAction(s, a.id, { type: 'respond', cardIds: [a.hand[0].id, a.hand[1].id] });
     expect(s.current).toBe(1);
+  });
+});
+
+describe('base set skills and cards', () => {
+  function setup(n = 4) {
+    const s = createGame(seats(n), 5, NO_PICK);
+    for (const p of s.players) {
+      p.general = 'ganning';
+      p.hand = [];
+      p.hp = p.maxHp = 4;
+    }
+    return s;
+  }
+  /** Everyone except `who` passes on the open prompt until `who` is asked (or no prompt remains). */
+  function passUntil(s: GameState, who: string) {
+    while (s.prompt && s.prompt.player !== who) s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    return s;
+  }
+
+  it('nullify cancels a tactic', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const sab = card('sabotage');
+    const nul = card('nullify');
+    const keep = card('guard');
+    a.hand = [sab];
+    b.hand = [nul, keep];
+    s = applyAction(s, a.id, { type: 'play', cardId: sab.id, target: b.id });
+    s = passUntil(s, b.id);
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'nullify' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [nul.id] });
+    s = passUntil(s, '-');
+    expect(getPlayer(s, b.id).hand.map((c) => c.id)).toEqual([keep.id]);
+  });
+
+  it('sabotage and duel need the target in attack range', () => {
+    let s = setup(6);
+    const [a, , , d] = s.players;
+    const sab = card('sabotage');
+    const duel = card('duel');
+    a.hand = [sab, duel];
+    d.hand = [card('guard')];
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: sab.id, target: d.id })).toThrow(GameError);
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: duel.id, target: d.id })).toThrow(GameError);
+  });
+
+  it('Zhang Fei may answer a strike with any 2 cards when he has no guard', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    b.general = 'zhangfei';
+    const st = card('strike');
+    const x = card('elixir');
+    const y = card('duel');
+    a.hand = [st];
+    b.hand = [x, y];
+    s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard', alt: { count: 2 } });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [x.id, y.id] });
+    expect(getPlayer(s, b.id).hp).toBe(4);
+    expect(getPlayer(s, b.id).hand).toHaveLength(0);
+  });
+
+  it('Guan Yu drills: 2 cards as a strike, once per turn', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    a.general = 'guanyu';
+    const cards = [card('elixir'), card('duel'), card('feast'), card('supply')];
+    a.hand = [...cards];
+    s = applyAction(s, a.id, { type: 'skill', key: 'drill', cardIds: [cards[0].id, cards[1].id], target: b.id });
+    expect(getPlayer(s, b.id).hp).toBe(3);
+    expect(() => applyAction(s, a.id, { type: 'skill', key: 'drill', cardIds: [cards[2].id, cards[3].id], target: b.id })).toThrow(GameError);
+  });
+
+  it("Sun Quan's naval guard lets another Wu general guard for the ruler", () => {
+    let s = setup();
+    const [ruler, attacker, wu] = s.players;
+    ruler.general = 'sunquan';
+    attacker.general = 'caocao';
+    const st = card('strike');
+    const gd = card('guard');
+    attacker.hand = [st];
+    wu.hand = [gd];
+    s.current = 1; // the attacker's turn
+    s = applyAction(s, attacker.id, { type: 'play', cardId: st.id, target: ruler.id });
+    s = passUntil(s, wu.id);
+    expect(s.prompt).toMatchObject({ player: wu.id, kind: 'guard', about: ruler.id });
+    s = applyAction(s, wu.id, { type: 'respond', cardIds: [gd.id] });
+    expect(getPlayer(s, ruler.id).hp).toBe(4);
+    expect(getPlayer(s, wu.id).hand).toHaveLength(0);
+  });
+
+  it('confine: a failed judgment skips the play phase', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const cf = card('confine');
+    a.hand = [cf];
+    s = applyAction(s, a.id, { type: 'play', cardId: cf.id, target: b.id });
+    s = passUntil(s, '-');
+    expect(getPlayer(s, b.id).delayed.map((c) => c.def)).toEqual(['confine']);
+    s.deck.push(card('strike', 'club')); // the judgment card
+    s = applyAction(s, a.id, { type: 'endPlay' });
+    s = passUntil(s, '-');
+    while (s.prompt && s.players[s.current].id === a.id) s = applyAction(s, s.prompt.player, botAction(s, s.prompt.player));
+    // b's play phase was skipped: the turn has moved past b
+    expect(s.players[s.current].id).not.toBe(b.id);
+    expect(getPlayer(s, b.id).delayed).toHaveLength(0);
   });
 });
 

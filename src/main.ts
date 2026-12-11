@@ -64,7 +64,9 @@ function home() {
         <div class="gallery">${Object.entries(GENERALS)
           .map(
             ([key, g]) => `<div class="g-card">${portraitHtml(key)}
-              <div><b>${esc(g.name)}</b> <small>${g.hp} พลัง</small><br><span class="g-skill">${esc(g.skillName)}</span>: ${esc(g.skillText)}</div></div>`,
+              <div><b>${esc(g.name)}</b> <small>${g.hp} พลัง</small>${g.skills
+                .map((s) => `<br>${esc(s.icon)} <span class="g-skill">${esc(s.name)}</span>: ${esc(s.text)}`)
+                .join('')}</div></div>`,
           )
           .join('')}</div>
         <p class="sub credits">ภาพขุนพล: ภาพวาดจีนโบราณสมัยหมิงและชิง (สาธารณสมบัติ) จาก Wikimedia Commons —

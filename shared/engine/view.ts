@@ -10,9 +10,17 @@ export interface PublicPlayer {
   handCount: number;
   cardCount: number;
   equip: Equipment;
+  delayed: Card[];
+  planCount: number;
+  gold: number;
   alive: boolean;
   isBot: boolean;
   strikesUsed: number;
+  bonusStrikes: number;
+  noStrikeFemale: boolean;
+  turnUsed: string[];
+  roundUsed: string[];
+  gameUsed: string[];
   poisoned: boolean;
   poisonUsed: boolean;
   /** Shown only for the ruler, dead players, or after the game. */
@@ -35,6 +43,10 @@ export interface PublicView {
 
 export interface PrivateView {
   hand: Card[];
+  /** Sima Yi's plans (face down to everyone else). */
+  plans: Card[];
+  /** Cards only you are being shown (Diaochan's spy). */
+  reveal: Card[];
   role: Role;
   /** Generals you may choose from, while it's your turn to pick. */
   pickOptions: string[];
@@ -45,6 +57,8 @@ export interface PrivateView {
 export interface PlayerView extends PublicView {
   you: string;
   hand: Card[];
+  plans: Card[];
+  reveal: Card[];
   myRole: Role;
   pickOptions: string[];
 }
@@ -64,9 +78,17 @@ export function publicView(s: GameState): PublicView {
       handCount: p.hand.length,
       cardCount: p.hand.length + Object.keys(p.equip).length,
       equip: p.equip,
+      delayed: p.delayed,
+      planCount: p.plans.length,
+      gold: p.gold,
       alive: p.alive,
       isBot: p.isBot,
       strikesUsed: p.strikesUsed,
+      bonusStrikes: p.bonusStrikes,
+      noStrikeFemale: p.noStrikeFemale,
+      turnUsed: p.turnUsed,
+      roundUsed: p.roundUsed,
+      gameUsed: p.gameUsed,
       poisoned: !!p.poisoned,
       poisonUsed: !!p.poisonUsed,
       role: over || !p.alive || p.role === 'ruler' ? p.role : null,
@@ -87,12 +109,28 @@ export function publicView(s: GameState): PublicView {
 export function privateView(s: GameState, playerId: string): PrivateView {
   const p = s.players.find((x) => x.id === playerId)!;
   const myPick = s.prompt?.kind === 'pick' && s.prompt.player === playerId;
-  return { hand: p.hand, role: p.role, pickOptions: myPick ? s.pickOptions : [], general: p.general };
+  return {
+    hand: p.hand,
+    plans: p.plans,
+    reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
+    role: p.role,
+    pickOptions: myPick ? s.pickOptions : [],
+    general: p.general,
+  };
 }
 
 export function combineView(pub: PublicView, priv: PrivateView, you: string): PlayerView {
   const players = pub.players.map((p) => (p.id === you && !p.general ? { ...p, general: priv.general } : p));
-  return { ...pub, players, you, hand: priv.hand, myRole: priv.role, pickOptions: priv.pickOptions ?? [] };
+  return {
+    ...pub,
+    players,
+    you,
+    hand: priv.hand ?? [],
+    plans: priv.plans ?? [],
+    reveal: priv.reveal ?? [],
+    myRole: priv.role,
+    pickOptions: priv.pickOptions ?? [],
+  };
 }
 
 export function playerView(s: GameState, playerId: string): PlayerView {
