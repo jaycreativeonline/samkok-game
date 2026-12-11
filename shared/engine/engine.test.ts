@@ -198,6 +198,20 @@ describe('combat', () => {
     expect(getPlayer(s, d.id).hand).toHaveLength(0);
   });
 
+  it("a red rhino-armor judgment blocks Lu Bu's strike outright", () => {
+    const s0 = setup();
+    const [a, b] = s0.players;
+    a.general = 'lubu';
+    const st = card('strike');
+    a.hand = [st];
+    b.hand = [];
+    b.equip.armor = card('rhinoArmor');
+    s0.deck.push(card('strike', 'heart'));
+    const s = applyAction(s0, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(getPlayer(s, b.id).hp).toBe(4);
+    expect(s.prompt?.player).not.toBe(b.id);
+  });
+
   it('poison: next strike deals +1, once per turn, spent even if guarded', () => {
     let s = setup();
     const [a, b] = s.players;

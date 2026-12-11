@@ -366,12 +366,9 @@ function step(s: GameState, task: Task) {
           if (c) {
             log(s, `${who(p)} ใช้เกราะหนังแรด เปิดตัดสินได้ ${cardLabel(c)}`);
             if (isRed(c)) {
-              task.left = (task.left ?? 1) - 1;
-              if (task.left <= 0) {
-                log(s, `→ ตั้งรับสำเร็จ!`);
-                return pop(s);
-              }
-              log(s, `→ เกราะกันได้ 1 ครั้ง ยังต้องตั้งรับอีก ${task.left} ใบ`);
+              // A red judgment blocks the attack outright, even Lu Bu's.
+              log(s, `→ ตั้งรับสำเร็จ!`);
+              return pop(s);
             }
           }
         }
