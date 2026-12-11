@@ -68,6 +68,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let discardSel = new Set<number>();
   let skill: SkillSpec | null = null;
   let altMode = false;
+  /** Player whose general card is open in the info window. */
+  let infoFor: string | null = null;
   const reset = () => {
     selected = null;
     discardSel = new Set();
@@ -188,8 +190,19 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || !view) return;
-    if (waitSeq !== null && view.seq === waitSeq && el.dataset.act !== 'leave') return;
     const act = el.dataset.act!;
+    if (act === 'info') {
+      infoFor = el.dataset.id!;
+      render();
+      return;
+    }
+    if (act === 'closeInfo') {
+      infoFor = null;
+      render();
+      return;
+    }
+    if (act === 'noop') return;
+    if (waitSeq !== null && view.seq === waitSeq && act !== 'leave') return;
     const v = view;
     const me = v.players.find((p) => p.id === v.you)!;
     const myPrompt = v.prompt?.player === v.you ? v.prompt : null;
@@ -345,6 +358,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         </div>
       </section>
       ${v.phase === 'over' ? overlay(v) : ''}
+      ${infoFor ? generalInfo(v, infoFor) : ''}
     `;
     renderLog();
   }
@@ -428,14 +442,14 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   return `
     <div class="player ${KINGDOM_CLASS[g.kingdom]} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
-      <div class="p-portrait" title="${esc(skillsTitle(p.general))}">${portraitHtml(p.general)}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}</div>
       <div class="p-body">
       <div class="p-head">
         <span class="p-name">${esc(p.name)}${p.isBot ? ' 🤖' : ''}</span>
         ${role ? `<span class="role-chip role-${role}">${ROLE_NAMES[role]}</span>` : ''}
       </div>
-      <div class="p-general" title="${esc(skillsTitle(p.general))}">${esc(g.name)}</div>
-      <div class="p-skills">${g.skills
+      <div class="p-general" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${esc(g.name)} <small>ⓘ</small></div>
+      <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
         .map((s) => `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.icon)} ${esc(s.name)}: ${esc(s.text)}">${esc(s.icon)} ${esc(s.name)}</span>`)
         .join('')}</div>
       <div class="p-hp">${hearts(p)}</div>
@@ -466,9 +480,57 @@ function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, 
     </button>`;
 }
 
-function skillsTitle(general: string): string {
-  const g = GENERALS[general];
-  return [g.name, ...g.skills.map((s) => `${s.icon} ${s.name}: ${s.text}`)].join('\n');
+const SKILL_TYPE: Record<string, string> = {
+  '🔵': 'อัตโนมัติ — ทำงานเองตลอดเวลา',
+  '🟢': 'กดใช้ — กดปุ่มสกิลในเทิร์นของคุณ',
+  '🟡': 'แปลง — ใช้การ์ดใบหนึ่งแทนการ์ดอีกชนิด',
+  '🔴': 'ตอบโต้ — ทำงานเมื่อเกิดเหตุการณ์',
+  '🟣': 'ตัดสิน — เกี่ยวกับการเปิดการ์ดตัดสิน',
+  '⭐': 'สกิลพิเศษ — ทำงานเมื่อเงื่อนไขครบ',
+  '👑': 'เจ้าผู้ครอง — ใช้ได้เฉพาะเมื่อเป็นเจ้าผู้ครอง',
+  '💗': 'กดใช้ — กดปุ่มสกิลในเทิร์นของคุณ',
+  '🛡️': 'ตอบโต้ — ทำงานเมื่อกำลังจะตาย',
+  '🪙': 'อัตโนมัติ — ทองคำ (❌ มีข้อเสียด้วย)',
+};
+const RANK_NAME: Record<string, string> = { commander: 'แม่ทัพ', leader: 'ผู้นำ' };
+
+function generalInfo(v: PlayerView, playerId: string): string {
+  const p = v.players.find((x) => x.id === playerId);
+  if (!p) return '';
+  const g = GENERALS[p.general];
+  const role = p.id === v.you ? v.myRole : p.role;
+  const equip = equipOf(p);
+  return `
+    <div class="overlay" data-act="closeInfo">
+      <div class="g-info ${KINGDOM_CLASS[g.kingdom]}" data-act="noop">
+        <button class="g-info-close" data-act="closeInfo" aria-label="ปิด">✕</button>
+        <div class="g-info-left">
+          <div class="g-info-portrait">${portraitHtml(p.general)}</div>
+          <div class="g-info-name">${esc(g.name)}</div>
+          <div class="g-info-sub">ก๊ก${KINGDOM_NAME[g.kingdom]}${g.rank ? ` · ${RANK_NAME[g.rank]}` : ''} · ${g.gender === 'f' ? 'หญิง' : 'ชาย'}</div>
+          <div class="p-hp">${hearts(p)} <small>${p.hp}/${p.maxHp}</small></div>
+          <div class="g-info-sub">${esc(p.name)}${role ? ` · ${ROLE_NAMES[role]}` : ''}</div>
+          ${equip.length ? `<div class="p-equip">${equip.map((c) => `<span class="eq">${esc(CARD_DEFS[c.def].name)}</span>`).join('')}</div>` : ''}
+        </div>
+        <div class="g-info-right">
+          <h3>สกิล</h3>
+          ${g.skills
+            .map(
+              (s) => `<div class="g-info-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}">
+                <div class="g-info-skill-head">${esc(s.icon)} <b>${esc(s.name)}</b></div>
+                <div class="g-info-skill-type">${esc(SKILL_TYPE[s.icon] ?? '')}</div>
+                <div>${esc(s.text)}</div>
+              </div>`,
+            )
+            .join('')}
+          ${
+            g.rank === 'leader'
+              ? '<p class="g-info-note">⭐ ของผู้นำมีผลเฉพาะเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิตอยู่</p>'
+              : ''
+          }
+        </div>
+      </div>
+    </div>`;
 }
 
 function skillsHtml(general: string, role: string | null): string {
