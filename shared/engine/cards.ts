@@ -11,6 +11,8 @@ export interface CardDef {
   needsTarget?: boolean;
   /** Weapon: attacks ignore the target's armor. */
   ignoreArmor?: boolean;
+  /** Horse: how far it stretches your attack range (default 1). */
+  reach?: number;
 }
 
 export const CARD_DEFS: Record<string, CardDef> = {
@@ -29,15 +31,20 @@ export const CARD_DEFS: Record<string, CardDef> = {
   alliance: { kind: 'alliance', name: 'สร้างพันธมิตร', text: 'คุณกับผู้เล่นที่เลือกต่างจั่วการ์ด 1 ใบ', needsTarget: true },
   lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลัง 2 ไม่งั้นส่งต่อให้คนถัดไป' },
   confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามช่วงเล่นการ์ด', needsTarget: true },
-  ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ: ระยะโจมตีเป็น 2' },
-  longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ: ระยะโจมตีเป็น 3' },
+  ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
+  longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
   repeater: { kind: 'weapon', slot: 'weapon', range: 1, extraStrikes: 1, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้เพิ่ม 1 ครั้งต่อเทิร์น' },
-  greatBow: { kind: 'weapon', slot: 'weapon', range: 5, name: 'คันธนูยักษ์', text: 'อาวุธ: ระยะโจมตีเป็น 5' },
+  greatBow: { kind: 'weapon', slot: 'weapon', range: 5, name: 'คันธนูยักษ์', text: 'อาวุธ ระยะ 5 · ศรเพลิง: โจมตีโดนคนที่ห่าง 3 ขึ้นไป เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   piercer: { kind: 'weapon', slot: 'weapon', range: 2, ignoreArmor: true, name: 'ง้าวทะลวงเกราะ', text: 'อาวุธ: ระยะโจมตีเป็น 2 การโจมตีของคุณไม่สนเกราะของเป้าหมาย' },
+  thunderSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบสายฟ้า', text: 'อาวุธ ระยะ 2 · ฟ้าผ่าตามดาบ: ถูกตั้งรับ เปิดตัดสิน ถ้าได้ ♠ เป้าหมายยังเสียพลัง 1' },
+  bloodSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบเลือด', text: 'อาวุธ ระยะ 2 · แลกเลือด: เทิร์นละครั้ง ยอมเสียพลัง 1 ให้การโจมตีนั้นตั้งรับไม่ได้' },
+  veilBow: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ธนูม่านศร', text: 'อาวุธ ระยะ 3 · ม่านศร: เทิร์นละครั้ง ตอนโจมตี เปิดการ์ดบนกองจั่ว ถ้าเป็นการ์ดโจมตีเก็บเข้ามือ' },
   rhinoArmor: { kind: 'armor', slot: 'armor', name: 'เกราะหนังแรด', text: 'เมื่อต้องตั้งรับ เปิดการ์ดตัดสิน ถ้าเป็นสีแดงถือว่าตั้งรับสำเร็จ' },
   rattan: { kind: 'armor', slot: 'armor', name: 'โล่หวาย', text: 'ไม่ได้รับผลจากห่าธนูและทัพโจรป่า' },
+  ironShield: { kind: 'armor', slot: 'armor', name: 'โล่เหล็ก', text: 'ดาเมจที่คุณได้รับจากการโจมตี ไม่เกินครั้งละ 1' },
   warHorse: { kind: 'horsePlus', slot: 'horsePlus', name: 'ม้าศึก', text: 'ผู้ที่จะโจมตีคุณ ระยะโจมตี −1' },
   swiftHorse: { kind: 'horseMinus', slot: 'horseMinus', name: 'ม้าเร็ว', text: 'ระยะโจมตี +1' },
+  thunderHorse: { kind: 'horseMinus', slot: 'horseMinus', reach: 2, name: 'ม้าสายฟ้า', text: 'ระยะโจมตี +2' },
 };
 
 /** How many copies of each card are in the deck. */
@@ -62,10 +69,15 @@ const DECK_LIST: [string, number][] = [
   ['repeater', 1],
   ['greatBow', 1],
   ['piercer', 1],
+  ['thunderSword', 1],
+  ['bloodSword', 1],
+  ['veilBow', 1],
   ['rhinoArmor', 1],
   ['rattan', 1],
+  ['ironShield', 1],
   ['warHorse', 2],
   ['swiftHorse', 2],
+  ['thunderHorse', 1],
 ];
 
 const SUITS: Suit[] = ['spade', 'heart', 'club', 'diamond'];

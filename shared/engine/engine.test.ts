@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { botAction } from './bot';
-import { applyAction, createGame, currentActor, GameError, getPlayer } from './engine';
+import { applyAction, createGame, currentActor, GameError, getPlayer, stampClock } from './engine';
 import { distance } from './rules';
 import type { Card, GameState, SeatInfo } from './types';
 import { playerView, publicView } from './view';
@@ -515,6 +515,94 @@ describe('base set skills and cards', () => {
     expect(getPlayer(s, b.id).hand.map((c) => c.id)).toEqual([keep.id]);
   });
 
+  it('weapons do something when their strike deals damage', () => {
+    const hit = (weapon: string, players = 4, tgtSeat = 3, prep?: (b: GameState['players'][number]) => void) => {
+      let s = setup(players);
+      const a = s.players[0];
+      const b = s.players[tgtSeat];
+      a.equip.weapon = card(weapon);
+      const st = card('strike');
+      a.hand = [st];
+      b.hand = [card('elixir'), card('elixir')];
+      prep?.(b);
+      s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+      expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+      const hp = getPlayer(s, b.id).hp;
+      s = applyAction(s, b.id, { type: 'respond', cardIds: [] });
+      // look right after the hit, before anyone's next turn draws cards
+      expect(getPlayer(s, b.id).hp).toBe(hp - 1);
+      return getPlayer(s, b.id);
+    };
+    // iron sword: a random card from hand
+    expect(hit('ironSword').hand).toHaveLength(1);
+    // long spear: the horse goes
+    const sp = hit('longSpear', 4, 3, (b) => (b.equip.horsePlus = card('warHorse')));
+    expect(sp.equip.horsePlus).toBeUndefined();
+    expect(sp.hand).toHaveLength(2);
+    // great bow: only from distance 3 or more
+    expect(hit('greatBow', 6, 3).hand).toHaveLength(1);
+    expect(hit('greatBow', 6, 5).hand).toHaveLength(2);
+  });
+
+  it('new equipment: thunder sword, blood sword, veil bow, iron shield, thunder horse', () => {
+    const strikeAt = (weapon: string | null, prep?: (s: GameState) => void) => {
+      const s0 = setup(4);
+      const a = s0.players[0];
+      const b = s0.players[3];
+      if (weapon) a.equip.weapon = card(weapon);
+      const st = card('strike');
+      a.hand = [st];
+      b.hand = [];
+      prep?.(s0);
+      return { s: applyAction(s0, a.id, { type: 'play', cardId: st.id, target: b.id }), a, b, st };
+    };
+
+    // thunder sword: guarded, but a spade judgment still hits
+    {
+      let { s, a, b } = strikeAt('thunderSword', (s) => {
+        s.players[3].hand = [card('guard', 'heart')];
+        s.deck.push(card('elixir', 'spade'));
+      });
+      const g = getPlayer(s, b.id).hand[0];
+      s = applyAction(s, b.id, { type: 'respond', cardIds: [g.id] });
+      expect(getPlayer(s, b.id).hp).toBe(3);
+      expect(getPlayer(s, a.id).hp).toBe(4);
+    }
+    // blood sword: pay 1 hp, the strike cannot be guarded
+    {
+      let { s, a, b } = strikeAt('bloodSword', (s) => (s.players[3].hand = [card('guard')]));
+      expect(s.prompt).toMatchObject({ player: a.id, kind: 'choose' });
+      s = applyAction(s, a.id, { type: 'choose', id: 'yes' });
+      expect(s.prompt?.player === b.id && s.prompt?.kind === 'guard').toBe(false);
+      expect(getPlayer(s, a.id).hp).toBe(3);
+      expect(getPlayer(s, b.id).hp).toBe(3);
+      expect(getPlayer(s, b.id).hand).toHaveLength(1);
+    }
+    // veil bow: a strike on top of the deck goes to hand
+    {
+      const top = card('strike', 'heart');
+      const { s, a } = strikeAt('veilBow', (s) => s.deck.push(top));
+      expect(getPlayer(s, a.id).hand.map((c) => c.id)).toContain(top.id);
+    }
+    // iron shield: a poisoned strike still deals only 1
+    {
+      let { s, b } = strikeAt(null, (s) => {
+        s.players[0].poisoned = true;
+        s.players[3].equip.armor = card('ironShield');
+      });
+      s = applyAction(s, b.id, { type: 'respond', cardIds: [] });
+      expect(getPlayer(s, b.id).hp).toBe(3);
+    }
+    // thunder horse: +2 attack range
+    {
+      const s = setup(6);
+      const [a, , , d] = s.players;
+      expect(distance(s.players, a.id, d.id)).toBe(3);
+      a.equip.horseMinus = card('thunderHorse');
+      expect(distance(s.players, a.id, d.id)).toBe(1);
+    }
+  });
+
   it('one weapon, one armor and one horse at a time', () => {
     let s = setup();
     const [a] = s.players;
@@ -637,5 +725,19 @@ describe('bot games', () => {
       expect(s.phase, `seed ${seed}`).toBe('over');
       expect(s.winner).not.toBeNull();
     }
+  });
+});
+
+describe('game clock', () => {
+  it('stamps the start once and the end when the game is over', () => {
+    const s = createGame(seats(4), 1, NO_PICK);
+    stampClock(s, 1000);
+    stampClock(s, 5000);
+    expect(s.startedAt).toBe(1000);
+    expect(s.endedAt).toBeUndefined();
+    s.phase = 'over';
+    stampClock(s, 9000);
+    stampClock(s, 12000);
+    expect(s.endedAt).toBe(9000);
   });
 });
