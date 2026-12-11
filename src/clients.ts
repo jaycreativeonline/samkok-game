@@ -14,6 +14,7 @@ import {
   type PublicView,
 } from '../shared/engine';
 import { callFn, db, ensureSignedIn } from './firebase';
+import { paced } from './speed';
 
 export interface GameClient {
   subscribe(cb: (v: PlayerView) => void): void;
@@ -29,6 +30,8 @@ export class LocalClient implements GameClient {
   private cb: ((v: PlayerView) => void) | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly me = 'you';
+  /** Whether the last bot move did something visible (a silent pass needs no pause). */
+  private lastVisible = true;
 
   constructor(players: number, name: string) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
@@ -44,6 +47,7 @@ export class LocalClient implements GameClient {
 
   async send(action: Action) {
     this.state = applyAction(this.state, this.me, action);
+    this.lastVisible = true;
     this.emit();
     this.scheduleBots();
   }
@@ -65,10 +69,12 @@ export class LocalClient implements GameClient {
       this.timer = null;
       const a = currentActor(this.state);
       if (!a || !getPlayer(this.state, a).isBot) return;
+      const before = this.state.log[this.state.log.length - 1];
       this.state = applyAction(this.state, a, botAction(this.state, a));
+      this.lastVisible = this.state.log[this.state.log.length - 1] !== before;
       this.emit();
       this.scheduleBots();
-    }, 650);
+    }, this.lastVisible ? paced(1300) : 150);
   }
 }
 

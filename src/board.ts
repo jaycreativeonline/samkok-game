@@ -23,6 +23,7 @@ import {
 import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { portraitHtml } from './portraits';
+import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
 
 const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const KINGDOM_CLASS: Record<string, string> = { shu: 'k-shu', wei: 'k-wei', wu: 'k-wu', qun: 'k-qun' };
@@ -107,6 +108,43 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   // Online moves are confirmed before the new state arrives; ignore clicks until it does.
   let waitSeq: number | null = null;
   let lastPromptKey = '';
+  // Action log played back one line at a time, so a burst of bot moves can be followed.
+  let shown: string[] | null = null;
+  const queue: string[] = [];
+  let pump: ReturnType<typeof setTimeout> | null = null;
+  let fresh = 0; // how many of the newest shown lines to highlight
+
+  const newLines = (prev: string[], next: string[]): string[] => {
+    if (prev.length === 0) return next;
+    // find where the old log ends inside the new one (the log keeps only its last lines)
+    for (let k = Math.min(prev.length, next.length); k > 0; k--) {
+      let ok = true;
+      for (let i = 0; i < k && ok; i++) ok = prev[prev.length - k + i] === next[i];
+      if (ok) return next.slice(k);
+    }
+    return next;
+  };
+  const showNext = () => {
+    pump = null;
+    if (!shown || queue.length === 0) return;
+    // fall behind too far and we catch up a few lines at a time
+    const take = queue.length > 12 ? queue.length - 8 : 1;
+    shown.push(...queue.splice(0, take));
+    if (shown.length > 60) shown.splice(0, shown.length - 60);
+    fresh = take;
+    renderLog();
+    if (queue.length) pump = setTimeout(showNext, paced(900));
+  };
+  const renderLog = () => {
+    const el = root.querySelector('.log');
+    if (!el || !shown) return;
+    el.innerHTML = shown
+      .slice(-14)
+      .reverse()
+      .map((l, i) => `<li class="${i < fresh ? 'fresh' : ''}">${esc(l)}</li>`)
+      .join('');
+  };
+  let seenLog: string[] = [];
 
   const send = async (action: Parameters<GameClient['send']>[0]) => {
     if (busy || (waitSeq !== null && view?.seq === waitSeq)) return;
@@ -126,6 +164,13 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
   client.subscribe((v) => {
     view = v;
+    if (shown === null) shown = [...v.log];
+    else {
+      const add = newLines(seenLog, v.log);
+      queue.push(...add);
+      if (add.length && !pump) showNext();
+    }
+    seenLog = v.log;
     if (waitSeq !== null && v.seq !== waitSeq) waitSeq = null;
     const key = `${v.seq}:${v.prompt?.player}:${v.prompt?.kind}`;
     if (key !== lastPromptKey) {
@@ -133,6 +178,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       reset();
     }
     render();
+  });
+
+  root.addEventListener('change', (ev) => {
+    const el = ev.target as HTMLSelectElement;
+    if (el.matches('[data-speed]')) setSpeed(el.value as Speed);
   });
 
   root.addEventListener('click', (ev) => {
@@ -147,6 +197,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
     if (act === 'leave') {
       if (v.phase === 'over' || confirm('ออกจากเกม?')) {
+        if (pump) clearTimeout(pump);
         client.close();
         onLeave();
       }
@@ -264,7 +315,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       <header class="topbar">
         <div><b>เทิร์น ${v.turn}</b> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</div>
         <div class="role-badge role-${v.myRole}">บทบาทของคุณ: ${ROLE_NAMES[v.myRole]}</div>
-        <button class="btn small ghost" data-act="leave">ออก</button>
+        <div class="top-right">
+          <label class="speed">ความเร็ว <select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
+            .map((k) => `<option value="${k}" ${k === getSpeed() ? 'selected' : ''}>${SPEED_LABEL[k]}</option>`)
+            .join('')}</select></label>
+          <button class="btn small ghost" data-act="leave">ออก</button>
+        </div>
       </header>
       <section class="opponents">
         ${others.map((p) => playerPanel(v, p, me, targets.includes(p.id))).join('')}
@@ -278,11 +334,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
                 .join('')}</div>`
             : ''
         }
-        <ol class="log">${v.log
-          .slice(-14)
-          .reverse()
-          .map((l) => `<li>${esc(l)}</li>`)
-          .join('')}</ol>
+        <ol class="log"></ol>
       </section>
       <section class="mine">
         ${playerPanel(v, me, me, false)}
@@ -294,6 +346,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       </section>
       ${v.phase === 'over' ? overlay(v) : ''}
     `;
+    renderLog();
   }
 
   render();

@@ -189,3 +189,11 @@ input, select {
 .btn.skill { background: #3d2f5c; border-color: #8e7cc3; }
 .tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; margin: 6px 0; border: 1px dashed var(--gold); border-radius: 8px; }
 .card.plan { outline: 2px dashed #8e7cc3; outline-offset: -4px; }
+
+/* log playback + speed */
+.log li.fresh { color: var(--text); animation: logIn 0.5s ease-out; }
+.log li.fresh:first-child { color: var(--gold); font-weight: 600; }
+@keyframes logIn { from { opacity: 0; transform: translateY(-6px); background: rgba(217, 180, 74, 0.25); } to { opacity: 1; transform: none; background: transparent; } }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.speed { font-size: 0.85em; color: var(--muted); }
+.speed select { background: rgba(0, 0, 0, 0.3); color: var(--text); border: 1px solid var(--gold); border-radius: 6px; padding: 2px 4px; }
