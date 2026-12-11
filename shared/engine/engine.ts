@@ -168,6 +168,17 @@ function draw(s: GameState, p: Player, n: number) {
   }
 }
 
+/** Lu Bu on horseback: once per turn, a blocked strike may be made again. */
+function strikeBlocked(s: GameState, task: Extract<Task, { t: 'need' }>) {
+  if (!task.fromStrike) return;
+  const a = getPlayer(s, task.src);
+  if (!a.alive || a.chargeUsed || !hasSkill(a, 'matchless')) return;
+  if (!a.equip.horsePlus && !a.equip.horseMinus) return;
+  a.chargeUsed = true;
+  a.strikesUsed = Math.max(0, a.strikesUsed - 1);
+  log(s, `🐎 ${who(a)} ม้าเซ็กเธาว์: การโจมตีถูกป้องกัน โจมตีซ้ำได้อีก 1 ครั้ง`);
+}
+
 function judge(s: GameState): Card | null {
   if (s.deck.length === 0) {
     s.deck = shuffle(s, s.discard);
@@ -236,6 +247,7 @@ function adjustHeat(s: GameState, src: Player, tgt: Player) {
 function startTurn(s: GameState) {
   const p = s.players[s.current];
   p.strikesUsed = 0;
+  p.chargeUsed = false;
   p.poisoned = false;
   p.poisonUsed = false;
   s.phase = 'play';
@@ -368,6 +380,7 @@ function step(s: GameState, task: Task) {
             if (isRed(c)) {
               // A red judgment blocks the attack outright, even Lu Bu's.
               log(s, `→ ตั้งรับสำเร็จ!`);
+              strikeBlocked(s, task);
               return pop(s);
             }
           }
@@ -521,7 +534,10 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
         log(s, `${who(me)} ใช้สกิล ทะลวงทัพ จั่ว 1 ใบ`);
       }
       task.left = (task.left ?? 1) - 1;
-      if (task.left <= 0) pop(s);
+      if (task.left <= 0) {
+        if (kindOf(card) === 'guard') strikeBlocked(s, task);
+        pop(s);
+      }
     } else {
       failNeed(s, task);
     }

@@ -212,6 +212,39 @@ describe('combat', () => {
     expect(s.prompt?.player).not.toBe(b.id);
   });
 
+  it('Lu Bu on horseback may strike again once per round after being blocked', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    a.general = 'lubu';
+    a.equip.horseMinus = card('swiftHorse');
+    const [s1, s2, s3] = [card('strike'), card('strike'), card('strike')];
+    const g = [card('guard'), card('guard'), card('guard'), card('guard')];
+    a.hand = [s1, s2, s3];
+    b.hand = [...g];
+    s = applyAction(s, a.id, { type: 'play', cardId: s1.id, target: b.id });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g[0].id] });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g[1].id] });
+    // blocked: Lu Bu may strike again
+    s = applyAction(s, a.id, { type: 'play', cardId: s2.id, target: b.id });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g[2].id] });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g[3].id] });
+    // only once per round
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: s3.id, target: b.id })).toThrow();
+
+    // without a horse there is no re-strike
+    s = setup();
+    const [c, d] = s.players;
+    c.general = 'lubu';
+    const [t1, t2] = [card('strike'), card('strike')];
+    const h = [card('guard'), card('guard')];
+    c.hand = [t1, t2];
+    d.hand = [...h];
+    s = applyAction(s, c.id, { type: 'play', cardId: t1.id, target: d.id });
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [h[0].id] });
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [h[1].id] });
+    expect(() => applyAction(s, c.id, { type: 'play', cardId: t2.id, target: d.id })).toThrow();
+  });
+
   it('poison: next strike deals +1, once per turn, spent even if guarded', () => {
     let s = setup();
     const [a, b] = s.players;

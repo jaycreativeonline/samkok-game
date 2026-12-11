@@ -43,6 +43,8 @@ export interface Player {
   alive: boolean;
   isBot: boolean;
   strikesUsed: number;
+  /** Lu Bu's mounted re-strike already used this turn. */
+  chargeUsed?: boolean;
   /** Poison applied this turn: the next strike deals +1. */
   poisoned?: boolean;
   /** Poison already used this turn (once per turn). */
