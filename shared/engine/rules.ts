@@ -64,7 +64,7 @@ export function validTargets(
     case 'sabotage':
       return others.filter((p) => p.cardCount > 0).map((p) => p.id);
     case 'raid':
-      return others.filter((p) => p.cardCount > 0 && distance(players, meId, p.id) <= 1).map((p) => p.id);
+      return others.filter((p) => p.cardCount > 0 && distance(players, meId, p.id) <= attackRange(me)).map((p) => p.id);
     case 'duel':
       return others.map((p) => p.id);
     default:
