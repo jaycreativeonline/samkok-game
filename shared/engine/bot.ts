@@ -318,7 +318,11 @@ function playTurn(s: GameState, me: Player): Action {
 
   // 2. Healing / drawing
   const elixir = byKind('elixir')[0];
-  if (elixir && me.hp < me.maxHp - (me.hand.length > me.hp + 1 ? 0 : 1)) return { type: 'play', cardId: elixir.id };
+  if (elixir && me.hp < me.maxHp - (me.hand.length > me.hp + 1 ? 0 : 1)) return { type: 'play', cardId: elixir.id, target: me.id };
+  if (elixir && me.hp >= me.maxHp - 1) {
+    const hurt = friends(validTargets(table, me.id, elixir)).filter((p) => p.id !== me.id && p.hp <= Math.min(2, p.maxHp - 1)).sort((a, b) => a.hp - b.hp)[0];
+    if (hurt) return { type: 'play', cardId: elixir.id, target: hurt.id };
+  }
   if (skill('fiveBeasts') && me.hp < me.maxHp - 1) {
     const red = cheapest(me, usable(me).filter((c) => isRed(c) && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
     if (red) return { type: 'skill', key: 'fiveBeasts', cardIds: [red.id] };

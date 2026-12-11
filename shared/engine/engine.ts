@@ -1740,9 +1740,12 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
   if (reason) throw new GameError(reason);
 
   let target: Player | undefined;
+  // an elixir with no target heals whoever played it
+  if (def.kind === 'elixir' && !targetId) targetId = me.id;
   if (def.needsTarget) {
     if (!targetId) throw new GameError('ต้องเลือกเป้าหมาย');
-    if (!validTargets(tableFor(s), me.id, card).includes(targetId)) throw new GameError('เลือกเป้าหมายนี้ไม่ได้');
+    if (!validTargets(tableFor(s), me.id, card).includes(targetId))
+      throw new GameError(def.kind === 'elixir' ? (targetId === me.id ? 'พลังชีวิตเต็มอยู่แล้ว' : 'ผู้เล่นคนนี้พลังชีวิตเต็มอยู่แล้ว') : 'เลือกเป้าหมายนี้ไม่ได้');
     target = getPlayer(s, targetId);
   }
 
@@ -1775,10 +1778,12 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
       s.stack.push({ t: 'strikeEnd', who: me.id });
       launchStrike(s, me, target!, [card], { quota: true });
       return;
-    case 'elixir':
-      heal(s, me, 1);
-      log(s, `🍑 ${who(me)} ใช้ยาวิเศษ ฟื้นพลัง (→ ${me.hp})`);
+    case 'elixir': {
+      const to = target ?? me;
+      heal(s, to, 1);
+      log(s, to === me ? `🍑 ${who(me)} ใช้ยาวิเศษ ฟื้นพลัง (→ ${me.hp})` : `🍑 ${who(me)} ใช้ยาวิเศษรักษา ${who(to)} ฟื้นพลัง (→ ${to.hp})`);
       return;
+    }
     case 'poison':
       me.poisoned = true;
       me.poisonUsed = true;

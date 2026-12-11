@@ -251,9 +251,16 @@ export const PHOTO_PORTRAITS: Record<string, { src: string; pos: string }> = Obj
 );
 
 /** Original game art made for this project (public/art). Takes precedence over the historical pictures. */
-export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = {
-  zhaoyun: { src: `${import.meta.env.BASE_URL}art/zhaoyun.jpg`, pos: '50% 12%' },
-};
+const ART_KEYS = [
+  'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun',
+  'caocao', 'simayi', 'xiahoudun', 'zhangliao', 'guojia',
+  'sunquan', 'zhouyu', 'sunshangxiang', 'ganning', 'luxun',
+  'lubu', 'diaochan', 'dongzhuo', 'yuanshao', 'huatuo',
+];
+/** Our own painted portraits (public/art/<key>.jpg, 3:4). */
+export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(
+  ART_KEYS.map((k) => [k, { src: `${import.meta.env.BASE_URL}art/${k}.jpg`, pos: '50% 15%' }]),
+);
 
 /** A portrait for a general: our own art, else the historical picture, else the drawn SVG. */
 export function portraitHtml(general: string): string {

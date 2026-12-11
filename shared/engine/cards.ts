@@ -18,7 +18,7 @@ export interface CardDef {
 export const CARD_DEFS: Record<string, CardDef> = {
   strike: { kind: 'strike', name: 'โจมตี', text: 'โจมตีผู้เล่นในระยะโจมตี 1 คน เป้าหมายต้องตั้งรับ ไม่งั้นเสียพลัง 1 (ปกติเทิร์นละ 1 ครั้ง)', needsTarget: true },
   guard: { kind: 'guard', name: 'ตั้งรับ', text: 'ใช้ป้องกันการโจมตี หรือการ์ดห่าธนู' },
-  elixir: { kind: 'elixir', name: 'ยาวิเศษ', text: 'ฟื้นพลัง 1 ในเทิร์นของตัวเอง หรือใช้ช่วยผู้ที่กำลังจะตาย' },
+  elixir: { kind: 'elixir', name: 'ยาวิเศษ', text: 'ในเทิร์นของตัวเอง ฟื้นพลัง 1 ให้ตัวเองหรือผู้เล่นคนใดก็ได้ที่บาดเจ็บ หรือใช้ช่วยผู้ที่กำลังจะตาย', needsTarget: true },
   poison: { kind: 'poison', name: 'ยาพิษ', text: 'ใช้ในเทิร์นตัวเอง: การโจมตีครั้งถัดไปในเทิร์นนี้ +1 ดาเมจ (เทิร์นละครั้ง) หรือเมื่อตัวเองกำลังจะตาย ใช้เพื่อให้พลังกลับมาเป็น 1' },
   sabotage: { kind: 'sabotage', name: 'เผาเสบียง', text: 'ทิ้งการ์ดแบบสุ่ม 1 ใบของผู้เล่นในระยะโจมตี (ในมือหรืออุปกรณ์)', needsTarget: true },
   raid: { kind: 'raid', name: 'ปล้นค่าย', text: 'ขโมยการ์ดแบบสุ่ม 1 ใบจากผู้เล่นในระยะโจมตี', needsTarget: true },

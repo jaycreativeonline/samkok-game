@@ -569,7 +569,7 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .in-game .opponents .player { width: auto; padding: 5px 5px 5px; font-size: 11px; border-top-width: 4px; border-radius: 9px; gap: 5px; }
   .in-game .opponents .player.current, .in-game .opponents .player.targetable { transform: none; }
   .in-game .opponents .p-portrait { width: 34px; height: 41px; border-width: 1px; }
-  .in-game .opponents .p-skills, .in-game .opponents .role-chip { display: none; }
+  .in-game .opponents .p-skills { display: none; }
   .in-game .opponents .p-name { font-size: 11.5px; }
   .in-game .opponents .p-general { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .in-game .opponents .p-hp { font-size: 9px; letter-spacing: 0; line-height: 1.2; }
@@ -662,3 +662,35 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .pick-name { font-size: 1.1em; }
   .pick-card:hover { transform: none; }
 }
+@media (max-width: 640px) {
+  /* role tag sits on the plaque's top edge so it never squeezes the name */
+  .in-game .opponents .player { position: relative; }
+  .in-game .opponents .role-chip { position: absolute; top: -9px; right: 6px; z-index: 3; font-size: 10.5px; font-weight: 700; padding: 1px 7px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .in-game .opponents .player.current .role-chip { right: 4px; top: 8px; }
+  /* the fallen: readable, with role in colour, stats hidden */
+  .in-game .opponents .player.dead { opacity: 0.8; filter: none; }
+  .in-game .opponents .player.dead .p-portrait, .in-game .opponents .player.dead .p-name, .in-game .opponents .player.dead .p-general { filter: grayscale(1); opacity: 0.6; }
+  .in-game .opponents .player.dead .p-hp, .in-game .opponents .player.dead .p-meta, .in-game .opponents .player.dead .p-equip { display: none; }
+  .in-game .opponents .dead-mark { inset: auto 6px 6px auto; display: block; font-size: 13px; transform: rotate(-8deg); }
+}
+
+/* Tap a worn item to read what it does */
+.eq-slot.tap { cursor: pointer; }
+.eq-slot.tap:hover { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(224, 180, 83, 0.5); }
+.gear-info { position: relative; display: flex; gap: 18px; align-items: flex-start; width: min(440px, 92vw); padding: 20px; text-align: left;
+  background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+.gear-card { flex: none; position: relative; width: 104px; height: 150px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: linear-gradient(#f7efe0, #e7d9bf); color: #2a1a0e; border: 2px solid #c9a24a; box-shadow: 0 6px 16px rgba(0,0,0,.5); text-align: center; padding: 8px; }
+.gear-card .c-corner { position: absolute; top: 6px; left: 8px; font-weight: 700; }
+.gear-card.red .c-corner { color: var(--red); }
+.gear-card .gear-icon { font-size: 34px; }
+.gear-card b { font-family: 'Mitr', sans-serif; font-weight: 500; font-size: 15px; line-height: 1.2; }
+.gear-body { flex: 1; min-width: 0; }
+.gear-body h3 { margin: 2px 0 6px; color: var(--gold); font-family: 'Mitr', sans-serif; font-weight: 500; }
+.gear-kind { font-size: 0.85em; color: var(--muted); }
+.gear-range { margin-bottom: 6px; }
+.gear-range b { color: var(--gold); font-size: 1.15em; }
+.gear-body p { margin: 6px 0; line-height: 1.5; }
+.gear-power { background: rgba(224, 180, 83, 0.12); border-left: 3px solid var(--gold); border-radius: 6px; padding: 6px 10px; }
+.gear-power b { color: var(--gold); }
+@media (max-width: 640px) { .gear-info { gap: 12px; padding: 16px; } .gear-card { width: 84px; height: 122px; } .gear-card .gear-icon { font-size: 26px; } }

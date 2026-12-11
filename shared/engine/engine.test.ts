@@ -413,6 +413,26 @@ describe('combat', () => {
     expect(getPlayer(s, b.id).alive).toBe(true);
   });
 
+  it('elixir heals yourself or any injured player, at any distance', () => {
+    let s = setup();
+    const a = s.players[0];
+    const far = s.players[2];
+    const full = s.players[1];
+    const e1 = card('elixir');
+    const e2 = card('elixir');
+    const e3 = card('elixir');
+    a.hand = [e1, e2, e3];
+    a.hp = a.maxHp - 1;
+    far.hp = far.maxHp - 2;
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: e1.id, target: full.id })).toThrow('ผู้เล่นคนนี้พลังชีวิตเต็มอยู่แล้ว');
+    s = applyAction(s, a.id, { type: 'play', cardId: e1.id, target: far.id });
+    expect(getPlayer(s, far.id).hp).toBe(getPlayer(s, far.id).maxHp - 1);
+    // no target = heal yourself
+    s = applyAction(s, a.id, { type: 'play', cardId: e2.id });
+    expect(getPlayer(s, a.id).hp).toBe(getPlayer(s, a.id).maxHp);
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: e3.id, target: a.id })).toThrow('พลังชีวิตเต็มอยู่แล้ว');
+  });
+
   it('death reveals the role and can end the game', () => {
     let s = setup();
     const ruler = s.players[0];

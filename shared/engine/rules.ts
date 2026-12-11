@@ -79,6 +79,9 @@ export function targetsFor(players: Seated[], meId: string, kind: CardKind): str
       return others.filter((p) => reach(p) && !p.delayed.some((c) => kindOf(c) === 'confine')).map((p) => p.id);
     case 'alliance':
       return others.map((p) => p.id);
+    case 'elixir':
+      // yourself or anyone hurt, at any distance
+      return players.filter((p) => p.alive && p.hp < p.maxHp).map((p) => p.id);
     default:
       return [];
   }
@@ -98,8 +101,6 @@ export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
       return 'ใช้ยับยั้งได้เมื่อมีคนใช้การ์ดกลยุทธ์';
     case 'strike':
       return me.strikesUsed >= strikeLimit(me) ? 'ใช้การ์ดโจมตีครบจำนวนแล้วในเทิร์นนี้' : null;
-    case 'elixir':
-      return me.hp >= me.maxHp ? 'พลังชีวิตเต็มอยู่แล้ว' : null;
     case 'poison':
       return me.poisonUsed ? 'ใช้ยาพิษได้เทิร์นละครั้ง' : null;
     case 'lightning':

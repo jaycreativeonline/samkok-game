@@ -11,6 +11,7 @@ import {
   cannotPlayReason,
   distance,
   isRed,
+  kindOf,
   matchFilter,
   skillTargets,
   strikeLimit,
@@ -79,6 +80,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let altMode = false;
   /** Player whose general card is open in the info window. */
   let infoFor: string | null = null;
+  let gearFor: { pid: string; slot: string } | null = null;
   const reset = () => {
     selected = null;
     discardSel = new Set();
@@ -264,6 +266,17 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       send({ type: 'drawRole', index: Number(el.dataset.index) });
       return;
     }
+    if (act === 'gear') {
+      gearFor = { pid: el.dataset.pid!, slot: el.dataset.slot! };
+      infoFor = null;
+      render();
+      return;
+    }
+    if (act === 'closeGear') {
+      gearFor = null;
+      render();
+      return;
+    }
     if (act === 'info') {
       infoFor = el.dataset.id!;
       render();
@@ -334,7 +347,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       const reason = cannotPlayReason(me, card);
       if (reason) return toast(reason);
       if (CARD_DEFS[card.def].needsTarget) {
-        if (validTargets(v.players, v.you, card).length === 0) return toast('ไม่มีเป้าหมายที่เลือกได้');
+        if (validTargets(v.players, v.you, card).length === 0) return toast(kindOf(card) === 'elixir' ? 'ทุกคนพลังชีวิตเต็มอยู่แล้ว' : 'ไม่มีเป้าหมายที่เลือกได้');
         selected = selected === id ? null : id;
         render();
       } else {
@@ -460,7 +473,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       </section>
       <section class="mine ${v.players[v.current]?.id === v.you && v.phase === 'play' ? 'my-turn' : ''}">
         ${myTurn && !myPrompt && !v.prompt && !skill && !selCard ? '<button class="btn end-turn" data-act="end">จบเทิร์น</button>' : ''}
-        ${playerPanel(v, me, me, false)}
+        ${playerPanel(v, me, me, targets.includes(me.id))}
         <div class="hand">
           ${v.hand.length + v.plans.length === 0 ? '<div class="empty">ไม่มีการ์ดในมือ</div>' : ''}
           ${v.hand.map((c) => handCard(c, usableFor(c), c.id === selected, !sel?.tray && discardSel.has(c.id), 'card')).join('')}
@@ -469,6 +482,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       </section>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
+      ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
       ${leaveBox}
     `;
     renderLog();
@@ -575,7 +589,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${isPrompted ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       </div>
-      ${equipSlots(p)}
+      ${equipSlots(p, !targetable)}
       ${p.alive ? '' : '<div class="dead-mark">สิ้นชีพ</div>'}
     </div>`;
 }
@@ -624,7 +638,7 @@ function generalInfo(v: PlayerView, playerId: string): string {
           <div class="g-info-sub">ก๊ก${KINGDOM_NAME[g.kingdom]}${g.rank ? ` · ${RANK_NAME[g.rank]}` : ''} · ${g.gender === 'f' ? 'หญิง' : 'ชาย'}</div>
           <div class="p-hp">${hearts(p)} <small>${p.hp}/${p.maxHp}</small></div>
           <div class="g-info-sub">${pname(p)}${role ? ` · ${ROLE_NAMES[role]}` : ''}</div>
-          ${equipSlots(p)}
+          ${equipSlots(p, true)}
         </div>
         <div class="g-info-right">
           <h3>สกิล</h3>
@@ -709,7 +723,7 @@ function statusHtml(
         <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
     }
     if (selCard) {
-      return `เลือกเป้าหมายสำหรับ <b>${esc(CARD_DEFS[selCard.def].name)}</b> (กรอบสีทอง)
+      return `${kindOf(selCard) === 'elixir' ? 'แตะกรอบของ<b>ตัวเอง</b>หรือ<b>ผู้เล่นที่บาดเจ็บ</b> เพื่อใช้ <b>ยาวิเศษ</b> (กรอบสีทอง)' : `เลือกเป้าหมายสำหรับ <b>${esc(CARD_DEFS[selCard.def].name)}</b> (กรอบสีทอง)`}
         <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
     }
     const skills = activeSkills(me);
@@ -926,16 +940,52 @@ const ASK_SECONDS = 5;
 let askDeadline: number | null = null;
 
 /** Three fixed slots on every plaque: weapon, armor, horse. Empty slots stay visible and dim. */
-function equipSlots(p: PublicPlayer) {
-  const horse = p.equip.horsePlus ?? p.equip.horseMinus;
-  const slot = (icon: string, label: string, c: Card | undefined, extra = '') =>
+function equipSlots(p: PublicPlayer, tappable = false) {
+  const slot = (key: string, icon: string, label: string, c: Card | undefined, extra = '') =>
     c
-      ? `<span class="eq-slot on" title="${esc(CARD_DEFS[c.def].name)}: ${esc(CARD_DEFS[c.def].text)}"><i>${icon}</i><b>${esc(CARD_DEFS[c.def].name)}</b>${extra}</span>`
+      ? `<span class="eq-slot on ${tappable ? 'tap' : ''}" ${tappable ? `data-act="gear" data-pid="${esc(p.id)}" data-slot="${key}"` : ''} title="${esc(CARD_DEFS[c.def].name)}: ${esc(CARD_DEFS[c.def].text)}"><i>${icon}</i><b>${esc(CARD_DEFS[c.def].name)}</b>${extra}</span>`
       : `<span class="eq-slot" title="ยังไม่มี${label}"><i>${icon}</i><b>${label}</b></span>`;
   const w = p.equip.weapon;
   const range = w && CARD_DEFS[w.def].range ? `<small>ระยะ ${CARD_DEFS[w.def].range}${WEAPON_TAG[w.def] ? ` · ${WEAPON_TAG[w.def]}` : ''}</small>` : '';
+  const horseKey = p.equip.horsePlus ? 'horsePlus' : 'horseMinus';
+  const horse = p.equip.horsePlus ?? p.equip.horseMinus;
   const hx = p.equip.horseMinus ? `<small>+${CARD_DEFS[p.equip.horseMinus.def].reach ?? 1} ระยะ</small>` : p.equip.horsePlus ? '<small>คนอื่น −1</small>' : '';
-  return `<div class="p-equip slots">${slot('⚔️', 'อาวุธ', w, range)}${slot('🛡️', 'เกราะ', p.equip.armor)}${slot('🐎', 'ม้า', horse, hx)}</div>`;
+  return `<div class="p-equip slots">${slot('weapon', '⚔️', 'อาวุธ', w, range)}${slot('armor', '🛡️', 'เกราะ', p.equip.armor)}${slot(horseKey, '🐎', 'ม้า', horse, hx)}</div>`;
+}
+
+const SLOT_NAME: Record<string, string> = { weapon: 'อาวุธ', armor: 'เกราะ', horsePlus: 'ม้า (ป้องกัน)', horseMinus: 'ม้า (บุก)' };
+
+/** Tap a worn item: what it is and what it does. */
+function gearInfo(v: PlayerView, pid: string, slot: string): string {
+  const p = v.players.find((x) => x.id === pid);
+  const c = p?.equip[slot as keyof typeof p.equip] as Card | undefined;
+  if (!p || !c) return '';
+  const def = CARD_DEFS[c.def];
+  const parts = def.text.split(' · ');
+  return `
+    <div class="overlay" data-act="closeGear">
+      <div class="gear-info" data-act="noop">
+        <button class="g-info-close" data-act="closeGear" aria-label="ปิด">✕</button>
+        <div class="gear-card ${isRed(c) ? 'red' : ''}">
+          <span class="c-corner">${SUIT_SYMBOL[c.suit]}${RANK[c.rank]}</span>
+          <span class="gear-icon">${slot === 'weapon' ? '⚔️' : slot === 'armor' ? '🛡️' : '🐎'}</span>
+          <b>${esc(def.name)}</b>
+        </div>
+        <div class="gear-body">
+          <div class="gear-kind">${SLOT_NAME[slot] ?? ''} · ${p.id === v.you ? 'ของคุณ' : `สวมโดย ${pname(p)}`}</div>
+          <h3>${esc(def.name)}</h3>
+          ${def.range ? `<div class="gear-range">ระยะโจมตี <b>${def.range}</b></div>` : ''}
+          ${parts
+            .map((s) => s.replace(/^อาวุธ ระยะ \d+$/, '').trim())
+            .filter(Boolean)
+            .map((s) => {
+              const m = /^([^:]{2,16}):\s*(.+)$/.exec(s);
+              return m && m[1] !== 'อาวุธ' ? `<p class="gear-power"><b>✦ ${esc(m[1])}</b><br>${esc(m[2])}</p>` : `<p>${esc(s.replace(/^อาวุธ:\s*/, ''))}</p>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    </div>`;
 }
 
 /** A weapon's power in two words, for its equipment slot. */
