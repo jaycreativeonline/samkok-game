@@ -46,7 +46,7 @@ interface Room {
   secret?: { json: string };
 }
 
-const BOT_NAMES = ['บอทซือหม่า', 'บอทเตียวเลี้ยว', 'บอทลกซุน', 'บอทกาเซี่ยง', 'บอทม้าเฉียว', 'บอทอ้วนเสี้ยว', 'บอทชีซี'];
+const BOT_NAMES = ['อาเฉิง', 'เสี่ยวหลง', 'อาหมิง', 'อาฟง', 'เสี่ยวเหมย', 'อาไห่', 'อาจิ้ว'];
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function uidOf(req: CallableRequest): string {
@@ -157,7 +157,7 @@ export const addBot = onCall(async (req) => {
     const entries = Object.values(lobby);
     if (entries.length >= MAX_PLAYERS) throw new HttpsError('failed-precondition', 'ห้องเต็มแล้ว');
     const used = new Set(entries.map((e) => e.name));
-    const name = BOT_NAMES.find((n) => !used.has(n)) ?? `บอท ${entries.length + 1}`;
+    const name = BOT_NAMES.find((n) => !used.has(n)) ?? `ทหาร ${entries.length + 1}`;
     lobby[`bot_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`] = { name, isBot: true, joinedAt: Date.now() };
     return room;
   });
@@ -200,7 +200,7 @@ export const startGame = onCall(async (req) => {
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([id, e]) => ({ id, name: e.name, isBot: e.isBot }));
     if (seats.length < MIN_PLAYERS) throw new HttpsError('failed-precondition', `ต้องมีอย่างน้อย ${MIN_PLAYERS} คน`);
-    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31)));
+    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true }));
     return writeGame(room, state);
   });
   return { ok: true };
@@ -212,6 +212,7 @@ function parseAction(v: unknown): Action {
   const a = v as Action;
   if (!a || typeof a !== 'object') throw new HttpsError('invalid-argument', 'คำสั่งไม่ถูกต้อง');
   if (a.type === 'endPlay') return { type: 'endPlay' };
+  if (a.type === 'drawRole' && Number.isInteger(a.index) && a.index >= 0 && a.index < 16) return { type: 'drawRole', index: a.index };
   if (a.type === 'pick' && typeof a.general === 'string' && a.general.length <= 32) return { type: 'pick', general: a.general };
   if (a.type === 'play' && Number.isInteger(a.cardId) && (a.target === undefined || typeof a.target === 'string')) {
     return { type: 'play', cardId: a.cardId, target: a.target };

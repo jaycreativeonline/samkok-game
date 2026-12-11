@@ -92,6 +92,8 @@ export interface EffectInfo {
 export type Task =
   | { t: 'turnStart'; stage: number }
   | { t: 'turnEnd'; stage: number }
+  /** Below an attack made in the play phase: once it resolves, the play phase ends unless more attacks are allowed. */
+  | { t: 'strikeEnd'; who: string }
   | {
       t: 'need';
       who: string;
@@ -106,6 +108,8 @@ export type Task =
       helperIdx?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
       left?: number;
+      /** How many answers were needed in all, to show "card 2 of 2". */
+      total?: number;
       reason: string;
       /** The cards used as the strike (Diaochan may take them). */
       cards?: number[];
@@ -120,12 +124,13 @@ export type Task =
   | { t: 'duel'; src: string; tgt: string; turnOf: string }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean }
   /** Ask everyone holding a nullify whether to cancel the effect underneath. */
-  | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean }
+  /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
+  | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string }
   | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { t: 'choice'; key: string; who: string; data: any };
 
-export type PromptKind = 'guard' | 'strike' | 'elixir' | 'nullify' | 'discard' | 'pick' | 'choose' | 'cards';
+export type PromptKind = 'guard' | 'strike' | 'elixir' | 'nullify' | 'discard' | 'pick' | 'choose' | 'cards' | 'role';
 
 /** Where a 'cards' prompt picks from. */
 export type CardZone = 'hand' | 'usable' | 'equipAll' | 'equipped' | 'plans' | 'reveal' | 'list';
@@ -159,7 +164,13 @@ export interface GameState {
   discard: Card[];
   players: Player[];
   current: number; // index into players
-  phase: 'pick' | 'play' | 'over';
+  phase: 'role' | 'pick' | 'play' | 'over';
+  /** Role cards still face down on the table during the 'role' phase (hidden from views). */
+  roleDeck?: Role[];
+  /** Who still has to draw a role card, in drawing order. */
+  drawOrder?: string[];
+  /** Whether generals are picked once the roles are drawn. */
+  pickGenerals?: boolean;
   /** Generals not yet taken (used while picking). */
   pool: string[];
   /** The choices offered to the player currently picking (secret: only they see it). */
@@ -169,6 +180,9 @@ export interface GameState {
   /** Cards shown to one player only (Diaochan looking at a hand). */
   reveal: { player: string; cards: Card[] } | null;
   log: string[];
+  /** Recent visual effects for clients to animate (numbered so each plays once). */
+  fx?: Fx[];
+  fxN?: number;
   winner: Winner | null;
   turn: number;
   seq: number;
@@ -181,6 +195,8 @@ export type Action =
   | { type: 'endPlay' }
   /** Choose a general from the offered options during the 'pick' phase. */
   | { type: 'pick'; general: string }
+  /** Take one of the face-down role cards during the 'role' phase. */
+  | { type: 'drawRole'; index: number }
   /** Answer the current prompt with cards. Empty list = pass (where allowed). */
   | { type: 'respond'; cardIds: number[] }
   /** Answer a 'choose' prompt. */
@@ -192,4 +208,17 @@ export interface SeatInfo {
   id: string;
   name: string;
   isBot: boolean;
+}
+
+export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge';
+
+export interface Fx {
+  n: number;
+  kind: FxKind;
+  /** The player the effect lands on. */
+  to: string;
+  from?: string;
+  /** Card name, amount, etc. */
+  label?: string;
+  good?: boolean;
 }

@@ -12,6 +12,16 @@ const NO_PICK = { pickGenerals: false };
 let nextId = 1000;
 const card = (def: string, suit: Card['suit'] = 'spade'): Card => ({ id: nextId++, def, suit, rank: 5 });
 
+/** Everyone asked passes (no card) until `stop` matches the open prompt, or nothing is asked. */
+function pass(s: GameState, stop?: { player?: string; kind?: string }) {
+  for (let i = 0; i < 100 && s.prompt; i++) {
+    const pr = s.prompt;
+    if (stop && (!stop.player || pr.player === stop.player) && (!stop.kind || pr.kind === stop.kind)) break;
+    s = applyAction(s, pr.player, { type: 'respond', cardIds: [] });
+  }
+  return s;
+}
+
 function totalCards(s: GameState) {
   return (
     s.deck.length +
@@ -34,6 +44,30 @@ function playOut(seed: number, n: number, maxSteps = 5000) {
   }
   return { s, steps };
 }
+
+describe('drawing roles', () => {
+  it('lets humans draw first, keeps roles hidden, then seats the ruler first', () => {
+    const st = seats(5).map((x, i) => ({ ...x, isBot: i !== 3 }));
+    let s = createGame(st, 9, { drawRoles: true });
+    expect(s.phase).toBe('role');
+    expect(s.prompt).toMatchObject({ player: 'p3', kind: 'role' });
+    expect(playerView(s, 'p3').roleDrawn).toBe(false);
+    expect(publicView(s).roleCards).toBe(5);
+    expect(() => applyAction(s, 'p3', { type: 'drawRole', index: 9 })).toThrow(GameError);
+    s = applyAction(s, 'p3', { type: 'drawRole', index: 2 });
+    expect(playerView(s, 'p3').roleDrawn).toBe(true);
+    expect(s.prompt?.player).toBe('p0');
+    while (s.phase === 'role') s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
+    expect(s.phase).toBe('pick');
+    expect(s.players.map((p) => p.role).sort()).toEqual(['loyal', 'rebel', 'rebel', 'ruler', 'spy']);
+    expect(s.players[0].role).toBe('ruler');
+    expect(s.players.map((p) => p.seat)).toEqual([0, 1, 2, 3, 4]);
+    // the table keeps its order around the ruler
+    const ids = s.players.map((p) => Number(p.id.slice(1)));
+    for (let i = 1; i < 5; i++) expect(ids[i]).toBe((ids[0] + i) % 5);
+    expect(s.prompt).toMatchObject({ player: s.players[0].id, kind: 'pick' });
+  });
+});
 
 describe('setup', () => {
   it('deals roles, generals and 4 cards (+ first draw) to everyone', () => {
@@ -153,6 +187,9 @@ describe('combat', () => {
     const st = card('strike');
     a.hand = [st];
     s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    // asked even with no guard (so nobody learns that), passing takes the hit
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+    s = pass(s);
     expect(getPlayer(s, b.id).hp).toBe(3);
     expect(s.prompt).toBeNull();
   });
@@ -169,7 +206,29 @@ describe('combat', () => {
     expect(currentActor(s)).toBe(b.id);
     s = applyAction(s, b.id, { type: 'respond', cardIds: [gd.id] });
     expect(getPlayer(s, b.id).hp).toBe(4);
-    expect(currentActor(s)).toBe(a.id);
+    // the attack was the last action: the play phase ended and the turn moved on
+    expect(s.players[s.current].id).not.toBe(a.id);
+  });
+
+  it('an attack ends the play phase unless more attacks are allowed', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const s1 = card('strike');
+    const s2 = card('strike');
+    const sup = card('supply');
+    a.hand = [s1, s2, sup];
+    b.hand = [];
+    a.equip.weapon = card('repeater'); // one extra attack per turn
+    s = applyAction(s, a.id, { type: 'play', cardId: s1.id, target: b.id });
+    s = pass(s);
+    // still a's play phase: a second attack is allowed
+    expect(s.players[s.current].id).toBe(a.id);
+    expect(s.prompt).toBeNull();
+    s = applyAction(s, a.id, { type: 'play', cardId: s2.id, target: b.id });
+    s = pass(s);
+    // that was the last allowed attack: the play phase is over, the supply card was never played
+    expect(s.log.some((l) => l.includes('โจมตีแล้ว — จบช่วงเล่นการ์ด'))).toBe(true);
+    expect(() => applyAction(s, a.id, { type: 'play', cardId: sup.id })).toThrow();
   });
 
   it("Lu Bu's strike needs two guards (one guard is not enough)", () => {
@@ -198,8 +257,9 @@ describe('combat', () => {
     d.hand = [g3];
     s = applyAction(s, c.id, { type: 'play', cardId: st2.id, target: d.id });
     s = applyAction(s, d.id, { type: 'respond', cardIds: [g3.id] });
+    s = pass(s);
     expect(getPlayer(s, d.id).hp).toBe(3);
-    expect(getPlayer(s, d.id).hand).toHaveLength(0);
+    expect(getPlayer(s, d.id).hand.map((x) => x.id)).not.toContain(g3.id);
   });
 
   it("a red rhino-armor judgment blocks Lu Bu's strike outright", () => {
@@ -214,6 +274,22 @@ describe('combat', () => {
     const s = applyAction(s0, a.id, { type: 'play', cardId: st.id, target: b.id });
     expect(getPlayer(s, b.id).hp).toBe(4);
     expect(s.prompt?.player).not.toBe(b.id);
+  });
+
+  it('a two-guard strike says which guard is being asked for', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    a.general = 'lubu';
+    const st = card('strike');
+    const g = [card('guard'), card('guard')];
+    a.hand = [st];
+    b.hand = [...g];
+    s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+    expect(s.prompt!.reason).toContain('ใบที่ 1/2');
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g[0].id] });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+    expect(s.prompt!.reason).toContain('ใบที่ 2/2');
   });
 
   it('Lu Bu on horseback may strike again once per round after being blocked', () => {
@@ -260,6 +336,7 @@ describe('combat', () => {
     expect(getPlayer(s, a.id).poisoned).toBe(true);
     expect(() => applyAction(s, a.id, { type: 'play', cardId: p2.id })).toThrow('เทิร์นละครั้ง');
     s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    s = pass(s);
     expect(getPlayer(s, b.id).hp).toBe(2);
     expect(getPlayer(s, a.id).poisoned).toBe(false);
 
@@ -286,8 +363,9 @@ describe('combat', () => {
     const po = card('poison');
     a.hand = [st];
     b.hand = [po];
-    c.hand = [card('poison')]; // c can't use poison on b, so c is never asked
+    c.hand = [card('poison')]; // c can't use poison on b
     s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'elixir' });
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'elixir', about: b.id });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [po.id] });
     expect(getPlayer(s, b.id).hp).toBe(1);
@@ -303,6 +381,7 @@ describe('combat', () => {
     x.hand = [st2];
     z.hand = [zp, el];
     s = applyAction(s, x.id, { type: 'play', cardId: st2.id, target: y.id });
+    s = pass(s, { player: z.id, kind: 'elixir' });
     expect(s.prompt).toMatchObject({ player: z.id, kind: 'elixir' });
     expect(() => applyAction(s, z.id, { type: 'respond', cardIds: [zp.id] })).toThrow(GameError);
   });
@@ -327,6 +406,7 @@ describe('combat', () => {
     a.hand = [st];
     b.hand = [el];
     s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'elixir' });
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'elixir' });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [el.id] });
     expect(getPlayer(s, b.id).hp).toBe(1);
@@ -344,6 +424,7 @@ describe('combat', () => {
     const st = card('strike');
     ruler.hand = [st];
     s = applyAction(s, ruler.id, { type: 'play', cardId: st.id, target: rebel.id });
+    s = pass(s);
     expect(s.phase).toBe('over');
     expect(s.winner).toBe('ruler');
     expect(publicView(s).players.every((p) => p.role !== null)).toBe(true);
@@ -357,8 +438,11 @@ describe('combat', () => {
     a.hand = [du];
     b.hand = [sb];
     s = applyAction(s, a.id, { type: 'play', cardId: du.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'strike' }); // everyone was offered a nullify first
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'strike' });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [sb.id] });
+    expect(s.prompt).toMatchObject({ player: a.id, kind: 'strike' }); // a has none but is still asked
+    s = pass(s);
     expect(getPlayer(s, a.id).hp).toBe(3);
     expect(getPlayer(s, b.id).hp).toBe(4);
   });
@@ -371,8 +455,10 @@ describe('combat', () => {
     a.hand = [v];
     c.hand = [g];
     s = applyAction(s, a.id, { type: 'play', cardId: v.id });
-    expect(s.prompt).toMatchObject({ player: c.id });
+    s = pass(s, { player: c.id, kind: 'guard' });
+    expect(s.prompt).toMatchObject({ player: c.id, kind: 'guard' });
     s = applyAction(s, c.id, { type: 'respond', cardIds: [g.id] });
+    s = pass(s);
     expect([b, c, d].map((p) => getPlayer(s, p.id).hp)).toEqual([3, 4, 3]);
   });
 
@@ -414,11 +500,58 @@ describe('base set skills and cards', () => {
     a.hand = [sab];
     b.hand = [nul, keep];
     s = applyAction(s, a.id, { type: 'play', cardId: sab.id, target: b.id });
-    s = passUntil(s, b.id);
+    // everyone else is offered the chance, card or not; the tactic's own user is not asked
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'nullify' });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [nul.id] });
+    // after a nullify, the user may counter it, but the nullifier is not asked about their own card
+    expect(s.prompt).toMatchObject({ player: a.id, kind: 'nullify' });
+    const asked: string[] = [];
+    for (let i = 0; i < 20 && s.prompt?.kind === 'nullify'; i++) {
+      asked.push(s.prompt.player);
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+    expect(asked).not.toContain(b.id);
     s = passUntil(s, '-');
     expect(getPlayer(s, b.id).hand.map((c) => c.id)).toEqual([keep.id]);
+  });
+
+  it('one weapon, one armor and one horse at a time', () => {
+    let s = setup();
+    const [a] = s.players;
+    const [h1, h2, w1, w2] = [card('swiftHorse'), card('warHorse'), card('ironSword'), card('longSpear')];
+    a.hand = [h1, h2, w1, w2];
+    for (const c of [h1, h2, w1, w2]) s = applyAction(s, a.id, { type: 'play', cardId: c.id });
+    const me = getPlayer(s, a.id);
+    expect(me.equip.horsePlus?.id).toBe(h2.id);
+    expect(me.equip.horseMinus).toBeUndefined();
+    expect(me.equip.weapon?.id).toBe(w2.id);
+    expect(s.discard.map((c) => c.id)).toEqual(expect.arrayContaining([h1.id, w1.id]));
+  });
+
+  it('one nullify cancels an area tactic for everyone', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const vol = card('volley');
+    const nul = card('nullify');
+    a.hand = [vol];
+    b.hand = [nul];
+    const hp = s.players.map((p) => p.hp);
+    s = applyAction(s, a.id, { type: 'play', cardId: vol.id });
+    // a single window for the whole card
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'nullify' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [nul.id] });
+    const kinds: string[] = [];
+    for (let i = 0; i < 40 && s.prompt && s.prompt.player !== a.id; i++) {
+      kinds.push(s.prompt.kind);
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+    if (s.prompt?.kind === 'nullify') s = applyAction(s, a.id, { type: 'respond', cardIds: [] });
+    for (let i = 0; i < 40 && s.prompt?.kind === 'nullify'; i++) {
+      kinds.push(s.prompt.kind);
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+    expect(kinds).not.toContain('guard');
+    expect(s.players.map((p) => p.hp)).toEqual(hp);
   });
 
   it('sabotage and duel need the target in attack range', () => {
@@ -445,7 +578,8 @@ describe('base set skills and cards', () => {
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard', alt: { count: 2 } });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [x.id, y.id] });
     expect(getPlayer(s, b.id).hp).toBe(4);
-    expect(getPlayer(s, b.id).hand).toHaveLength(0);
+    expect(getPlayer(s, b.id).hand.map((c) => c.id)).not.toContain(x.id);
+    expect(getPlayer(s, b.id).hand.map((c) => c.id)).not.toContain(y.id);
   });
 
   it('Guan Yu drills: 2 cards as a strike, once per turn', () => {
@@ -455,6 +589,7 @@ describe('base set skills and cards', () => {
     const cards = [card('elixir'), card('duel'), card('feast'), card('supply')];
     a.hand = [...cards];
     s = applyAction(s, a.id, { type: 'skill', key: 'drill', cardIds: [cards[0].id, cards[1].id], target: b.id });
+    s = pass(s);
     expect(getPlayer(s, b.id).hp).toBe(3);
     expect(() => applyAction(s, a.id, { type: 'skill', key: 'drill', cardIds: [cards[2].id, cards[3].id], target: b.id })).toThrow(GameError);
   });
@@ -474,7 +609,7 @@ describe('base set skills and cards', () => {
     expect(s.prompt).toMatchObject({ player: wu.id, kind: 'guard', about: ruler.id });
     s = applyAction(s, wu.id, { type: 'respond', cardIds: [gd.id] });
     expect(getPlayer(s, ruler.id).hp).toBe(4);
-    expect(getPlayer(s, wu.id).hand).toHaveLength(0);
+    expect(getPlayer(s, wu.id).hand.map((c) => c.id)).not.toContain(gd.id);
   });
 
   it('confine: a failed judgment skips the play phase', () => {

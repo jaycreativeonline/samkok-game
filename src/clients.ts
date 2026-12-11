@@ -22,7 +22,7 @@ export interface GameClient {
   close(): void;
 }
 
-const BOT_NAMES = ['บอทซือหม่า', 'บอทเตียวเลี้ยว', 'บอทลกซุน', 'บอทกาเซี่ยง', 'บอทม้าเฉียว', 'บอทอ้วนเสี้ยว', 'บอทชีซี'];
+const BOT_NAMES = ['อาเฉิง', 'เสี่ยวหลง', 'อาหมิง', 'อาฟง', 'เสี่ยวเหมย', 'อาไห่', 'อาจิ้ว'];
 
 /** Single-player game against bots, entirely in the browser. */
 export class LocalClient implements GameClient {
@@ -36,7 +36,7 @@ export class LocalClient implements GameClient {
   constructor(players: number, name: string) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
     for (let i = 1; i < players; i++) seats.push({ id: `bot${i}`, name: BOT_NAMES[i - 1], isBot: true });
-    this.state = createGame(seats, (Math.random() * 2 ** 31) | 0);
+    this.state = createGame(seats, (Math.random() * 2 ** 31) | 0, { drawRoles: true });
   }
 
   subscribe(cb: (v: PlayerView) => void) {

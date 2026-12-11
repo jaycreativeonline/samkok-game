@@ -162,7 +162,7 @@ async function lobby(roomId: string) {
           <h3>ผู้เล่น (${list.length}/${MAX_PLAYERS})</h3>
           <ul class="lobby-list">${list
             .map(
-              ([id, e]) => `<li>${esc(e.name)}${e.isBot ? ' 🤖' : ''}${id === meta.host ? ' 👑' : ''}${id === user.uid ? ' (คุณ)' : ''}
+              ([id, e]) => `<li>${e.isBot ? '🤖 ' : ''}${esc(e.name)}${id === meta.host ? ' 👑' : ''}${id === user.uid ? ' (คุณ)' : ''}
                 ${isHost && id !== user.uid ? `<button class="btn small ghost" data-kick="${esc(id)}">นำออก</button>` : ''}</li>`,
             )
             .join('')}</ul>

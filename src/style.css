@@ -203,7 +203,7 @@ input, select {
 .g-info { position: relative; display: flex; gap: 22px; background: var(--panel); border: 1px solid var(--gold); border-left-width: 6px; border-radius: 14px; padding: 22px; width: min(760px, 94vw); max-height: 88vh; overflow-y: auto; text-align: left; }
 .g-info-close { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
 .g-info-left { flex: 0 0 210px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.g-info-portrait { width: 200px; height: 240px; border-radius: 10px; overflow: hidden; }
+.g-info-portrait { width: 200px; height: 266px; border-radius: 10px; overflow: hidden; }
 .g-info-portrait .portrait { width: 100%; height: 100%; object-fit: cover; }
 .g-info-name { font-size: 1.5em; color: var(--gold); font-weight: 700; }
 .g-info-sub { color: var(--muted); font-size: 0.9em; }
@@ -214,3 +214,320 @@ input, select {
 .g-info-skill-type { font-size: 0.8em; color: var(--muted); margin-bottom: 4px; }
 .g-info-note { font-size: 0.85em; color: var(--muted); }
 @media (max-width: 640px) { .g-info { flex-direction: column; } .g-info-left { flex-basis: auto; } }
+
+/* response prompt */
+.ask { border: 2px solid var(--gold); border-radius: 12px; padding: 12px 16px; background: rgba(217, 180, 74, 0.12); animation: askIn 0.25s ease-out; }
+.ask-title { font-weight: 700; font-size: 1.1em; margin-bottom: 8px; color: var(--gold); }
+.ask-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ask-actions .mini { margin-left: 4px; }
+.ask-note { margin-top: 6px; font-size: 0.85em; color: var(--muted); }
+@keyframes askIn { from { transform: scale(0.97); opacity: 0.4; } to { transform: none; opacity: 1; } }
+
+/* effects */
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+.fx { position: fixed; transform: translate(-50%, -50%); will-change: transform, opacity; }
+.fx-icon { font-size: 44px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6)); }
+.fx-big { font-size: 88px; }
+.fx-ring { width: 90px; height: 90px; border-radius: 50%; border: 5px solid var(--gold); box-shadow: 0 0 20px 4px rgba(217, 180, 74, 0.7); }
+.fx-slash { height: 14px; border-radius: 6px; background: linear-gradient(90deg, transparent, #fff 30%, #ffe6a8 60%, transparent); box-shadow: 0 0 18px 6px rgba(255, 220, 150, 0.8); }
+.fx-flash { border-radius: 12px; background: radial-gradient(circle, rgba(255, 60, 40, 0.75), rgba(180, 0, 0, 0.35)); }
+.fx-float { font-size: 54px; font-weight: 800; text-shadow: 0 0 4px #000, 0 3px 10px rgba(0, 0, 0, 0.9); -webkit-text-stroke: 1.5px #2a0a06; }
+.fx-dmg { color: #ff5a4a; }
+.fx-heal { color: #6fe08f; }
+.fx-pill { padding: 6px 14px; border-radius: 999px; background: #2b2118; border: 2px solid var(--gold); color: var(--gold); font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6); }
+.fx-pill.good { border-color: #6fe08f; color: #6fe08f; }
+.fx-pill.bad { border-color: #ff5a4a; color: #ff5a4a; }
+
+/* ---------- turn order ---------- */
+.turn-order { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 6px 12px; background: rgba(0,0,0,0.18); border-bottom: 1px solid var(--line); font-size: 0.9em; }
+.to-label { color: var(--muted, #b9a98f); }
+.turn-order ol { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.turn-order li { padding: 2px 10px 2px 3px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+.turn-order li.to-arrow { border: 0; background: none; padding: 0; color: var(--muted, #b9a98f); }
+.turn-order li.now { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); font-weight: 700; }
+.turn-order li.next { border-color: var(--gold); }
+.turn-order li.me { color: var(--gold); }
+.turn-order li.dead { opacity: 0.4; text-decoration: line-through; }
+.turn-order em { font-style: normal; font-size: 0.85em; color: var(--green); }
+.turn-order li.next em { color: var(--gold); }
+.to-no { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 5px; border-radius: 50%; background: #3a2e22; font-size: 0.8em; font-weight: 700; }
+.turn-order li.now .to-no { background: var(--green); color: #102010; }
+.seat-no { position: absolute; top: -9px; left: -9px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #3a2e22; border: 2px solid var(--line); font-size: 0.8em; font-weight: 800; }
+.player.current .seat-no { background: var(--green); border-color: var(--green); color: #102010; }
+.turn-banner { position: fixed; left: 50%; top: 42%; z-index: 60; pointer-events: none; padding: 14px 34px; border-radius: 14px; background: rgba(20, 14, 10, 0.92); border: 2px solid var(--green); color: #fff; font-size: 30px; font-weight: 800; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.7); white-space: nowrap; }
+.turn-banner small { display: block; font-size: 15px; font-weight: 600; color: var(--green); }
+.turn-banner.mine { border-color: var(--gold); color: var(--gold); }
+.turn-banner.mine small { color: var(--gold); }
+.muted { color: var(--muted, #b9a98f); font-weight: 400; }
+
+/* ==========================================================================
+   War-table restyle
+   VOICE   occasion: a game, warm and dramatic but readable
+   IDEA    a lacquered campaign table: wooden frame, red felt, brass trim, commanders' plaques, parchment cards
+   PICTURE the table itself: opponents' plaques across the top, the scroll in the middle, your hand on the near edge
+   COLOUR  lacquer brown ground, cinnabar felt, brass gold trim, jade green marks whose turn it is
+   TYPE    Mitr for names and headings + Sarabun for text
+   LAYOUT  laptop: plaques in a row, status + log centred, hand tray full width at the bottom; phone: two plaques a row, tray stacks
+   ========================================================================== */
+.screen {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 45%, rgba(150, 40, 28, 0.35), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
+    linear-gradient(#241710, #160e0a);
+  box-shadow: inset 0 0 0 10px #2b1a10, inset 0 0 0 12px #8a6a2c, inset 0 0 80px rgba(0, 0, 0, 0.8);
+  display: flex; flex-direction: column;
+}
+.topbar { background: linear-gradient(#3a2416, #22150d); border-bottom: 2px solid #8a6a2c; padding: 10px 22px; }
+.topbar b { font-family: 'Mitr', sans-serif; font-weight: 500; color: var(--gold); }
+.turn-order { background: rgba(0, 0, 0, 0.35); border-bottom: 1px solid #5a4226; padding: 8px 16px; }
+.turn-order li { background: #2a1d14; border-color: #5a4226; }
+.turn-order li.now { background: #1d3a22; animation: nowPulse 1.6s ease-in-out infinite; }
+
+/* commander plaques */
+.opponents { gap: 18px; padding: 26px 16px 14px; }
+.player {
+  width: 240px; padding: 10px 12px; border: 1px solid #6e5330; border-top: 5px solid var(--qun); border-left-width: 1px;
+  border-radius: 12px; background: linear-gradient(160deg, #3a2a1d, #241912 70%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 230, 170, 0.12);
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.player.k-shu { border-top-color: var(--shu); background: linear-gradient(160deg, #2f3a22, #1f1a12 70%); }
+.player.k-wei { border-top-color: var(--wei); background: linear-gradient(160deg, #232d40, #1b1914 70%); }
+.player.k-wu { border-top-color: var(--wu); background: linear-gradient(160deg, #42241d, #231812 70%); }
+.player.k-shu, .player.k-wei, .player.k-wu { border-left-color: #6e5330; }
+.p-portrait { border: 2px solid #b48a3c; border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); background: #120b07; }
+.p-name { font-family: 'Mitr', sans-serif; font-weight: 500; }
+.p-general { font-weight: 600; }
+.hp { color: #ff5b4c; text-shadow: 0 0 6px rgba(255, 70, 50, 0.6); font-size: 1.05em; }
+.hp.lost { color: #3d2a22; text-shadow: none; }
+.player.waiting { opacity: 0.86; }
+.player.waiting:hover { opacity: 1; }
+
+/* whose turn it is: lifted, ringed in jade, flagged */
+.player.current {
+  opacity: 1; transform: translateY(-6px) scale(1.04); z-index: 3;
+  border-color: #7fe08f; border-top-color: #7fe08f;
+  animation: nowPulse 1.6s ease-in-out infinite;
+}
+@keyframes nowPulse {
+  0%, 100% { box-shadow: 0 0 0 2px #5fae6b, 0 0 18px 4px rgba(95, 174, 107, 0.55), 0 10px 22px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 0 3px #8ff09e, 0 0 34px 10px rgba(95, 174, 107, 0.8), 0 10px 22px rgba(0, 0, 0, 0.6); }
+}
+.turn-flag {
+  position: absolute; top: -17px; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap;
+  padding: 2px 14px; border-radius: 99px; background: linear-gradient(#8ff09e, #4f9a5b); color: #0d2410;
+  font-family: 'Mitr', sans-serif; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.player.current .seat-no { box-shadow: 0 0 10px #8ff09e; }
+.player.prompted { box-shadow: 0 0 0 2px var(--red), 0 0 18px rgba(210, 69, 58, 0.6); }
+.player.targetable { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 22px var(--gold); transform: translateY(-6px); opacity: 1; }
+
+/* the middle scroll */
+.middle { width: 100%; max-width: 920px; padding: 4px 16px; }
+.status {
+  min-height: 60px; font-size: 1.05em; border: 1px solid #8a6a2c; border-radius: 12px;
+  background: linear-gradient(#3b2a1d, #2a1d14); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 230, 170, 0.1);
+}
+.status.my-turn { border: 2px solid var(--gold); background: linear-gradient(#4a3518, #2e2011); box-shadow: 0 0 24px rgba(224, 180, 83, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5); }
+.status.my-turn > b:first-child { font-family: 'Mitr', sans-serif; font-weight: 500; font-size: 1.2em; color: var(--gold); }
+.status.asking { border: 2px solid var(--red); }
+.log-wrap { margin: 12px 0 4px; border-radius: 12px; overflow: hidden; border: 1px solid #5a4226; background: rgba(10, 6, 4, 0.55); }
+.log-title { padding: 5px 14px; font-family: 'Mitr', sans-serif; font-size: 0.85em; color: var(--gold); background: rgba(138, 106, 44, 0.18); border-bottom: 1px solid #5a4226; }
+.log-wrap .log { margin: 0; border-radius: 0; background: transparent; height: 132px; }
+
+/* the near edge of the table: your plaque and hand */
+.mine {
+  max-width: none; width: 100%; margin-top: auto; padding: 18px max(16px, calc((100% - 1180px) / 2)) 22px;
+  background: linear-gradient(#3a2416, #1f130c); border-top: 2px solid #8a6a2c; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+  align-items: center;
+}
+.mine.my-turn { border-top-color: var(--gold); box-shadow: 0 -4px 30px rgba(224, 180, 83, 0.3); }
+.mine .player.current { transform: none; }
+.mine .turn-flag { background: linear-gradient(#f3d27a, #c9952f); color: #2a1a08; }
+.mine .player.current { animation-name: minePulse; border-color: var(--gold); border-top-color: var(--gold); }
+@keyframes minePulse {
+  0%, 100% { box-shadow: 0 0 0 2px #c9952f, 0 0 16px 3px rgba(224, 180, 83, 0.5); }
+  50% { box-shadow: 0 0 0 3px #f3d27a, 0 0 30px 8px rgba(224, 180, 83, 0.75); }
+}
+.mine .player.current .seat-no { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 10px var(--gold); }
+.hand { gap: 12px; padding: 6px 0; }
+
+/* parchment cards with a coloured head by kind */
+.card {
+  width: 112px; height: 156px; padding: 10px 8px 8px; border: 1px solid #a88c5c; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(170deg, #fdf7ea, #ecdcbd); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), inset 0 0 0 3px rgba(255, 255, 255, 0.5);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: #a88c5c; }
+.card.kind-strike::before { background: #c0392b; }
+.card.kind-guard::before { background: #3f6fb5; }
+.card.kind-elixir::before { background: #4f9a5b; }
+.card.kind-poison::before { background: #6b3fa0; }
+.card.kind-weapon::before, .card.kind-armor::before, .card.kind-horsePlus::before, .card.kind-horseMinus::before { background: #8a6a2c; }
+.card.kind-strike, .card.kind-guard, .card.kind-elixir, .card.kind-poison { border-color: #a88c5c; }
+.card .c-name { font-size: 1.12em; color: #2b1a0e; }
+.card .c-corner { font-size: 0.9em; }
+.card.usable { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(143, 240, 158, 0.75); }
+.card.usable:hover { transform: translateY(-10px) rotate(-1.5deg); box-shadow: 0 12px 22px rgba(0, 0, 0, 0.6), 0 0 0 2px #8ff09e; }
+.card.dim { opacity: 1; filter: brightness(0.78) saturate(0.85); }
+.card.selected { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--gold), 0 12px 24px rgba(0, 0, 0, 0.6); }
+.turn-banner { font-family: 'Mitr', sans-serif; font-weight: 500; border-width: 3px; padding: 16px 40px; }
+
+@media (prefers-reduced-motion: reduce) { .player.current, .turn-order li.now { animation: none; } }
+@media (max-width: 640px) {
+  .opponents { gap: 16px 10px; padding: 24px 8px 10px; }
+  .player { width: calc(50% - 6px); }
+  .player.current { transform: translateY(-4px); }
+  .card { width: 88px; height: 128px; }
+  .mine { padding: 16px; }
+  .screen { box-shadow: inset 0 0 0 4px #8a6a2c; }
+}
+
+/* ---------- drawing role cards ---------- */
+.role-draw { width: 100%; max-width: 900px; margin: 0 auto; padding: 18px 16px 30px; }
+.role-pile { display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap; gap: 14px; padding: 34px 8px 26px; }
+.role-back {
+  width: 120px; height: 170px; border-radius: 12px; cursor: default; font: inherit; padding: 0;
+  border: 2px solid #c9a24a; transform: rotate(var(--tilt)); transition: transform 0.2s, box-shadow 0.2s;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 30px, rgba(0, 0, 0, 0.15) 31px 33px, transparent 34px),
+    repeating-linear-gradient(45deg, rgba(232, 193, 101, 0.18) 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(-45deg, rgba(232, 193, 101, 0.18) 0 2px, transparent 2px 10px),
+    linear-gradient(160deg, #8e2a20, #4a120d);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 5px #3a0e0a, inset 0 0 0 7px #c9a24a;
+}
+.role-back .rb-seal { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: #f3d27a; color: #5a1610; font-family: 'Mitr', sans-serif; font-size: 30px; box-shadow: 0 0 0 4px #5a1610, 0 0 0 6px #f3d27a; }
+.role-pile.live .role-back { cursor: pointer; }
+.role-pile.live .role-back:hover { transform: translateY(-16px) rotate(0deg) scale(1.05); box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgba(243, 210, 122, 0.7), 0 16px 26px rgba(0, 0, 0, 0.6); }
+.role-back.taken { transform: translateY(-40px) scale(1.1); opacity: 0.4; }
+.role-info { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.role-mix { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.role-mix .role-chip { font-size: 0.9em; padding: 2px 10px; }
+.draw-order { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.draw-order li { padding: 4px 12px; border-radius: 99px; background: #2a1d14; border: 1px solid #5a4226; display: flex; gap: 8px; }
+.draw-order li span { color: var(--muted); font-size: 0.9em; }
+.draw-order li.now { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.draw-order li.done span { color: var(--green); }
+.small-note { font-size: 0.85em; max-width: 520px; margin: 4px 0 0; }
+.role-reveal .role-face {
+  width: min(320px, 86vw); padding: 26px 22px 22px; border-radius: 18px; text-align: center; display: grid; gap: 8px; justify-items: center;
+  background: linear-gradient(170deg, #fdf7ea, #e9d6b0); color: #2b1a0e; border: 3px solid #c9a24a;
+  box-shadow: 0 0 0 6px #3a0e0a, 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+.role-reveal .role-face.flip { animation: roleFlip 0.7s ease-out; }
+@keyframes roleFlip { from { transform: perspective(800px) rotateY(90deg) scale(0.8); } 60% { transform: perspective(800px) rotateY(-8deg) scale(1.03); } to { transform: none; } }
+.rf-icon { font-size: 64px; line-height: 1; }
+.rf-label { font-size: 0.95em; color: #6b5640; }
+.rf-name { font-family: 'Mitr', sans-serif; font-size: 40px; line-height: 1.1; }
+.role-face.role-ruler .rf-name { color: #9a6c0c; }
+.role-face.role-loyal .rf-name { color: #2f5a9a; }
+.role-face.role-rebel .rf-name { color: #a2271c; }
+.role-face.role-spy .rf-name { color: #5a3f8a; }
+.role-face.role-ruler, .role-face.role-loyal, .role-face.role-rebel, .role-face.role-spy { background: linear-gradient(170deg, #fdf7ea, #e9d6b0); }
+.rf-goal { font-weight: 700; font-size: 1.05em; }
+.rf-note { font-size: 0.88em; color: #6b5640; margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .role-reveal .role-face { animation: none; } }
+@media (max-width: 640px) { .role-back { width: 84px; height: 120px; } .role-back .rb-seal { width: 42px; height: 42px; font-size: 22px; } }
+
+/* ---------- card backs (art/card-back.jpg, art/role-back.jpg) ---------- */
+.role-back { background: #3a0e0a url('/art/role-back.jpg') center / cover; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), 0 0 0 2px #c9a24a; }
+.table-row { display: flex; align-items: center; gap: 14px; }
+.table-row .status { flex: 1; }
+.deck-pile { position: relative; flex: none; width: 58px; height: 84px; }
+.deck-pile .cb { position: absolute; inset: 0; border-radius: 6px; background: #6b1a12 url('/art/card-back.jpg') center / cover; border: 1px solid #c9a24a; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6); }
+.deck-pile .cb:nth-child(2) { transform: translate(-3px, -3px); }
+.deck-pile .cb:nth-child(3) { transform: translate(-6px, -6px); }
+.deck-pile b { position: absolute; right: -8px; bottom: -8px; z-index: 2; min-width: 28px; padding: 1px 6px; border-radius: 99px; background: #1b120c; border: 1px solid var(--gold); color: var(--gold); font-size: 13px; text-align: center; }
+.discard-pile { flex: none; width: 70px; display: grid; place-items: center; font-size: 0.9em; }
+.discard-pile .mini { font-size: 1em; padding: 4px 6px; }
+.hand-backs { display: inline-flex; align-items: center; }
+.hand-backs i { width: 13px; height: 19px; margin-right: -6px; border-radius: 2px; background: #6b1a12 url('/art/card-back.jpg') center / cover; border: 1px solid #c9a24a; box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+.hand-backs b { margin-left: 10px; color: var(--text); font-weight: 600; }
+.portrait.photo.art { filter: none; background: #e9e4d8; }
+@media (max-width: 640px) { .deck-pile { width: 44px; height: 64px; } .discard-pile { display: none; } }
+/* small plaques: frame the face of tall art portraits */
+.p-portrait .portrait.art, .final-portrait .portrait.art { width: 165%; height: auto; max-width: none; margin: -6% 0 0 -32.5%; object-fit: initial; }
+.leave-box { z-index: 70; }
+.tray-title { margin-top: 10px; font-size: 0.9em; color: var(--gold); text-align: center; }
+.strike-note { flex-basis: 100%; text-align: center; font-size: 0.85em; color: var(--muted); }
+
+/* My turn: main info + skills on the left, a separate red end-turn button on the right */
+.turn-bar { display: flex; align-items: center; gap: 14px; width: 100%; }
+.turn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.skill-row-label { color: var(--muted, #b9a98a); font-size: 13px; }
+.btn.end-turn {
+  margin-left: auto; flex-shrink: 0; padding: 12px 22px; font-size: 17px; font-weight: 700;
+  background: linear-gradient(#c8322a, #8e1712); color: #fff; border: 2px solid #f0c48a;
+  box-shadow: 0 3px 10px rgba(0,0,0,.45);
+}
+.btn.end-turn:hover { background: linear-gradient(#dd3c32, #a51c16); }
+
+/* Battle log: bigger, one line per event, coloured name tags, turn dividers */
+.log-wrap .log { height: 230px; padding: 6px 10px; font-size: 0.95em; color: var(--text); }
+.log li { padding: 0; }
+.log li.ln { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 6px; line-height: 1.45; opacity: 0.78; }
+.log li.ln:nth-child(-n+6) { opacity: 1; }
+.log li.ln .ic { flex: 0 0 22px; text-align: center; }
+.log li.ln .tx { flex: 1; }
+.log li.ln.dmg { background: rgba(200, 50, 42, 0.16); }
+.log li.ln.dmg .tx { color: #ffb3a8; }
+.log li.ln.heal .tx { color: #a8e6a0; }
+.log li.ln.block .tx { color: #a9d2ff; }
+.log li.ln.attack .tx { color: #ffd29a; }
+.log li.ln.death { background: rgba(0, 0, 0, 0.45); }
+.log li.ln.death .tx { color: #fff; font-weight: 700; }
+.log li.fresh:first-child { background: rgba(224, 180, 83, 0.18); outline: 1px solid rgba(224, 180, 83, 0.5); font-weight: 600; color: inherit; }
+.log .who { color: var(--c); font-weight: 700; white-space: nowrap; }
+.log .who.me { color: #111; background: var(--gold); padding: 0 6px; border-radius: 5px; }
+.log li.turn-div { margin: 8px 0 4px; padding: 4px 8px; border-top: 1px solid #6b5230; color: var(--gold); font-family: 'Mitr', sans-serif; font-size: 0.92em; opacity: 1; }
+.log li.turn-div span { background: #6b5230; color: #fff; padding: 1px 8px; border-radius: 999px; margin-right: 6px; font-size: 0.85em; }
+.log li.turn-div small { color: var(--muted); }
+.log li.turn-div:first-child { margin-top: 0; border-top: 0; }
+.log li.ln.fresh { background: rgba(224, 180, 83, 0.18); outline: 1px solid rgba(224, 180, 83, 0.5); }
+
+/* End turn lives on my own plaque, far right */
+.mine .player { position: relative; }
+/* End turn: top-right corner of my area, just above my plaque, over the end of the log */
+section.mine { position: relative; }
+section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-index: 5; }
+.end-hint { color: var(--muted); font-size: 0.9em; margin-left: auto; }
+/* A picked card is unmistakable: lifted, red frame, darkened, with a badge */
+.card.discarding { transform: translateY(-18px); box-shadow: 0 0 0 4px #e0443a, 0 10px 22px rgba(0,0,0,.6); position: relative; filter: none; }
+.card.discarding::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(160, 20, 14, 0.35); pointer-events: none; }
+.card .pick-badge { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; background: #c8322a; color: #fff; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.5); border: 2px solid #f0c48a; font-size: 0.95em; }
+/* Skill buttons: bright purple with white text, readable at a glance */
+.btn.skill { background: linear-gradient(#7a5cc8, #563a9e); border: 2px solid #c9b6ff; color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.btn.skill:hover { background: linear-gradient(#8c6ddb, #6446b0); color: #fff; }
+
+/* Countdown on guard / nullify questions */
+.ask-clock { margin: 6px auto 8px; font-size: 0.92em; color: #ffd29a; }
+.ask-clock b { font-size: 1.25em; color: #fff; margin: 0 2px; }
+.ask-bar { display: block; height: 6px; margin: 6px auto 0; max-width: 320px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.ask-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0443a, #e0b453); transform-origin: left; animation-name: askShrink; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes askShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Drawing cards: backs fly from the deck to where they land */
+.fly-card { position: fixed; z-index: 60; pointer-events: none; border-radius: 8px; transform-origin: 50% 50%; will-change: transform, opacity; border: 2px solid #d8b25a;
+  background: url('/art/card-back.jpg') center / cover, #7a1d16; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+.fly-card.small { border-width: 1px; border-radius: 4px; }
+.card.arriving { opacity: 0; }
+.card.landed { animation: cardLand 0.3s ease-out; }
+@keyframes cardLand { from { opacity: 0; filter: brightness(1.35); } to { opacity: 1; filter: none; } }
+
+/* Equipment: three fixed slots per plaque, filled ones stand out */
+.p-equip.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+.eq-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 3px 2px;
+  border: 1px dashed rgba(180, 138, 60, 0.35); border-radius: 7px; background: rgba(0,0,0,0.2); opacity: 0.45; text-align: center; line-height: 1.15; }
+.eq-slot i { font-style: normal; font-size: 15px; }
+.eq-slot b { font-size: 11px; font-weight: 500; color: var(--muted); }
+.eq-slot small { font-size: 10px; color: #ffd29a; }
+.eq-slot.on { opacity: 1; border: 1px solid #d8b25a; background: linear-gradient(#5a4220, #3a2a14); box-shadow: 0 0 8px rgba(224, 180, 83, 0.35); }
+.eq-slot.on b { color: #fff; font-weight: 700; font-size: 12px; }
+
+.player { flex-wrap: wrap; }
+.player > .p-equip.slots { flex-basis: 100%; margin-top: 4px; }
+.player > .p-equip.slots .eq-slot { flex-direction: row; gap: 5px; min-height: 34px; padding: 4px 6px; }
+.player > .p-equip.slots .eq-slot.on b { font-size: 12.5px; }
+.player > .p-equip.slots .eq-slot small { display: block; }
+.eq-slot.on { flex-wrap: wrap; justify-content: center; }

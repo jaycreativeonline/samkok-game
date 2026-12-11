@@ -1,4 +1,5 @@
-import type { Card, Equipment, GameState, Prompt, Role, Winner } from './types';
+import { ROLE_SETS } from './engine';
+import type { Card, Equipment, Fx, GameState, Prompt, Role, Winner } from './types';
 
 export interface PublicPlayer {
   id: string;
@@ -39,6 +40,13 @@ export interface PublicView {
   turn: number;
   seq: number;
   heat: Record<string, number>;
+  fx: Fx[];
+  /** Role cards still face down (only during the 'role' phase). */
+  roleCards: number;
+  /** The roles in this game, to show what is in the pile. */
+  roleSet: Role[];
+  /** Who still has to draw, in order. */
+  drawOrder: string[];
 }
 
 export interface PrivateView {
@@ -52,6 +60,7 @@ export interface PrivateView {
   pickOptions: string[];
   /** Your own general, even while others' picks are still hidden. */
   general: string;
+  roleDrawn?: boolean;
 }
 
 export interface PlayerView extends PublicView {
@@ -61,6 +70,8 @@ export interface PlayerView extends PublicView {
   reveal: Card[];
   myRole: Role;
   pickOptions: string[];
+  /** Whether you have drawn your role yet. */
+  roleDrawn: boolean;
 }
 
 export function publicView(s: GameState): PublicView {
@@ -102,7 +113,11 @@ export function publicView(s: GameState): PublicView {
     winner: s.winner,
     turn: s.turn,
     seq: s.seq,
+    fx: s.fx ?? [],
     heat: s.heat,
+    roleCards: s.roleDeck?.length ?? 0,
+    roleSet: ROLE_SETS[s.players.length] ?? [],
+    drawOrder: s.drawOrder ?? [],
   };
 }
 
@@ -114,6 +129,7 @@ export function privateView(s: GameState, playerId: string): PrivateView {
     plans: p.plans,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
     role: p.role,
+    roleDrawn: s.phase !== 'role' || !s.drawOrder!.includes(playerId),
     pickOptions: myPick ? s.pickOptions : [],
     general: p.general,
   };
@@ -130,6 +146,7 @@ export function combineView(pub: PublicView, priv: PrivateView, you: string): Pl
     reveal: priv.reveal ?? [],
     myRole: priv.role,
     pickOptions: priv.pickOptions ?? [],
+    roleDrawn: priv.roleDrawn ?? true,
   };
 }
 

@@ -1,0 +1,108 @@
+import type { PlayerView } from '../shared/engine/view';
+
+/**
+ * Card-draw animation: when cards are drawn, card backs leave the deck pile and fly
+ * to where they land. In your own hand the card then turns face up; for other players
+ * the backs fly to their plaque.
+ */
+
+/** Ids of my cards still in the air: the hand hides them until they land. */
+export const arriving = new Set<number>();
+
+export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
+  let lastHand: number[] | null = null;
+  let lastCounts = new Map<string, number>();
+  let lastDeck: number | null = null;
+
+  /**
+   * One card back flying from `from` to `to`. The card is laid out at its landing size and
+   * scaled down to the deck card's size at the start, so it grows smoothly in flight and
+   * lands at exactly the size of the card it becomes: no jump in size at either end.
+   */
+  function fly(from: DOMRect, to: DOMRect, delay: number, small: boolean, done?: () => void) {
+    const el = document.createElement('div');
+    el.className = `fly-card${small ? ' small' : ''}`;
+    el.style.left = `${to.left}px`;
+    el.style.top = `${to.top}px`;
+    el.style.width = `${to.width}px`;
+    el.style.height = `${to.height}px`;
+    document.body.appendChild(el);
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const s0 = from.width / to.width;
+    const sMid = (s0 + 1) / 2 + 0.08;
+    const lift = Math.min(70, Math.abs(dy) * 0.25 + 20);
+    const anim = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${s0})`, opacity: 0, offset: 0 },
+        { transform: `translate(${dx * 0.92}px, ${dy * 0.92 - 6}px) scale(${s0 * 1.04})`, opacity: 1, offset: 0.1 },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${sMid}) rotate(-3deg)`, opacity: 1, offset: 0.55 },
+        { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1, offset: 1 },
+      ],
+      { duration: small ? 560 : 720, delay, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' },
+    );
+    anim.onfinish = () => {
+      done?.();
+      // cross-fade into the real card instead of popping
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: small ? 160 : 260, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
+    };
+  }
+
+  /** A box the size of one small card back, centred on an element. */
+  function smallBox(el: Element) {
+    const r = el.getBoundingClientRect();
+    const w = 22;
+    const h = 32;
+    return new DOMRect(r.left + r.width / 2 - w / 2, r.top + r.height / 2 - h / 2, w, h);
+  }
+
+  return {
+    /** Call after each render with the new view. */
+    update(v: PlayerView) {
+      const deck = root.querySelector('.deck-pile');
+      const hand = [...v.hand, ...v.plans].map((c) => c.id);
+      const drewFromDeck = lastDeck !== null && v.deckCount < lastDeck;
+      if (deck && lastHand && v.phase === 'play' && drewFromDeck) {
+        const from = (deck.querySelector('.cb') ?? deck).getBoundingClientRect();
+        // deal round-robin from the current player, like a real dealer: card i to seat k
+        const n = v.players.length;
+        const order = (pid: string) => {
+          const seat = v.players.find((p) => p.id === pid)!.seat;
+          return (seat - v.current + n) % n;
+        };
+        const gap = 110;
+        const delayFor = (pid: string, i: number) => (i * n + order(pid)) * gap;
+        // my own new cards
+        const fresh = v.hand.map((c) => c.id).filter((id) => !lastHand!.includes(id));
+        fresh.forEach((id, i) => {
+          const target = root.querySelector<HTMLElement>(`.hand .card[data-id="${id}"]`);
+          if (!target) return;
+          arriving.add(id);
+          target.classList.add('arriving');
+          fly(from, target.getBoundingClientRect(), delayFor(v.you, i), false, () => {
+            arriving.delete(id);
+            const t = root.querySelector<HTMLElement>(`.hand .card[data-id="${id}"]`);
+            if (t) {
+              t.classList.remove('arriving');
+              t.classList.add('landed');
+              setTimeout(() => t.classList.remove('landed'), 400);
+            }
+            if (arriving.size === 0) rerender();
+          });
+        });
+        // everyone else: backs to their plaque
+        for (const p of v.players) {
+          if (p.id === v.you) continue;
+          const gained = p.handCount - (lastCounts.get(p.id) ?? p.handCount);
+          if (gained <= 0) continue;
+          const plaque = root.querySelector<HTMLElement>(`.player[data-pid="${p.id}"] .hand-backs`) ?? root.querySelector<HTMLElement>(`.player[data-pid="${p.id}"]`);
+          if (!plaque) continue;
+          for (let i = 0; i < Math.min(gained, 4); i++) fly(from, smallBox(plaque), delayFor(p.id, i), true);
+        }
+      }
+      lastHand = hand;
+      lastDeck = v.deckCount;
+      lastCounts = new Map(v.players.map((p) => [p.id, p.handCount]));
+    },
+  };
+}

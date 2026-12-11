@@ -250,8 +250,17 @@ export const PHOTO_PORTRAITS: Record<string, { src: string; pos: string }> = Obj
   ]),
 );
 
-/** A portrait for a general: the historical picture if we have one, otherwise the drawn SVG. */
+/** Original game art made for this project (public/art). Takes precedence over the historical pictures. */
+export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = {
+  zhaoyun: { src: `${import.meta.env.BASE_URL}art/zhaoyun.jpg`, pos: '50% 12%' },
+};
+
+/** A portrait for a general: our own art, else the historical picture, else the drawn SVG. */
 export function portraitHtml(general: string): string {
+  const art = ART_PORTRAITS[general];
+  if (art) {
+    return `<img class="portrait photo art" src="${art.src}" style="object-position:${art.pos}" alt="" loading="lazy" draggable="false">`;
+  }
   const photo = PHOTO_PORTRAITS[general];
   if (photo) {
     return `<img class="portrait photo" src="${photo.src}" style="object-position:${photo.pos}" alt="" loading="lazy" draggable="false">`;
