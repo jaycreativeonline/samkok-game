@@ -798,3 +798,105 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 @media (max-width: 640px) { .in-game .opponents .delay-badge small { display: none; } .in-game .opponents .delay-badge { font-size: 10px; padding: 1px 5px; } .delay-mark { width: 18px; height: 18px; font-size: 10px; border-width: 1px; right: calc(1px + var(--i) * 16px); bottom: 1px; } }
 @media (prefers-reduced-motion: reduce) { .delay-mark, .delay-badge { animation: none; } }
 .fx-bolt svg { display: block; }
+
+/* ================= wide screens: the whole table fits in the window, no scrolling ================= */
+@media (min-width: 641px) {
+  .screen.in-game {
+    height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  }
+  .in-game > .topbar, .in-game > .turn-order { grid-column: 1 / -1; }
+  .in-game > .opponents { grid-row: 3; grid-column: 1; min-height: 0; overflow-y: auto; align-content: center; align-items: center; padding-top: 22px; padding-bottom: 6px; }
+  .in-game > .middle { display: contents; }
+  .in-game .table-row { grid-row: 4; grid-column: 1; width: 100%; max-width: 920px; justify-self: center; padding: 4px 16px; box-sizing: border-box; }
+  .in-game .tray-title, .in-game .tray { grid-row: 5; grid-column: 1; justify-self: center; max-width: 920px; }
+  .in-game .tray { max-height: 26vh; overflow-y: auto; }
+  .in-game > .mine { grid-row: 6; grid-column: 1 / -1; margin-top: 0; padding-top: 12px; padding-bottom: 12px; }
+
+  /* log: a sheet you open with the 📜 button */
+  .in-game .log-toggle { display: inline-block; }
+  .in-game .log-wrap { display: none; }
+  .in-game.log-open .log-wrap { display: block; position: fixed; right: 14px; top: 90px; bottom: 14px; width: min(420px, 90vw); z-index: 40; margin: 0; background: #1a110b; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8); }
+  .in-game.log-open .log-wrap .log { height: calc(100% - 40px); }
+  .in-game .log-title { display: flex; justify-content: space-between; align-items: center; }
+  .in-game .log-close { display: inline-block; }
+  .in-game section.mine > .btn.end-turn { top: -26px; }
+}
+/* big screens: the log sits beside the table all the time */
+@media (min-width: 1280px) {
+  .screen.in-game { grid-template-columns: minmax(0, 1fr) 320px; }
+  .in-game .log-wrap { display: block !important; position: static !important; grid-column: 2; grid-row: 3 / 6; width: auto !important; margin: 10px 12px 10px 0; min-height: 0; box-shadow: none !important; display: flex !important; flex-direction: column; }
+  .in-game .log-wrap .log { flex: 1; height: auto !important; min-height: 0; }
+  .in-game .log-toggle, .in-game .log-close { display: none !important; }
+  .in-game > .opponents.ring-6, .in-game > .opponents.ring-7 { padding-left: 4px; padding-right: 4px; }
+}
+/* short windows (laptops): slimmer plaques and cards */
+@media (min-width: 641px) and (max-height: 900px) {
+  .in-game .topbar { padding: 6px 18px; }
+  .in-game .turn-order { padding: 4px 12px; }
+  .in-game .opponents .player { padding: 7px 9px; }
+  .in-game .opponents .p-portrait { width: 52px; height: 63px; }
+  .in-game .opponents .p-skills { display: none; }
+  .in-game .opponents .player { margin-top: calc(var(--arc, 0) * 10px); }
+  .in-game .opponents .p-equip.slots { display: flex; flex-wrap: wrap; gap: 3px; }
+  .in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none; }
+  .in-game .opponents .eq-slot:not(.on) { display: none; }
+  .in-game .opponents .eq-slot small { display: none; }
+  .in-game .status { padding: 8px 14px; min-height: 0; }
+  .in-game .deck-pile { width: 46px; height: 66px; }
+  .in-game .mine { padding-top: 10px; padding-bottom: 8px; }
+  .in-game .mine .p-portrait { width: 64px; height: 77px; }
+  .in-game .hand .card { width: 96px; height: 132px; }
+}
+@media (min-width: 641px) and (max-height: 720px) {
+  .in-game .opponents .p-portrait { width: 42px; height: 50px; }
+  .in-game .opponents .p-general small, .in-game .opponents .delay-badge small { display: none; }
+  .in-game .mine .p-skills .sk { font-size: 11px; }
+  .in-game .mine .p-equip.slots .eq-slot { min-height: 0; padding: 2px 6px; }
+  .in-game .mine .eq-slot small { display: none; }
+  .in-game .hand .card { width: 84px; height: 116px; }
+  .in-game .hand .card .c-text { display: none; }
+}
+@media (min-width: 641px) {
+  .in-game .turn-order { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center; }
+  .in-game .turn-order ol { flex-wrap: nowrap; }
+  .in-game .turn-order li { white-space: nowrap; }
+}
+@media (min-width: 641px) and (max-width: 1279px) {
+  .in-game .turn-order .to-label { display: none; }
+  .in-game .opponents.ring-5 .player, .in-game .opponents.ring-6 .player, .in-game .opponents.ring-7 .player { overflow: hidden; }
+  .in-game .opponents.ring-6 .p-hp, .in-game .opponents.ring-7 .p-hp { font-size: 9px; letter-spacing: -1px; }
+  .in-game .opponents.ring-6 .p-portrait, .in-game .opponents.ring-7 .p-portrait { width: 38px; height: 46px; }
+}
+@media (min-width: 1280px) { .in-game .log-wrap { margin-bottom: 36px !important; } }
+
+/* opponents' worn gear: just a small round icon button each — tap one for what it does */
+.in-game .opponents .p-equip.slots { display: flex !important; flex-wrap: nowrap; gap: 5px; margin-top: 6px; }
+.in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none !important; }
+.in-game .opponents .eq-slot:not(.on) { display: none !important; }
+.in-game .opponents .eq-slot.on {
+  flex: none !important; display: grid !important; place-items: center; width: 30px; height: 30px; min-height: 0 !important; padding: 0 !important;
+  border-radius: 50%; background: linear-gradient(#4a3420, #2a1c10); border: 1.5px solid var(--gold); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); cursor: pointer;
+}
+.in-game .opponents .eq-slot.on:hover { transform: scale(1.12); }
+.in-game .opponents .eq-slot.on i { font-size: 15px !important; font-style: normal; line-height: 1; }
+.in-game .opponents .eq-slot.on b, .in-game .opponents .eq-slot.on small { display: none !important; }
+@media (max-width: 640px) {
+  .in-game .opponents .eq-slot.on { width: 22px; height: 22px; border-width: 1px; }
+  .in-game .opponents .eq-slot.on i { font-size: 11px !important; }
+  .in-game .opponents .p-equip.slots { gap: 3px; margin-top: 3px; }
+}
+
+/* role card face: painted emblem on top, the goal on parchment below */
+.role-reveal .role-face { padding: 0 0 18px; overflow: hidden; gap: 6px; width: min(315px, 86vw, 42vh); }
+.role-reveal .role-face .rf-art {
+  width: 100%; aspect-ratio: 3 / 4; background: #1b1206 center / cover no-repeat; position: relative; display: flex; align-items: flex-end;
+  border-bottom: 3px solid #c9a24a;
+}
+.rf-banner { width: 100%; padding: 26px 10px 10px; background: linear-gradient(transparent, rgba(10, 6, 2, 0.88) 45%); text-align: center; }
+.rf-banner .rf-label { color: #e9d6b0; font-size: 0.9em; }
+.role-reveal .rf-banner .rf-name { font-size: 34px; color: #fff; text-shadow: 0 2px 6px #000, 0 0 18px var(--rc, #c9a24a); }
+.role-face.role-ruler { --rc: #ffcf4a; } .role-face.role-loyal { --rc: #6aa8ff; } .role-face.role-rebel { --rc: #ff5a3a; } .role-face.role-spy { --rc: #b98aff; }
+.role-reveal .role-face .rf-goal, .role-reveal .role-face .rf-note { padding: 0 14px; }
+.role-reveal .role-face .btn { margin-top: 2px; }
+@media (max-height: 700px) { .role-reveal .rf-banner .rf-name { font-size: 26px; } }

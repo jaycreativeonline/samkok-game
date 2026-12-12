@@ -279,6 +279,16 @@ export function preloadPortraits(): void {
       held.push(im);
     }
   }
+  for (const r of ['ruler', 'loyal', 'rebel', 'spy']) {
+    const im = new Image();
+    im.src = roleArt(r);
+    held.push(im);
+  }
+}
+
+/** Painted emblem for a role card face. */
+export function roleArt(role: string): string {
+  return `${import.meta.env.BASE_URL}art/role-${role}.jpg`;
 }
 
 export function portraitHtml(general: string): string {

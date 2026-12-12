@@ -28,7 +28,7 @@ import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { arriving, createDrawPlayer } from './draw';
 import { createFxPlayer } from './fx';
-import { portraitHtml } from './portraits';
+import { portraitHtml, roleArt } from './portraits';
 import { setSoundOn, sfx, soundOn, unlock } from './sound';
 import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
 
@@ -909,9 +909,9 @@ function roleReveal(v: PlayerView, animate: boolean): string {
   return `
     <div class="overlay role-reveal">
       <div class="role-face role-${r} ${animate ? 'flip' : ''}">
-        <div class="rf-icon">${ROLE_ICON[r]}</div>
-        <div class="rf-label">ชะตาของคุณคือ</div>
-        <div class="rf-name">${ROLE_NAMES[r]}</div>
+        <div class="rf-art" style="background-image:url('${roleArt(r)}')">
+          <div class="rf-banner"><div class="rf-label">ชะตาของคุณคือ</div><div class="rf-name">${ROLE_ICON[r]} ${ROLE_NAMES[r]}</div></div>
+        </div>
         <div class="rf-goal">${esc(ROLE_GOAL[r])}</div>
         ${r === 'ruler' ? '<div class="rf-note">เจ้าผู้ครองเปิดเผยตัวให้ทุกคนเห็น และได้เล่นเป็นคนแรก</div>' : '<div class="rf-note">เก็บเป็นความลับ คนอื่นไม่รู้ว่าคุณเป็นใคร</div>'}
         <button class="btn" data-act="roleOk">รับทราบ</button>
