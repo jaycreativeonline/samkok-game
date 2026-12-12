@@ -772,3 +772,29 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 .btn.danger { color: #ff8a7a; border-color: #8a3a30; }
 .cred-card { border-color: #6fe08f; }
 .cred-card pre { background: #120b07; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; user-select: all; font-size: 15px; }
+
+/* ---------- tactic scenes ---------- */
+.fx-small { font-size: 26px; }
+.fx-arrow { width: 5px; height: 70px; border-radius: 2px; background: linear-gradient(#d8c9a8 0 70%, #8a6a3c 70% 85%, #e7e2d6 85%); box-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.fx-arrow::after { content: ''; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); border: 6px solid transparent; border-top: 12px solid #cfd6de; border-bottom: 0; }
+.fx-bolt svg polygon { fill: #fff6b0; stroke: #ffd43b; stroke-width: 3; filter: drop-shadow(0 0 10px #ffe066) drop-shadow(0 0 22px #ffd43b); }
+.fx-flash.white { background: radial-gradient(circle, rgba(255,255,230,.95), rgba(255,240,150,.4) 60%, transparent 75%); }
+.fx-announce { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); z-index: 56; max-width: 90vw; text-align: center;
+  padding: 12px 22px; border-radius: 14px; background: rgb(28, 18, 10); border: 2px solid var(--gold); color: var(--text); font-size: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+.fx-announce.warn { border-color: #ffd43b; box-shadow: 0 0 0 3px rgba(255,212,59,.25), 0 12px 40px rgba(0,0,0,.7); }
+@media (max-width: 640px) { .fx-announce { font-size: 15px; padding: 10px 14px; } }
+
+/* ---------- delayed tactics sitting in front of a player ---------- */
+.p-portrait { position: relative; }
+.delay-mark { position: absolute; right: calc(2px + var(--i) * 20px); bottom: 2px; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 15px; background: #1a120b; border: 2px solid #ffd43b; animation: delayPulse 1.4s ease-in-out infinite; }
+.delay-mark.d-confine { border-color: #b197fc; }
+.delay-row { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin-top: 4px; }
+.delay-badge { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 2px 8px; border-radius: 8px; font-weight: 700; font-size: 0.85em;
+  background: linear-gradient(90deg, rgba(255,212,59,.25), rgba(255,212,59,.08)); border: 1px solid #ffd43b; color: #ffe27a; animation: delayPulse 1.4s ease-in-out infinite; }
+.delay-badge small { font-weight: 400; opacity: .85; font-size: .85em; }
+.delay-badge.d-confine { background: linear-gradient(90deg, rgba(177,151,252,.25), rgba(177,151,252,.08)); border-color: #b197fc; color: #d6c8ff; }
+@keyframes delayPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,212,59,0); } 50% { box-shadow: 0 0 10px 2px rgba(255,212,59,.55); } }
+@media (max-width: 640px) { .in-game .opponents .delay-badge small { display: none; } .in-game .opponents .delay-badge { font-size: 10px; padding: 1px 5px; } .delay-mark { width: 18px; height: 18px; font-size: 10px; border-width: 1px; right: calc(1px + var(--i) * 16px); bottom: 1px; } }
+@media (prefers-reduced-motion: reduce) { .delay-mark, .delay-badge { animation: none; } }
+.fx-bolt svg { display: block; }

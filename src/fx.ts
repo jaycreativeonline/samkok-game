@@ -53,10 +53,160 @@ export function createFxPlayer(root: HTMLElement) {
     done(el, el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.55 }, { transform: 'translate(-50%,-150%)', opacity: 0 }], { duration: paced(1300), easing: 'ease-out' }));
   };
 
+  /** Everyone still alive at the table, except `but`. */
+  const livingPanels = (but?: string) =>
+    [...root.querySelectorAll<HTMLElement>('.player[data-pid]:not(.dead)')].filter((p) => p.dataset.pid !== but);
+  const nameOf = (id?: string) => {
+    const el = panel(id)?.querySelector<HTMLElement>('.p-name');
+    if (!el) return '';
+    const c = panel(id)!.style.getPropertyValue('--pc') || 'var(--gold)';
+    return `<b style="color:${c}">${esc(el.textContent?.trim() ?? '')}</b>`;
+  };
+
+  /** A volley of arrows falling at a slant onto a plaque. */
+  const arrows = (r: DOMRect, n: number, delay: number) => {
+    for (let i = 0; i < n; i++) {
+      const x = (Math.random() - 0.5) * r.width * 0.8;
+      const y = (Math.random() - 0.5) * r.height * 0.6;
+      const a = spawn('fx-arrow', '', r, x, y);
+      done(
+        a,
+        a.animate(
+          [
+            { transform: 'translate(calc(-50% - 140px), calc(-50% - 220px)) rotate(-32deg)', opacity: 0 },
+            { transform: 'translate(calc(-50% - 120px), calc(-50% - 190px)) rotate(-32deg)', opacity: 1, offset: 0.1 },
+            { transform: 'translate(-50%, -50%) rotate(-32deg)', opacity: 1, offset: 0.55 },
+            { transform: 'translate(-50%, -50%) rotate(-32deg)', opacity: 1, offset: 0.85 },
+            { transform: 'translate(-50%, -50%) rotate(-32deg)', opacity: 0 },
+          ],
+          { duration: paced(1100), delay: delay + i * paced(70) + Math.random() * paced(80), easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'backwards' },
+        ),
+      );
+    }
+  };
+  /** Emoji that pop out of a plaque and scatter. */
+  const burst = (r: DOMRect, icons: string[], n: number, delay = 0, spread = 70) => {
+    for (let i = 0; i < n; i++) {
+      const el = spawn('fx-icon fx-small', icons[i % icons.length], r);
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.6;
+      const dx = Math.cos(ang) * spread * (0.6 + Math.random() * 0.6);
+      const dy = Math.sin(ang) * spread * (0.6 + Math.random() * 0.6) - 20;
+      done(
+        el,
+        el.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(0.3)', opacity: 0 },
+            { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% + ${dy * 0.6}px)) scale(1.2)`, opacity: 1, offset: 0.3 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 0 },
+          ],
+          { duration: paced(1000), delay: delay + i * paced(40), easing: 'ease-out', fill: 'backwards' },
+        ),
+      );
+    }
+  };
+  /** One big icon that lands on a plaque. */
+  const stamp = (r: DOMRect, icon: string, delay = 0, ms = 900) => {
+    const el = spawn('fx-icon fx-big', icon, r);
+    done(
+      el,
+      el.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(2.4)', opacity: 0 },
+          { transform: 'translate(-50%,-50%) scale(0.9)', opacity: 1, offset: 0.3 },
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.75 },
+          { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 },
+        ],
+        { duration: paced(ms), delay, fill: 'backwards' },
+      ),
+    );
+  };
+  /** A jagged lightning bolt striking down onto a plaque, with a white flash. */
+  const bolt = (r: DOMRect, delay = 0) => {
+    const el = spawn('fx-bolt', '<svg viewBox="0 0 60 200" width="60" height="200"><polygon points="34,0 8,96 28,96 14,200 54,78 32,78 48,0" /></svg>', r, 0, -70);
+    done(el, el.animate([{ opacity: 0, transform: 'translate(-50%,-80%) scaleY(0.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scaleY(1)', offset: 0.15 }, { opacity: 0.4, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: paced(900), delay, fill: 'backwards' }));
+    const fl = spawn('fx-flash white', '', r);
+    fl.style.width = `${r.width}px`;
+    fl.style.height = `${r.height}px`;
+    done(fl, fl.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0 }], { duration: paced(600), delay: delay + paced(100), fill: 'backwards' }));
+  };
+  /** A notice across the middle of the screen that the whole table sees. */
+  const announce = (html: string, cls: string, ms: number) => {
+    const el = document.createElement('div');
+    el.className = `fx-announce ${cls}`;
+    el.innerHTML = html;
+    L.appendChild(el);
+    done(el, el.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(0.85)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.04)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.85 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1)' }], { duration: ms }));
+  };
+
+  /** The picture for each tactic, after its name has flown across. */
+  function tacticScene(e: Fx, to: DOMRect, from: DOMRect | null, at: number): number {
+    switch (e.tactic) {
+      case 'volley': {
+        livingPanels(e.from).forEach((p, i) => arrows(p.getBoundingClientRect(), 8, at + i * paced(90)));
+        setTimeout(() => livingPanels(e.from).forEach((p) => shake(p.dataset.pid!, 5)), at + paced(600));
+        return at + paced(1300);
+      }
+      case 'barbarian': {
+        livingPanels(e.from).forEach((p, i) => {
+          const r = p.getBoundingClientRect();
+          burst(r, ['🪓', '🗡️', '💢'], 5, at + i * paced(80), 60);
+          setTimeout(() => shake(p.dataset.pid!, 7), at + i * paced(80) + paced(200));
+        });
+        return at + paced(1200);
+      }
+      case 'feast':
+        livingPanels().forEach((p, i) => {
+          burst(p.getBoundingClientRect(), ['🍖', '🍶', '🥟', '✨'], 6, at + i * paced(60), 55);
+          setTimeout(() => glow(p.dataset.pid!, 'rgba(90,200,120,0.8)'), at + i * paced(60));
+        });
+        return at + paced(1100);
+      case 'supply':
+        burst(to, ['🌾', '📦', '🌾'], 6, at, 60);
+        return at + paced(900);
+      case 'sabotage':
+        burst(to, ['🔥', '🔥', '💨'], 8, at, 50);
+        stamp(to, '🔥', at);
+        setTimeout(() => shake(e.to, 6), at + paced(200));
+        return at + paced(1000);
+      case 'raid': {
+        stamp(to, '🤚', at, 700);
+        if (from) {
+          // the stolen card flies back to the raider
+          const el = spawn('fx-icon', '🎴', to);
+          const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+          const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+          done(el, el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`, opacity: 0.9 }], { duration: paced(600), delay: at + paced(500), easing: 'ease-in', fill: 'backwards' }));
+        }
+        return at + paced(1200);
+      }
+      case 'duel': {
+        stamp(to, '⚔️', at);
+        if (from) stamp(from, '⚔️', at);
+        burst(to, ['💥', '✨'], 6, at + paced(250), 45);
+        return at + paced(1000);
+      }
+      case 'alliance':
+        stamp(to, '🤝', at);
+        glow(e.to, 'rgba(111,182,255,0.8)');
+        if (e.from) glow(e.from, 'rgba(111,182,255,0.8)');
+        return at + paced(900);
+      case 'lightning':
+        stamp(to, '⛈️', at, 1100);
+        bolt(to, at + paced(250));
+        return at + paced(1100);
+      case 'confine':
+        stamp(to, '🔒', at, 1000);
+        burst(to, ['⛓️', '⛓️'], 4, at + paced(150), 45);
+        return at + paced(1000);
+      default:
+        return at;
+    }
+  }
+
   /** Plays one effect; resolves when the next one may start. */
   function play(e: Fx): number {
     const to = rectOf(e.to);
-    const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify' };
+    const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify', move: 'ask' };
     sfx(e.kind === 'judge' ? (e.good ? 'judgeGood' : 'judgeBad') : sound[e.kind]);
     if (!to) return 0;
     const from = e.from && e.from !== e.to ? rectOf(e.from) : null;
@@ -141,13 +291,28 @@ export function createFxPlayer(root: HTMLElement) {
       }
       case 'tactic': {
         const label = `🎴 ${e.label ?? ''}`;
+        if (reduced) {
+          const el = spawn('fx-pill', label, to, 0, -to.height / 2);
+          done(el, el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: paced(1000) }));
+          return paced(600);
+        }
         if (from) {
           travel(label, 'fx-pill', paced(520));
-          return paced(600);
+          return tacticScene(e, to, from, paced(480));
         }
         const el = spawn('fx-pill', label, to, 0, -to.height / 2);
         done(el, el.animate([{ transform: 'translate(-50%,-50%) scale(0.5)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], { duration: paced(1000) }));
-        return paced(600);
+        return Math.max(paced(600), tacticScene(e, to, null, paced(250)));
+      }
+      case 'move': {
+        // a delayed card (lightning) leaves one player for the next: the whole table is told
+        if (from) travel('⚡', 'fx-icon fx-big', paced(900));
+        announce(`⚡ <b>${esc(e.label ?? '')}</b> ย้ายจาก ${nameOf(e.from)} ไปหา ${nameOf(e.to)}`, 'warn', paced(2400));
+        setTimeout(() => {
+          stamp(to, '⛈️', 0, 1000);
+          glow(e.to, 'rgba(255,214,59,0.85)');
+        }, from ? paced(900) : 0);
+        return paced(1900);
       }
       case 'nullify': {
         const el = spawn('fx-icon fx-big', '🚫', to);
@@ -155,6 +320,7 @@ export function createFxPlayer(root: HTMLElement) {
         return paced(600);
       }
       case 'judge': {
+        if (e.label === 'ฟ้าผ่า' && !e.good && !reduced) bolt(to, paced(900));
         // a small tag over the judged player…
         const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, `🎴 ${e.good ? '✓' : '✗'}`, to, 0, -to.height / 2);
         done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: paced(2600) }));

@@ -587,6 +587,10 @@ function hearts(p: PublicPlayer) {
   return s;
 }
 
+/** Delayed tactics sitting in front of a player: what they look like on the plaque. */
+const DELAY_ICON: Record<string, string> = { lightning: '⚡', confine: '🔒' };
+const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลัง 2 · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ข้ามช่วงเล่นการ์ด' };
+
 function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean, place = '') {
   const g = GENERALS[p.general];
   const isCurrent = v.players[v.current]?.id === p.id && v.phase !== 'over';
@@ -599,7 +603,10 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
-      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}${p.delayed
+        .map((c, i) => `<span class="delay-mark d-${kindOf(c)}" style="--i:${i}">${DELAY_ICON[kindOf(c)] ?? '⏳'}</span>`)
+        .join('')}</div>
+
       <div class="p-body">
       <div class="p-head">
         <span class="p-name">${pname(p)}</span>
@@ -616,9 +623,15 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${p.poisoned ? '<span class="tag poison" title="การโจมตีครั้งถัดไป +1 ดาเมจ">🧪 ยาพิษ</span>' : ''}
         ${p.planCount ? `<span class="tag" title="การ์ดแผน (คว่ำไว้)">📜 ${p.planCount}</span>` : ''}
         ${p.gold ? `<span class="tag" title="ทองคำ">💰 ${p.gold}</span>` : ''}
-        ${p.delayed.map((c) => `<span class="tag warn" title="${esc(CARD_DEFS[c.def].text)}">${esc(CARD_DEFS[c.def].name)}</span>`).join('')}
         ${isPrompted ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
+      ${
+        p.delayed.length
+          ? `<div class="delay-row">${p.delayed
+              .map((c) => `<span class="delay-badge d-${kindOf(c)}" title="${esc(CARD_DEFS[c.def].text)}">${DELAY_ICON[kindOf(c)] ?? '⏳'} ${esc(CARD_DEFS[c.def].name)}<small>${DELAY_HINT[kindOf(c)] ?? 'ตัดสินตอนเริ่มเทิร์น'}</small></span>`)
+              .join('')}</div>`
+          : ''
+      }
       </div>
       ${equipSlots(p, !targetable)}
       ${p.alive ? '' : '<div class="dead-mark">สิ้นชีพ</div>'}
@@ -994,7 +1007,7 @@ function logLine(l: string, v: PlayerView | null, fresh: boolean) {
 
 /** Questions that run on a clock, and how long the clock is. */
 const TIMED_ASKS = new Set(['guard', 'nullify']);
-const ASK_SECONDS = 5;
+const ASK_SECONDS = 10;
 /** When the current timed question runs out (shared with the status renderer). */
 let askDeadline: number | null = null;
 

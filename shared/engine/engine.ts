@@ -1025,6 +1025,7 @@ function passLightning(s: GameState, from: Player, card: Card) {
     if (next.delayed.some((c) => kindOf(c) === 'lightning')) continue;
     next.delayed.unshift(card);
     log(s, `⚡ ฟ้าผ่าเคลื่อนไปหา ${who(next)}`);
+    fx(s, { kind: 'move', from: from.id, to: next.id, label: 'ฟ้าผ่า', tactic: 'lightning' });
     return;
   }
   s.discard.push(card);
@@ -1060,7 +1061,7 @@ function pushEffect(s: GameState, eff: EffectInfo, label: string, card?: Card) {
 /** Using a tactic (from a card or a skill). Pushes everything it does. */
 function useTactic(s: GameState, me: Player, kind: CardKind, target: Player | undefined, card: Card | null) {
   const name = CARD_DEFS[kind]?.name ?? kind;
-  fx(s, { kind: 'tactic', from: me.id, to: (target ?? me).id, label: name });
+  fx(s, { kind: 'tactic', from: me.id, to: (target ?? me).id, label: name, tactic: kind });
   if (kind === 'lightning') {
     me.delayed.push(card!);
     log(s, `⚡ ${who(me)} วางฟ้าผ่าไว้หน้าตัวเอง`);

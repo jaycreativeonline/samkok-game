@@ -215,7 +215,7 @@ export interface SeatInfo {
   isBot: boolean;
 }
 
-export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge';
+export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move';
 
 export interface Fx {
   n: number;
@@ -228,4 +228,6 @@ export interface Fx {
   good?: boolean;
   /** The card turned over (judgements): shown to everyone. */
   card?: Card;
+  /** Which tactic was used (tactic), or which delayed card moved (move): picks the animation. */
+  tactic?: CardKind;
 }
