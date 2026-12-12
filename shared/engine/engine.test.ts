@@ -70,14 +70,14 @@ describe('drawing roles', () => {
 });
 
 describe('setup', () => {
-  it('deals roles, generals and 4 cards (+ first draw) to everyone', () => {
+  it('deals roles, generals and 5 cards (+ first draw) to everyone', () => {
     const s = createGame(seats(5), 42, NO_PICK);
     expect(s.players).toHaveLength(5);
     expect(s.players[0].role).toBe('ruler');
     const roles = s.players.map((p) => p.role).sort();
     expect(roles).toEqual(['loyal', 'rebel', 'rebel', 'ruler', 'spy']);
-    expect(s.players[0].hand.length).toBeGreaterThanOrEqual(6);
-    expect(s.players[1].hand).toHaveLength(4);
+    expect(s.players[0].hand.length).toBeGreaterThanOrEqual(7);
+    expect(s.players[1].hand).toHaveLength(5);
     expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
   });
 
@@ -128,7 +128,7 @@ describe('picking generals', () => {
     expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
     expect(s.players[0].maxHp).toBeGreaterThanOrEqual(4); // ruler +1 with 5 players
     expect(s.players[0].hand.length).toBeGreaterThanOrEqual(5);
-    expect(s.players[1].hand).toHaveLength(4);
+    expect(s.players[1].hand).toHaveLength(5);
     expect(publicView(s).players.every((p) => p.general !== '')).toBe(true);
   });
 

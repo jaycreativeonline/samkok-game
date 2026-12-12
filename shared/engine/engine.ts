@@ -202,13 +202,16 @@ function pickGeneral(s: GameState, me: Player, general: string) {
   }
 }
 
+/** Cards each player is dealt when the game starts. */
+const START_HAND = 5;
+
 /** Everyone has a general: set life, deal starting hands and begin the first turn. */
 function finishSetup(s: GameState) {
   const n = s.players.length;
   for (const p of s.players) {
     p.maxHp = GENERALS[p.general].hp + (p.role === 'ruler' && n >= 5 ? 1 : 0);
     p.hp = p.maxHp;
-    draw(s, p, 4);
+    draw(s, p, START_HAND);
   }
   s.current = 0;
   s.pool = [];
@@ -761,7 +764,7 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
     const c = revealTop(s);
     if (c) {
       const hit = c.suit === 'spade';
-      fx(s, { kind: 'judge', to: p.id, label: cardLabel(c), good: !hit });
+      fx(s, { kind: 'judge', to: p.id, label: 'ดาบสายฟ้า', card: c, good: !hit });
       log(s, `⚡ ดาบสายฟ้า: เปิดได้ ${cardLabel(c)}${hit ? ` — ฟ้าผ่า ${who(p)}!` : ' — ไม่เกิดผล'}`);
       if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike' });
     }
@@ -961,7 +964,7 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
       return;
     }
     log(s, `🎴 ${who(p)} เปิดตัดสิน (${JUDGE_NAME[task.kind]}) ได้ ${cardLabel(task.card)}`);
-    fx(s, { kind: 'judge', to: p.id, label: cardLabel(task.card), good: judgeGood(task.kind, task.card) });
+    fx(s, { kind: 'judge', to: p.id, label: JUDGE_NAME[task.kind], card: task.card, good: judgeGood(task.kind, task.card) });
   }
   if (!task.asked) {
     task.asked = true;

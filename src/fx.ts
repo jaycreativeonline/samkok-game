@@ -1,10 +1,14 @@
-import type { Fx, PlayerView } from '../shared/engine';
+import { CARD_DEFS, SUIT_SYMBOL, isRed, type Fx, type PlayerView } from '../shared/engine';
+import { esc } from './dom';
+import { sfx, type Sfx } from './sound';
 import { paced } from './speed';
 
 /**
  * Plays the engine's effect events (strike, guard, damage …) as short animations over the player panels.
  * Events arrive in batches (a bot burst online); they are queued and played one after another.
  */
+const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
 export function createFxPlayer(root: HTMLElement) {
   let last: number | null = null;
   const queue: Fx[] = [];
@@ -52,6 +56,8 @@ export function createFxPlayer(root: HTMLElement) {
   /** Plays one effect; resolves when the next one may start. */
   function play(e: Fx): number {
     const to = rectOf(e.to);
+    const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify' };
+    sfx(e.kind === 'judge' ? (e.good ? 'judgeGood' : 'judgeBad') : sound[e.kind]);
     if (!to) return 0;
     const from = e.from && e.from !== e.to ? rectOf(e.from) : null;
     const travel = (html: string, cls: string, ms: number) => {
@@ -149,9 +155,30 @@ export function createFxPlayer(root: HTMLElement) {
         return paced(600);
       }
       case 'judge': {
-        const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, `🎴 ${e.label ?? ''} ${e.good ? '✓' : '✗'}`, to, 0, -to.height / 2);
-        done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: paced(1300) }));
-        return paced(800);
+        // a small tag over the judged player…
+        const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, `🎴 ${e.good ? '✓' : '✗'}`, to, 0, -to.height / 2);
+        done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: paced(2600) }));
+        glow(e.to, e.good ? 'rgba(111,224,143,.8)' : 'rgba(255,90,74,.8)');
+        // …and the card itself, big in the middle, so the whole table sees what came up
+        if (e.card) {
+          const c = e.card;
+          const name = panel(e.to)?.querySelector('.p-name')?.textContent?.trim() ?? '';
+          const box = document.createElement('div');
+          box.className = `judge-reveal ${e.good ? 'good' : 'bad'}`;
+          box.innerHTML = `
+            <div class="jr-title">🎴 <b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
+            <div class="jr-card-wrap"><div class="jr-card ${isRed(c) ? 'red' : ''}">
+              <span class="jr-corner">${SUIT_SYMBOL[c.suit]}${RANKS[c.rank]}</span>
+              <span class="jr-suit">${SUIT_SYMBOL[c.suit]}</span>
+              <b>${esc(CARD_DEFS[c.def].name)}</b>
+            </div></div>
+            <div class="jr-result">${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}</div>`;
+          L.appendChild(box);
+          const card = box.querySelector<HTMLElement>('.jr-card')!;
+          card.animate([{ transform: 'rotateY(180deg) scale(.7)' }, { transform: 'rotateY(0) scale(1.08)', offset: 0.7 }, { transform: 'rotateY(0) scale(1)' }], { duration: paced(650), easing: 'ease-out', fill: 'backwards' });
+          done(box, box.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: paced(2600) }));
+        }
+        return paced(e.card ? 1900 : 800);
       }
     }
     return 0;

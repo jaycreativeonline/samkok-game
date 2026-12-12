@@ -29,6 +29,7 @@ import { esc, toast } from './dom';
 import { arriving, createDrawPlayer } from './draw';
 import { createFxPlayer } from './fx';
 import { portraitHtml } from './portraits';
+import { setSoundOn, sfx, soundOn, unlock } from './sound';
 import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
 
 const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -125,6 +126,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   // Online moves are confirmed before the new state arrives; ignore clicks until it does.
   let waitSeq: number | null = null;
   let lastPromptKey = '';
+  let overSounded = false;
   // A short clock on guard and nullify questions: when it runs out, the answer is "no".
   let askTimer: ReturnType<typeof setTimeout> | null = null;
   let askTick: ReturnType<typeof setInterval> | null = null;
@@ -136,6 +138,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const p = v.prompt;
     if (!p || p.player !== v.you || !TIMED_ASKS.has(p.kind)) return;
     askDeadline = Date.now() + ASK_SECONDS * 1000;
+    sfx('ask');
     askTimer = setTimeout(() => {
       if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [] });
     }, ASK_SECONDS * 1000);
@@ -243,7 +246,14 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     effects.update(v);
     draws.update(v);
     const turnKey = v.phase === 'play' ? `${v.turn}:${v.current}` : null;
-    if (turnKey && lastTurnKey !== null && turnKey !== lastTurnKey) turnBanner(v);
+    if (turnKey && lastTurnKey !== null && turnKey !== lastTurnKey) {
+      sfx(v.players[v.current]?.id === v.you ? 'myTurn' : 'turn');
+      turnBanner(v);
+    }
+    if (v.phase === 'over' && !overSounded) {
+      overSounded = true;
+      sfx(iWon(v) ? 'win' : 'lose');
+    }
     if (turnKey) lastTurnKey = turnKey;
   });
 
@@ -252,10 +262,13 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (el.matches('[data-speed]')) setSpeed(el.value as Speed);
   });
 
+  // sound may only start after a tap: wake it on the first one
+  root.addEventListener('pointerdown', () => unlock());
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || !view) return;
     const act = el.dataset.act!;
+    if (el.matches('button') && act !== 'sound') sfx('click');
     if (act === 'roleOk') {
       roleRevealed = true;
       render();
@@ -279,6 +292,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     }
     if (act === 'info') {
       infoFor = el.dataset.id!;
+      render();
+      return;
+    }
+    if (act === 'sound') {
+      setSoundOn(!soundOn());
+      if (soundOn()) sfx('click');
       render();
       return;
     }
@@ -440,6 +459,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="top-info"><b>เทิร์น ${v.turn}</b> · ${clockHtml(v)}<span class="wide-only"> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</span></div>
         <div class="role-badge role-${v.myRole}"><span class="lbl">บทบาทของคุณ: </span>${ROLE_NAMES[v.myRole]}</div>
         <div class="top-right">
+          <button class="btn small ghost sound-toggle" data-act="sound" title="${soundOn() ? 'ปิดเสียง' : 'เปิดเสียง'}">${soundOn() ? '🔊' : '🔇'}</button>
           <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜 บันทึก</button>
           <label class="speed"><span class="lbl">ความเร็ว </span><select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
             .map((k) => `<option value="${k}" ${k === getSpeed() ? 'selected' : ''}>${SPEED_LABEL[k]}</option>`)
@@ -453,8 +473,19 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         pickBadge = /ทิ้ง/.test(q) ? '🗑 ทิ้ง' : /มอบ|ให้/.test(q) ? '🎁 มอบให้' : '✓ เลือก';
         return '';
       })()}
-      <section class="opponents">
-        ${others.map((p) => playerPanel(v, p, me, targets.includes(p.id))).join('')}
+      <section class="opponents ring-${others.length}">
+        ${others
+          .map((p, i) => {
+            const [r, c] = RING[others.length]?.[i] ?? [1 + Math.floor(i / 3), 1 + (i % 3)];
+            const mid = (others.length - 1) / 2;
+            const arc = Math.round(Math.abs(i - mid) * 10) / 10;
+            return playerPanel(v, p, me, targets.includes(p.id), `--r:${r};--c:${c};--arc:${arc}`);
+          })
+          .join('')}
+        ${(() => {
+          const hub = RING_HUB[others.length];
+          return hub ? `<div class="ring-hub" style="--r1:${hub[0]};--r2:${hub[1] + 1}"><b>↻</b><small>เล่นวนตามลูกศร<br>คนถัดจากคุณอยู่ซ้ายล่าง</small></div>` : '';
+        })()}
       </section>
       <section class="middle">
         <div class="table-row">
@@ -506,7 +537,7 @@ function pickScreen(v: PlayerView): string {
     <div class="pick">
       <div class="status">${
         myTurn
-          ? `<b class="alert">${esc(v.prompt!.reason)}</b>`
+          ? `<b class="alert">${tagNames(v.prompt!.reason, v)}</b>`
           : `รอ <b>${esc(picker?.name ?? '')}</b> เลือกขุนพล…`
       }</div>
       ${
@@ -556,7 +587,7 @@ function hearts(p: PublicPlayer) {
   return s;
 }
 
-function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean) {
+function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean, place = '') {
   const g = GENERALS[p.general];
   const isCurrent = v.players[v.current]?.id === p.id && v.phase !== 'over';
   const isPrompted = v.prompt?.player === p.id;
@@ -564,7 +595,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
   return `
-    <div data-pid="${esc(p.id)}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
+    <div data-pid="${esc(p.id)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
@@ -685,13 +716,13 @@ function statusHtml(
   if (v.phase === 'over') return `<b>${WINNER_TEXT[v.winner!]}</b>`;
   if (myPrompt) {
     if (myPrompt.kind === 'choose') {
-      return `<b class="alert">${esc(myPrompt.reason)}</b>
+      return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>
         <div class="choices">${(myPrompt.options ?? [])
           .map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">${esc(o.label)}</button>`)
           .join('')}</div>`;
     }
     if (sel) {
-      return `<b class="alert">${esc(altMode && myPrompt.alt ? myPrompt.alt.label : myPrompt.reason)}</b> เลือกแล้ว ${picked}/${sel.count}
+      return `<b class="alert">${altMode && myPrompt.alt ? esc(myPrompt.alt.label) : tagNames(myPrompt.reason, v)}</b> เลือกแล้ว ${picked}/${sel.count}
         <button class="btn" data-act="confirm" ${picked === sel.count ? '' : 'disabled'}>${sel.label}</button>
         ${sel.optional ? '<button class="btn ghost" data-act="pass">ไม่เลือก</button>' : ''}
         ${altMode ? '<button class="btn ghost" data-act="alt">กลับ</button>' : ''}`;
@@ -701,7 +732,7 @@ function statusHtml(
     const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
     const clock = askDeadline === null ? '' : `<div class="ask-clock" title="หมดเวลาแล้วจะถือว่าไม่ใช้">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${ASK_SECONDS * 1000}ms;animation-delay:-${ASK_SECONDS * 1000 - left}ms"></i></span></div>`;
     return `<div class="ask">
-      <div class="ask-title">${esc(myPrompt.reason)}</div>
+      <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
       ${clock}
       <div class="ask-actions">
         ${fits.map((c) => `<button class="btn" data-act="card" data-id="${c.id}">ใช้ ${cardMini(c)}</button>`).join('')}
@@ -713,7 +744,7 @@ function statusHtml(
   }
   if (v.prompt) {
     const p = v.players.find((x) => x.id === v.prompt!.player)!;
-    return `รอ <b>${pname(p)}</b> ตัดสินใจ…`;
+    return `รอ ${who(p, v)} ตัดสินใจ…`;
   }
   if (myTurn) {
     if (skill) {
@@ -739,14 +770,19 @@ function statusHtml(
   }
   const cur = v.players[v.current];
   const nx = nextAlive(v, v.current);
-  return `ตาของ <b>${pname(cur)}</b> (ลำดับที่ ${cur.seat + 1})…${nx && nx.id !== cur.id ? ` <span class="muted">· ถัดไป: ${nx.id === v.you ? '<b>คุณ</b>' : pname(nx)}</span>` : ''}`;
+  return `ตาของ ${who(cur, v)} (ลำดับที่ ${cur.seat + 1})…${nx && nx.id !== cur.id ? ` <span class="muted">· ถัดไป: ${who(nx, v)}</span>` : ''}`;
+}
+
+function iWon(v: PlayerView): boolean {
+  return (
+    (v.winner === 'ruler' && (v.myRole === 'ruler' || v.myRole === 'loyal')) ||
+    (v.winner === 'rebel' && v.myRole === 'rebel') ||
+    (v.winner === 'spy' && v.myRole === 'spy')
+  );
 }
 
 function overlay(v: PlayerView) {
-  const won =
-    (v.winner === 'ruler' && (v.myRole === 'ruler' || v.myRole === 'loyal')) ||
-    (v.winner === 'rebel' && v.myRole === 'rebel') ||
-    (v.winner === 'spy' && v.myRole === 'spy');
+  const won = iWon(v);
   return `
     <div class="overlay">
       <div class="dialog">
@@ -779,7 +815,7 @@ function turnOrder(v: PlayerView) {
       const now = i === v.current && v.phase !== 'over';
       const next = !now && nx?.id === p.id && v.phase !== 'over';
       const cls = [now ? 'now' : '', next ? 'next' : '', p.alive ? '' : 'dead', p.id === v.you ? 'me' : ''].join(' ');
-      return `<li class="${cls}"><span class="to-no">${i + 1}</span>${p.id === v.you ? 'คุณ' : pname(p)}${
+      return `<li class="${cls}" style="--pc:${seatColor(p)}"><span class="to-no">${i + 1}</span>${p.id === v.you ? 'คุณ' : pname(p)}${
         now ? ' <em>▶ กำลังเล่น</em>' : next ? ' <em>ถัดไป</em>' : ''
       }</li>`;
     })
@@ -795,7 +831,7 @@ function turnBanner(v: PlayerView) {
   document.querySelectorAll('.turn-banner').forEach((e) => e.remove());
   const el = document.createElement('div');
   el.className = `turn-banner ${cur.id === v.you ? 'mine' : ''}`;
-  el.innerHTML = cur.id === v.you ? `<small>ลำดับที่ ${cur.seat + 1}</small>ถึงตาคุณแล้ว!` : `<small>ลำดับที่ ${cur.seat + 1}</small>ตาของ ${pname(cur)}`;
+  el.innerHTML = cur.id === v.you ? `<small>ลำดับที่ ${cur.seat + 1}</small>ถึงตาคุณแล้ว!` : `<small>ลำดับที่ ${cur.seat + 1}</small>ตาของ <span style="color:${seatColor(cur)}">${pname(cur)}</span>`;
   document.body.appendChild(el);
   const a = el.animate(
     [
@@ -886,7 +922,41 @@ function leaveDialog(): string {
 
 
 /** One colour per seat, so a name looks the same everywhere in the log. */
-const SEAT_COLORS = ['#e0b453', '#6fb6ff', '#ff8a7a', '#8fd18a', '#c49bff', '#ffb36b', '#6fdad0', '#f28fc8'];
+/** One colour per seat: plaque frame, name tags in prompts, log and turn order. */
+const SEAT_COLORS = ['#ff6b6b', '#4dabf7', '#ffd43b', '#b197fc', '#ff922b', '#3bc9db', '#f783ac', '#a9e34b'];
+const seatColor = (p: { seat: number }) => SEAT_COLORS[p.seat % SEAT_COLORS.length];
+
+/** A coloured name tag ("คุณ" for yourself). */
+function who(p: PublicPlayer, v: PlayerView) {
+  const me = p.id === v.you;
+  return `<b class="who${me ? ' me' : ''}" style="--c:${seatColor(p)}">${me ? 'คุณ' : pname(p)}</b>`;
+}
+
+/** Escape plain text and turn every player name in it into a coloured name tag. */
+function tagNames(text: string, v: PlayerView | null): string {
+  const out = esc(text);
+  const players = v?.players ?? [];
+  if (!players.length) return out;
+  const names = [...players].sort((a, b) => b.name.length - a.name.length);
+  const re = new RegExp(names.map((p) => esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  return out.replace(re, (m) => who(players.find((x) => esc(x.name) === m)!, v!));
+}
+
+/**
+ * Where each opponent sits on a phone: a 3-column ring that starts beside you on the left,
+ * climbs up, crosses the top and comes back down on the right (the player before you).
+ */
+const RING: Record<number, [number, number][]> = {
+  1: [[1, 2]],
+  2: [[1, 1], [1, 3]],
+  3: [[2, 1], [1, 2], [2, 3]],
+  4: [[2, 1], [1, 1], [1, 3], [2, 3]],
+  5: [[2, 1], [1, 1], [1, 2], [1, 3], [2, 3]],
+  6: [[3, 1], [2, 1], [1, 1], [1, 3], [2, 3], [3, 3]],
+  7: [[3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [2, 3], [3, 3]],
+};
+/** The empty middle of the ring (rows), where the turn-direction marker goes. */
+const RING_HUB: Record<number, [number, number] | null> = { 1: null, 2: null, 3: [2, 2], 4: [1, 2], 5: [2, 2], 6: [1, 3], 7: [2, 3] };
 
 /** A player's display name: bots get a 🤖 icon instead of the word "bot". */
 function pname(p: { name: string; isBot: boolean }) {
@@ -910,18 +980,7 @@ function logKind(l: string): [string, string] {
 /** Turn a plain log line into readable HTML: icon, coloured name tags, a turn divider. */
 function logLine(l: string, v: PlayerView | null, fresh: boolean) {
   const turn = /^— เทิร์นที่ (\d+): (.+?) \((.+)\)$/.exec(l);
-  const players = v?.players ?? [];
-  const names = [...players].sort((a, b) => b.name.length - a.name.length);
-  const tag = (text: string) => {
-    let out = esc(text);
-    if (!names.length) return out;
-    const re = new RegExp(names.map((p) => esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-    return out.replace(re, (m) => {
-      const p = players.find((x) => esc(x.name) === m)!;
-      const me = p.id === v!.you;
-      return `<b class="who${me ? ' me' : ''}" style="--c:${SEAT_COLORS[p.seat % SEAT_COLORS.length]}">${me ? 'คุณ' : pname(p)}</b>`;
-    });
-  };
+  const tag = (text: string) => tagNames(text, v);
   if (turn) {
     return `<li class="turn-div${fresh ? ' fresh' : ''}"><span>เทิร์นที่ ${turn[1]}</span> ตาของ ${tag(turn[2])} <small>(${esc(turn[3])})</small></li>`;
   }

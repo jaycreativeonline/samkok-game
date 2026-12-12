@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
@@ -50,9 +51,30 @@ interface Room {
 const BOT_NAMES = ['อาเฉิง', 'เสี่ยวหลง', 'อาหมิง', 'อาฟง', 'เสี่ยวเหมย', 'อาไห่', 'อาจิ้ว'];
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+/** Player accounts get a made-up email on this domain: friends only ever type a username. */
+const USER_DOMAIN = 'samkok-wtk.player';
+const rootEmail = () => (process.env.ROOT_EMAIL ?? '').trim().toLowerCase();
+
+/**
+ * Only accounts made by the root (email + password) may play. Self sign-up is switched off
+ * in Firebase Auth, and anonymous or other sign-ins are refused here too.
+ */
 function uidOf(req: CallableRequest): string {
   if (!req.auth) throw new HttpsError('unauthenticated', 'กรุณาเข้าสู่ระบบ');
+  if (req.auth.token.firebase?.sign_in_provider !== 'password') {
+    throw new HttpsError('permission-denied', 'เฉพาะบัญชีที่ผู้ดูแลสร้างให้เท่านั้น');
+  }
   return req.auth.uid;
+}
+
+function isRoot(req: CallableRequest): boolean {
+  const email = String(req.auth?.token.email ?? '').toLowerCase();
+  return !!email && !!rootEmail() && email === rootEmail();
+}
+
+function requireRoot(req: CallableRequest): void {
+  uidOf(req);
+  if (!isRoot(req)) throw new HttpsError('permission-denied', 'เฉพาะผู้ดูแลระบบเท่านั้น');
 }
 
 function str(v: unknown, field: string, max: number): string {
@@ -242,5 +264,101 @@ export const act = onCall(async (req) => {
     const state = JSON.parse(room.secret.json) as GameState;
     return writeGame(room, runBots(applyAction(state, uid, action)));
   });
+  return { ok: true };
+});
+
+// ---------------------------------------------------------------- accounts (root only)
+
+/** Who am I: the account's display name, and whether it is the root. */
+export const whoami = onCall(async (req) => {
+  uidOf(req);
+  return { root: isRoot(req), name: String(req.auth!.token.name ?? '') };
+});
+
+interface UserRow {
+  uid: string;
+  username: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+  root: boolean;
+  created: string;
+  lastSignIn: string;
+}
+
+const usernameOf = (email = '') => (email.endsWith('@' + USER_DOMAIN) ? email.slice(0, -USER_DOMAIN.length - 1) : email);
+
+export const adminListUsers = onCall(async (req): Promise<UserRow[]> => {
+  requireRoot(req);
+  const rows: UserRow[] = [];
+  let token: string | undefined;
+  do {
+    const page = await getAuth().listUsers(1000, token);
+    for (const u of page.users) {
+      if (!u.email) continue; // leftovers from the old anonymous sign-in
+      rows.push({
+        uid: u.uid,
+        username: usernameOf(u.email),
+        email: u.email,
+        name: u.displayName ?? '',
+        disabled: u.disabled,
+        root: u.email.toLowerCase() === rootEmail(),
+        created: u.metadata.creationTime,
+        lastSignIn: u.metadata.lastSignInTime ?? '',
+      });
+    }
+    token = page.pageToken;
+  } while (token);
+  return rows.sort((a, b) => Number(b.root) - Number(a.root) || a.username.localeCompare(b.username));
+});
+
+function password(v: unknown): string {
+  if (typeof v !== 'string' || v.length < 6 || v.length > 64) throw new HttpsError('invalid-argument', 'รหัสผ่านต้องยาว 6–64 ตัวอักษร');
+  return v;
+}
+
+/** The root may not lock itself out. */
+async function notRoot(uid: string) {
+  const u = await getAuth().getUser(uid);
+  if ((u.email ?? '').toLowerCase() === rootEmail()) throw new HttpsError('failed-precondition', 'แก้บัญชีผู้ดูแลจากหน้านี้ไม่ได้');
+}
+
+export const adminCreateUser = onCall(async (req) => {
+  requireRoot(req);
+  const d = (req.data ?? {}) as { username?: unknown; name?: unknown; password?: unknown };
+  const username = str(d.username, 'ชื่อผู้ใช้', 20).toLowerCase();
+  if (!/^[a-z0-9_.-]{3,20}$/.test(username)) {
+    throw new HttpsError('invalid-argument', 'ชื่อผู้ใช้ใช้ได้แค่ a-z 0-9 . _ - ยาว 3–20 ตัว');
+  }
+  const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 16) : username;
+  try {
+    const u = await getAuth().createUser({ email: `${username}@${USER_DOMAIN}`, password: password(d.password), displayName: name });
+    return { uid: u.uid, username, name };
+  } catch (e) {
+    if ((e as { code?: string }).code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'ชื่อผู้ใช้นี้มีอยู่แล้ว');
+    throw e;
+  }
+});
+
+export const adminUpdateUser = onCall(async (req) => {
+  requireRoot(req);
+  const d = (req.data ?? {}) as { uid?: unknown; password?: unknown; disabled?: unknown; name?: unknown };
+  const uid = str(d.uid, 'uid', 128);
+  await notRoot(uid);
+  const patch: { password?: string; disabled?: boolean; displayName?: string } = {};
+  if (d.password !== undefined) patch.password = password(d.password);
+  if (typeof d.disabled === 'boolean') patch.disabled = d.disabled;
+  if (typeof d.name === 'string' && d.name.trim()) patch.displayName = d.name.trim().slice(0, 16);
+  await getAuth().updateUser(uid, patch);
+  // a disabled or re-keyed account is signed out everywhere
+  if (patch.disabled || patch.password) await getAuth().revokeRefreshTokens(uid);
+  return { ok: true };
+});
+
+export const adminDeleteUser = onCall(async (req) => {
+  requireRoot(req);
+  const uid = str((req.data as { uid?: unknown })?.uid, 'uid', 128);
+  await notRoot(uid);
+  await getAuth().deleteUser(uid);
   return { ok: true };
 });

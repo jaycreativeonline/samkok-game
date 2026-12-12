@@ -226,4 +226,6 @@ export interface Fx {
   /** Card name, amount, etc. */
   label?: string;
   good?: boolean;
+  /** The card turned over (judgements): shown to everyone. */
+  card?: Card;
 }

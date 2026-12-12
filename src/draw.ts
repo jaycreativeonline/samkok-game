@@ -1,3 +1,4 @@
+import { sfx } from './sound';
 import type { PlayerView } from '../shared/engine/view';
 
 /**
@@ -27,6 +28,7 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
     el.style.width = `${to.width}px`;
     el.style.height = `${to.height}px`;
     document.body.appendChild(el);
+    setTimeout(() => sfx('draw'), delay);
     const dx = from.left + from.width / 2 - (to.left + to.width / 2);
     const dy = from.top + from.height / 2 - (to.top + to.height / 2);
     const s0 = from.width / to.width;

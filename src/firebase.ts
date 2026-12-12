@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported } from 'firebase/analytics';
-import { connectAuthEmulator, getAuth, signInAnonymously, type User } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { connectDatabaseEmulator, getDatabase } from 'firebase/database';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
@@ -36,11 +36,38 @@ if (USE_EMULATORS) {
     .catch(() => {});
 }
 
-export async function ensureSignedIn(): Promise<User> {
-  if (auth.currentUser) return auth.currentUser;
-  const cred = await signInAnonymously(auth);
-  return cred.user;
+/** Player accounts are made by the root with a username; Firebase stores them under this domain. */
+export const USER_DOMAIN = 'samkok-wtk.player';
+
+/** A signed-in account made by the root (not an old anonymous session). */
+export function memberUser(): User | null {
+  const u = auth.currentUser;
+  return u && !u.isAnonymous && u.email ? u : null;
 }
+
+export async function ensureSignedIn(): Promise<User> {
+  const u = memberUser();
+  if (!u) throw new Error('กรุณาเข้าสู่ระบบก่อน');
+  return u;
+}
+
+/** Sign in with a username (or the root's email) and password. */
+export async function login(id: string, password: string): Promise<User> {
+  const name = id.trim().toLowerCase();
+  const email = name.includes('@') ? name : `${name}@${USER_DOMAIN}`;
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    return cred.user;
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? '';
+    if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    if (/user-disabled/.test(code)) throw new Error('บัญชีนี้ถูกระงับ ติดต่อผู้ดูแล');
+    if (/too-many-requests/.test(code)) throw new Error('ลองผิดหลายครั้งเกินไป รอสักครู่แล้วลองใหม่');
+    throw e;
+  }
+}
+
+export const logout = () => signOut(auth);
 
 export async function callFn<T = unknown>(name: string, data: unknown): Promise<T> {
   const fn = httpsCallable(functions, name);

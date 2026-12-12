@@ -263,14 +263,32 @@ export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Objec
 );
 
 /** A portrait for a general: our own art, else the historical picture, else the drawn SVG. */
+/**
+ * The board is redrawn from scratch on every change, so each redraw makes new <img> tags.
+ * Loading every portrait once up front (and keeping hold of it) means those new tags are
+ * filled straight from the cache instead of flashing empty while a lazy load restarts.
+ */
+const held: HTMLImageElement[] = [];
+export function preloadPortraits(): void {
+  if (held.length) return;
+  for (const m of [ART_PORTRAITS, PHOTO_PORTRAITS]) {
+    for (const { src } of Object.values(m)) {
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = src;
+      held.push(im);
+    }
+  }
+}
+
 export function portraitHtml(general: string): string {
   const art = ART_PORTRAITS[general];
   if (art) {
-    return `<img class="portrait photo art" src="${art.src}" style="object-position:${art.pos}" alt="" loading="lazy" draggable="false">`;
+    return `<img class="portrait photo art" src="${art.src}" style="object-position:${art.pos}" alt="" decoding="async" draggable="false">`;
   }
   const photo = PHOTO_PORTRAITS[general];
   if (photo) {
-    return `<img class="portrait photo" src="${photo.src}" style="object-position:${photo.pos}" alt="" loading="lazy" draggable="false">`;
+    return `<img class="portrait photo" src="${photo.src}" style="object-position:${photo.pos}" alt="" decoding="async" draggable="false">`;
   }
   return portraitSvg(general);
 }

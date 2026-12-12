@@ -3,8 +3,16 @@ import { GENERALS, MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
 import { mountBoard } from './board';
 import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
-import { portraitHtml } from './portraits';
-import { auth, ensureSignedIn } from './firebase';
+import { portraitHtml, preloadPortraits } from './portraits';
+import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
+import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
+
+/** The offline preview build has no server: sign-in is skipped and the admin screens use fake data. */
+const PREVIEW = import.meta.env.VITE_PREVIEW === '1';
+const adminApi: AdminApi = PREVIEW ? mockAdmin() : serverAdmin;
+let account: { name: string; root: boolean } | null = null;
+
+preloadPortraits();
 
 const app = document.getElementById('app')!;
 const NAME_KEY = 'samkok.name';
@@ -24,12 +32,17 @@ function errorText(e: unknown) {
 
 function home() {
   const el = screen();
-  const savedName = localStorage.getItem(NAME_KEY) ?? '';
+  const savedName = localStorage.getItem(NAME_KEY) || account?.name || '';
   const roomFromUrl = new URLSearchParams(location.search).get('room') ?? '';
   el.innerHTML = `
     <div class="home">
       <h1>สามก๊ก <span>ศึกชิงแผ่นดิน</span></h1>
       <p class="sub">เกมการ์ดบทบาทลับ — ปกป้องเจ้าผู้ครอง ก่อกบฏ หรือแฝงตัวเป็นไส้ศึก</p>
+      <div class="account-bar">
+        <span>👤 <b>${esc(account?.name ?? '')}</b>${account?.root ? ' <span class="root-tag">ผู้ดูแล</span>' : ''}</span>
+        ${account?.root ? '<button class="btn small" id="admin">👥 จัดการผู้เล่น</button>' : ''}
+        <button class="btn small ghost" id="logout">ออกจากระบบ</button>
+      </div>
       <label class="field">ชื่อของคุณ <input id="name" maxlength="16" value="${esc(savedName)}" placeholder="เช่น ขุนพลไร้นาม"></label>
 
       <div class="panel">
@@ -89,6 +102,13 @@ function home() {
     }
   };
 
+  el.querySelector('#admin')?.addEventListener('click', () => adminScreen());
+  el.querySelector('#logout')!.addEventListener('click', async () => {
+    if (!PREVIEW) await logout();
+    account = null;
+    history.replaceState(null, '', location.pathname);
+    loginScreen();
+  });
   el.querySelector('#local')!.addEventListener('click', () => {
     const count = Number(el.querySelector<HTMLSelectElement>('#count')!.value);
     const client = new LocalClient(count, name());
@@ -202,13 +222,162 @@ async function lobby(roomId: string) {
   }
 }
 
-// Rejoin a room after a page reload if we were already in it.
-const roomParam = new URLSearchParams(location.search).get('room');
-if (roomParam) {
-  auth.authStateReady().then(() => {
-    if (auth.currentUser) lobby(roomParam.toUpperCase()).catch(() => home());
-    else home();
+// ---------------------------------------------------------------- sign-in
+
+function loginScreen(msg = '') {
+  const el = screen();
+  el.innerHTML = `
+    <div class="home login">
+      <h1>สามก๊ก <span>ศึกชิงแผ่นดิน</span></h1>
+      <form class="panel login-box" id="login-form" autocomplete="on">
+        <h3>เข้าสู่ระบบ</h3>
+        <label class="field">ชื่อผู้ใช้ <input id="lg-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="field">รหัสผ่าน <input id="lg-pw" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit" id="lg-go">เข้าสู่ระบบ</button>
+        ${msg ? `<p class="login-err">${esc(msg)}</p>` : ''}
+        <p class="sub">ยังไม่มีบัญชี? ขอชื่อผู้ใช้และรหัสผ่านจากผู้ดูแลกลุ่ม (สมัครเองไม่ได้)</p>
+        ${PREVIEW ? '<p class="sub">โหมดพรีวิว: ใส่อะไรก็ได้ แล้วกดเข้าสู่ระบบ</p>' : ''}
+      </form>
+    </div>`;
+  const form = el.querySelector<HTMLFormElement>('#login-form')!;
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = el.querySelector<HTMLButtonElement>('#lg-go')!;
+    btn.disabled = true;
+    try {
+      if (!PREVIEW) await login(el.querySelector<HTMLInputElement>('#lg-id')!.value, el.querySelector<HTMLInputElement>('#lg-pw')!.value);
+      await afterLogin();
+    } catch (e) {
+      loginScreen(errorText(e));
+    }
   });
+}
+
+async function afterLogin() {
+  if (PREVIEW) {
+    account = await adminApi.whoami();
+  } else {
+    const u = memberUser();
+    if (!u) return loginScreen();
+    account = { name: u.displayName ?? '', root: false };
+    try {
+      account = await adminApi.whoami();
+    } catch (e) {
+      // e.g. an old anonymous session: make them sign in properly
+      await logout();
+      return loginScreen(errorText(e));
+    }
+  }
+  const roomParam = new URLSearchParams(location.search).get('room');
+  if (roomParam) lobby(roomParam.toUpperCase()).catch(() => home());
+  else home();
+}
+
+// ---------------------------------------------------------------- accounts (root only)
+
+async function adminScreen(flash = '') {
+  const el = screen();
+  el.innerHTML = `<div class="home admin"><div class="center-msg">กำลังโหลดรายชื่อ…</div></div>`;
+  let rows;
+  try {
+    rows = await adminApi.list();
+  } catch (e) {
+    toast(errorText(e));
+    return home();
+  }
+  const when = (s: string) => (s ? new Date(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
+  el.innerHTML = `
+    <div class="home admin">
+      <div class="admin-head"><button class="btn small ghost" id="back">← กลับ</button><h2>👥 จัดการผู้เล่น</h2></div>
+      ${flash}
+      <form class="panel" id="new-user" autocomplete="off">
+        <h3>สร้างบัญชีให้เพื่อน</h3>
+        <label class="field">ชื่อผู้ใช้ (ใช้ล็อกอิน: a-z 0-9 . _ -) <input id="nu-user" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="เช่น somchai" required></label>
+        <label class="field">ชื่อที่แสดงในเกม <input id="nu-name" maxlength="16" placeholder="เช่น สมชาย"></label>
+        <label class="field">รหัสผ่าน
+          <span class="row"><input id="nu-pw" maxlength="64" value="${makePassword()}" required><button type="button" class="btn small ghost" id="nu-gen">สุ่มใหม่</button></span>
+        </label>
+        <button class="btn" type="submit" id="nu-go">สร้างบัญชี</button>
+      </form>
+      <div class="panel">
+        <h3>บัญชีทั้งหมด (${rows.length})</h3>
+        <ul class="user-list">${rows
+          .map(
+            (r) => `<li class="${r.disabled ? 'off' : ''}">
+              <div class="u-main"><b>${esc(r.name || r.username)}</b> <small>${r.root ? 'ผู้ดูแล' : `@${esc(r.username)}`}</small>
+                ${r.disabled ? '<span class="u-tag off">ถูกระงับ</span>' : ''}
+                <div class="u-meta">สร้าง ${when(r.created)} · เข้าล่าสุด ${when(r.lastSignIn)}</div></div>
+              ${
+                r.root
+                  ? ''
+                  : `<div class="u-acts">
+                  <button class="btn small ghost" data-u="pw" data-uid="${esc(r.uid)}" data-name="${esc(r.username)}">ตั้งรหัสใหม่</button>
+                  <button class="btn small ghost" data-u="${r.disabled ? 'on' : 'off'}" data-uid="${esc(r.uid)}">${r.disabled ? 'เปิดใช้' : 'ระงับ'}</button>
+                  <button class="btn small ghost danger" data-u="del" data-uid="${esc(r.uid)}" data-name="${esc(r.username)}">ลบ</button>
+                </div>`
+              }
+            </li>`,
+          )
+          .join('')}</ul>
+      </div>
+    </div>`;
+  const card = (user: string, pw: string, title: string) => `
+    <div class="panel cred-card">
+      <h3>✅ ${esc(title)}</h3>
+      <p>ส่งข้อมูลนี้ให้เพื่อน:</p>
+      <pre id="cred-text">เว็บ: ${esc(location.origin + location.pathname)}
+ชื่อผู้ใช้: ${esc(user)}
+รหัสผ่าน: ${esc(pw)}</pre>
+      <button class="btn small" id="cred-copy">📋 คัดลอก</button>
+    </div>`;
+  el.querySelector('#back')!.addEventListener('click', () => home());
+  el.querySelector('#cred-copy')?.addEventListener('click', async () => {
+    await navigator.clipboard?.writeText(el.querySelector('#cred-text')!.textContent ?? '').catch(() => {});
+    toast('คัดลอกแล้ว');
+  });
+  el.querySelector('#nu-gen')!.addEventListener('click', () => (el.querySelector<HTMLInputElement>('#nu-pw')!.value = makePassword()));
+  el.querySelector<HTMLFormElement>('#new-user')!.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = el.querySelector<HTMLButtonElement>('#nu-go')!;
+    btn.disabled = true;
+    const user = el.querySelector<HTMLInputElement>('#nu-user')!.value.trim().toLowerCase();
+    const pw = el.querySelector<HTMLInputElement>('#nu-pw')!.value;
+    try {
+      const r = await adminApi.create(user, el.querySelector<HTMLInputElement>('#nu-name')!.value.trim(), pw);
+      adminScreen(card(r.username, pw, `สร้างบัญชี ${r.name} แล้ว`));
+    } catch (e) {
+      toast(errorText(e));
+      btn.disabled = false;
+    }
+  });
+  el.querySelectorAll<HTMLButtonElement>('[data-u]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const uid = b.dataset.uid!;
+      try {
+        if (b.dataset.u === 'pw') {
+          const pw = prompt(`รหัสผ่านใหม่ของ ${b.dataset.name} (อย่างน้อย 6 ตัว)`, makePassword());
+          if (!pw) return;
+          await adminApi.update(uid, { password: pw });
+          return adminScreen(card(b.dataset.name!, pw, `ตั้งรหัสใหม่ให้ ${b.dataset.name} แล้ว`));
+        }
+        if (b.dataset.u === 'del') {
+          if (!confirm(`ลบบัญชี ${b.dataset.name} ถาวร?`)) return;
+          await adminApi.remove(uid);
+        } else {
+          await adminApi.update(uid, { disabled: b.dataset.u === 'off' });
+        }
+        adminScreen();
+      } catch (e) {
+        toast(errorText(e));
+      }
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- start
+
+if (PREVIEW) {
+  loginScreen();
 } else {
-  home();
+  auth.authStateReady().then(() => (memberUser() ? afterLogin() : loginScreen()));
 }
