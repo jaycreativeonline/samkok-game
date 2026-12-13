@@ -28,6 +28,7 @@ import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { arriving, createDrawPlayer } from './draw';
 import { createFxPlayer } from './fx';
+import { openGuide } from './guide';
 import { portraitHtml, roleArt } from './portraits';
 import { setSoundOn, sfx, soundOn, unlock } from './sound';
 import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
@@ -268,6 +269,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || !view) return;
     const act = el.dataset.act!;
+    if (act === 'zoomCard') {
+      zoomCard(el, view);
+      return;
+    }
     if (el.matches('button') && act !== 'sound') sfx('click');
     if (act === 'roleOk') {
       roleRevealed = true;
@@ -293,6 +298,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (act === 'info') {
       infoFor = el.dataset.id!;
       render();
+      return;
+    }
+    if (act === 'guide') {
+      openGuide();
       return;
     }
     if (act === 'sound') {
@@ -418,6 +427,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   });
 
   function render() {
+    renderInner();
+    fitCards(root);
+  }
+  function renderInner() {
     if (!view) {
       root.innerHTML = `<div class="center-msg">กำลังโหลด…</div>`;
       return;
@@ -459,6 +472,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="top-info"><b>เทิร์น ${v.turn}</b> · ${clockHtml(v)}<span class="wide-only"> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</span></div>
         <div class="role-badge role-${v.myRole}"><span class="lbl">บทบาทของคุณ: </span>${ROLE_NAMES[v.myRole]}</div>
         <div class="top-right">
+          <button class="btn small ghost guide-toggle" data-act="guide" title="คู่มือการเล่น">📖</button>
           <button class="btn small ghost sound-toggle" data-act="sound" title="${soundOn() ? 'ปิดเสียง' : 'เปิดเสียง'}">${soundOn() ? '🔊' : '🔇'}</button>
           <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜 บันทึก</button>
           <label class="speed"><span class="lbl">ความเร็ว </span><select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
@@ -524,6 +538,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
 const KINGDOM_NAME: Record<string, string> = { shu: 'จ๊ก', wei: 'วุย', wu: 'ง่อ', qun: 'อิสระ' };
 
+
 function pickScreen(v: PlayerView): string {
   const picker = v.prompt ? v.players.find((p) => p.id === v.prompt!.player) : undefined;
   const myTurn = v.prompt?.player === v.you;
@@ -545,13 +560,9 @@ function pickScreen(v: PlayerView): string {
           ? `<div class="pick-options">${v.pickOptions
               .map((key) => {
                 const g = GENERALS[key];
-                return `<button class="pick-card ${KINGDOM_CLASS[g.kingdom]}" data-act="pick" data-general="${esc(key)}">
-                  ${portraitHtml(key)}
-                  <div class="pick-info">
-                    <div class="pick-name">${esc(g.name)} <small>${KINGDOM_NAME[g.kingdom]}</small></div>
-                    <div>${'●'.repeat(g.hp)}${rulerBonus ? '<span class="bonus">●</span>' : ''} <small>${g.hp + (rulerBonus ? 1 : 0)} พลัง</small></div>
-                    ${skillsHtml(key, v.myRole)}
-                  </div>
+                return `<button class="pick-card gpick ${KINGDOM_CLASS[g.kingdom]}" data-act="pick" data-general="${esc(key)}" aria-label="เลือก ${esc(g.name)}">
+                  ${generalCard(key, v.myRole, { bonus: rulerBonus })}
+                  <span class="gpick-go">เลือก ${esc(g.name)}</span>
                 </button>`;
               })
               .join('')}</div>`
@@ -583,7 +594,7 @@ function cardMini(c: Card) {
 
 function hearts(p: PublicPlayer) {
   let s = '';
-  for (let i = 0; i < p.maxHp; i++) s += `<span class="${i < p.hp ? 'hp' : 'hp lost'}">●</span>`;
+  for (let i = 0; i < p.maxHp; i++) s += `<span class="${i < p.hp ? 'hp' : 'hp lost'}"></span>`;
   return s;
 }
 
@@ -653,7 +664,7 @@ function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, 
     </button>`;
 }
 
-const SKILL_TYPE: Record<string, string> = {
+export const SKILL_TYPE: Record<string, string> = {
   '🔵': 'อัตโนมัติ — ทำงานเองตลอดเวลา',
   '🟢': 'กดใช้ — กดปุ่มสกิลในเทิร์นของคุณ',
   '🟡': 'แปลง — ใช้การ์ดใบหนึ่งแทนการ์ดอีกชนิด',
@@ -674,44 +685,39 @@ function generalInfo(v: PlayerView, playerId: string): string {
   const role = p.id === v.you ? v.myRole : p.role;
   return `
     <div class="overlay" data-act="closeInfo">
-      <div class="g-info ${KINGDOM_CLASS[g.kingdom]}" data-act="noop">
+      <div class="g-info gcard-info ${KINGDOM_CLASS[g.kingdom]}" data-act="noop">
         <button class="g-info-close" data-act="closeInfo" aria-label="ปิด">✕</button>
-        <div class="g-info-left">
-          <div class="g-info-portrait">${portraitHtml(p.general)}</div>
-          <div class="g-info-name">${esc(g.name)}</div>
-          <div class="g-info-sub">ก๊ก${KINGDOM_NAME[g.kingdom]}${g.rank ? ` · ${RANK_NAME[g.rank]}` : ''} · ${g.gender === 'f' ? 'หญิง' : 'ชาย'}</div>
-          <div class="p-hp">${hearts(p)} <small>${p.hp}/${p.maxHp}</small></div>
-          <div class="g-info-sub">${pname(p)}${role ? ` · ${ROLE_NAMES[role]}` : ''}</div>
-          ${equipSlots(p, true)}
-        </div>
-        <div class="g-info-right">
-          <h3>สกิล</h3>
-          ${g.skills
-            .map(
-              (s) => `<div class="g-info-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}">
-                <div class="g-info-skill-head">${esc(s.icon)} <b>${esc(s.name)}</b></div>
-                <div class="g-info-skill-type">${esc(SKILL_TYPE[s.icon] ?? '')}</div>
-                <div>${esc(s.text)}</div>
-              </div>`,
-            )
-            .join('')}
-          ${
-            g.rank === 'leader'
-              ? '<p class="g-info-note">⭐ ของผู้นำมีผลเฉพาะเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิตอยู่</p>'
-              : ''
-          }
-        </div>
+        ${generalCard(p.general, role, { hp: p.hp, maxHp: p.maxHp })}
+        <div class="gci-owner" style="--pc:${seatColor(p)}">${p.id === v.you ? '<b>คุณ</b>' : pname(p)}${role ? ` <span class="role-chip role-${role}">${ROLE_NAMES[role]}</span>` : ''}</div>
+        ${equipSlots(p, true)}
       </div>
     </div>`;
 }
 
-function skillsHtml(general: string, role: string | null): string {
-  return GENERALS[general].skills
-    .map(
-      (s) =>
-        `<div class="${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}">${esc(s.icon)} <span class="g-skill">${esc(s.name)}</span>: ${esc(s.text)}</div>`,
-    )
-    .join('');
+/**
+ * A full general card: painted art with kingdom seal, life beads and name on it,
+ * every skill printed below. `hp` / `maxHp` show current life (empty beads for lost life);
+ * `bonus` adds the ruler's extra bead.
+ */
+export function generalCard(key: string, role: Role | null | undefined, o: { hp?: number; maxHp?: number; bonus?: boolean } = {}): string {
+  const g = GENERALS[key];
+  const max = (o.maxHp ?? g.hp) + (o.bonus ? 1 : 0);
+  const hp = o.hp ?? max;
+  const beads = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : 'off'} ${o.bonus && i === max - 1 ? 'bonus' : ''}"></i>`).join('');
+  const meta = [g.rank ? RANK_NAME[g.rank] : '', g.gender === 'f' ? 'หญิง' : 'ชาย'].filter(Boolean).join(' · ');
+  return `<div class="gcard ${KINGDOM_CLASS[g.kingdom]}" data-act="zoomCard" data-general="${esc(key)}" title="แตะเพื่อขยายอ่าน">
+    <div class="gc-art">${portraitHtml(key)}</div>
+    <span class="gc-kingdom" title="ก๊ก${KINGDOM_NAME[g.kingdom]}" aria-label="ก๊ก${KINGDOM_NAME[g.kingdom]}"><img src="${import.meta.env.BASE_URL}art/kingdom-${g.kingdom}.png" alt="" draggable="false"><b class="gc-kname">ก๊ก${KINGDOM_NAME[g.kingdom]}</b></span>
+    <span class="gc-hp" title="พลังชีวิต ${hp}/${max}">${beads}</span>
+    <span class="gc-zoom" aria-hidden="true">🔍</span>
+    <div class="gc-name"><b>${esc(g.name)}</b><small>ก๊ก${KINGDOM_NAME[g.kingdom]} · ${meta}</small></div>
+    <div class="gc-skills">${g.skills
+      .map(
+        (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
+          <div class="gc-sk-head">${esc(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${esc(s.text)}</div></div>`,
+      )
+      .join('')}${g.rank === 'leader' ? '<div class="gc-note">⭐ มีผลเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิต</div>' : ''}</div>
+  </div>`;
 }
 
 function statusHtml(
@@ -794,18 +800,46 @@ function iWon(v: PlayerView): boolean {
   );
 }
 
+function roleWon(winner: PlayerView['winner'], role: Role | null | undefined): boolean {
+  return (winner === 'ruler' && (role === 'ruler' || role === 'loyal')) || (winner === 'rebel' && role === 'rebel') || (winner === 'spy' && role === 'spy');
+}
+
+/** End-of-game summary: winning side's emblem, play time, then every seat with its role. */
 function overlay(v: PlayerView) {
   const won = iWon(v);
+  const w = v.winner!;
+  const ordered = [...v.players].sort((a, b) => Number(roleWon(w, b.role)) - Number(roleWon(w, a.role)));
+  const rows = ordered
+    .map((p) => {
+      const win = roleWon(w, p.role);
+      const r = p.role;
+      return `<li class="fr ${win ? 'win' : 'lose'} ${p.alive ? '' : 'dead'} ${p.id === v.you ? 'me' : ''}" style="--pc:${seatColor(p)}">
+        <span class="final-portrait">${portraitHtml(p.general)}</span>
+        <span class="fr-body">
+          <span class="fr-name">${p.id === v.you ? '<b>คุณ</b>' : pname(p)}</span>
+          <span class="fr-gen">${esc(GENERALS[p.general].name)}${p.alive ? '' : ' · ☠️ ตายแล้ว'}</span>
+        </span>
+        ${r ? `<span class="role-chip role-${r}">${ROLE_ICON[r]} ${ROLE_NAMES[r]}</span>` : ''}
+        <span class="fr-mark">${win ? '🏆' : ''}</span>
+      </li>`;
+    })
+    .join('');
   return `
     <div class="overlay">
-      <div class="dialog">
-        <h2>${won ? '🎉 คุณชนะ!' : 'คุณแพ้'}</h2>
-        <p>${WINNER_TEXT[v.winner!]}</p>
-        ${v.startedAt ? `<p class="game-time">⏱ เวลาเล่นทั้งหมด <b>${longDuration((v.endedAt ?? Date.now()) - v.startedAt)}</b> · ${v.turn} เทิร์น</p>` : ''}
-        <ul class="final">${v.players
-          .map((p) => `<li><span class="final-portrait">${portraitHtml(p.general)}</span>${pname(p)} — ${esc(GENERALS[p.general].name)} — <b>${p.role ? ROLE_NAMES[p.role] : ''}</b></li>`)
-          .join('')}</ul>
-        <button class="btn" data-act="leave">กลับหน้าแรก</button>
+      <div class="dialog result ${won ? 'won' : 'lost'}">
+        <div class="res-hero" style="background-image:url('${roleArt(w)}')">
+          <div class="res-shade">
+            <div class="res-title">${won ? 'ชัยชนะ!' : 'พ่ายแพ้'}</div>
+            <div class="res-sub">${WINNER_TEXT[w]}</div>
+          </div>
+        </div>
+        <div class="res-stats">
+          ${v.startedAt ? `<span>⏱ <b>${longDuration((v.endedAt ?? Date.now()) - v.startedAt)}</b></span>` : ''}
+          <span>🔄 <b>${v.turn}</b> เทิร์น</span>
+          <span>👥 <b>${v.players.length}</b> คน</span>
+        </div>
+        <ul class="final">${rows}</ul>
+        <button class="btn res-home" data-act="leave">กลับหน้าแรก</button>
       </div>
     </div>`;
 }
@@ -1095,4 +1129,50 @@ function longDuration(ms: number) {
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
   return [h && `${h} ชั่วโมง`, m && `${m} นาที`, `${s} วินาที`].filter(Boolean).join(' ');
+}
+
+/**
+ * Every general card keeps one size: shrink each skill box's text until it fits.
+ * Runs after each render (and for a zoomed card, with a larger starting size).
+ */
+export function fitCards(scope: ParentNode, start = 13, min = 5) {
+  scope.querySelectorAll<HTMLElement>('.gc-skills').forEach((box) => {
+    let size = start;
+    box.style.fontSize = `${size}px`;
+    while (size > min && box.scrollHeight > box.clientHeight + 1) {
+      size -= 0.5;
+      box.style.fontSize = `${size}px`;
+    }
+  });
+}
+
+/** Tap a general card: show it big, full screen, so the skills are easy to read. */
+export function zoomCard(card: HTMLElement, v?: PlayerView) {
+  document.querySelector('.gzoom')?.remove();
+  const key = card.dataset.general!;
+  const pickBtn = card.closest<HTMLElement>('[data-act="pick"]');
+  const wrap = document.createElement('div');
+  wrap.className = 'gzoom';
+  const big = card.cloneNode(true) as HTMLElement;
+  big.classList.add('big');
+  big.removeAttribute('data-act');
+  big.removeAttribute('title');
+  wrap.innerHTML = `<button class="gzoom-close" aria-label="ปิด">✕</button>`;
+  wrap.appendChild(big);
+  if (pickBtn && v && v.prompt?.player === v.you) {
+    const go = document.createElement('button');
+    go.className = 'btn gzoom-pick';
+    go.textContent = `เลือก ${GENERALS[key].name}`;
+    go.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wrap.remove();
+      document.querySelector<HTMLElement>(`[data-act="pick"][data-general="${CSS.escape(key)}"] .gpick-go`)?.click();
+    });
+    wrap.appendChild(go);
+  }
+  wrap.addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement).closest('.gzoom-pick')) wrap.remove();
+  });
+  document.body.appendChild(wrap);
+  fitCards(wrap, 19, 12);
 }

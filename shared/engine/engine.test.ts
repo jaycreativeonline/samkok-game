@@ -738,6 +738,105 @@ describe('base set skills and cards', () => {
   });
 });
 
+describe('delayed tactics can only be nullified when laid down', () => {
+  function setup() {
+    const s = createGame(seats(4), 5, NO_PICK);
+    for (const p of s.players) {
+      p.general = 'ganning';
+      p.hand = [];
+      p.hp = p.maxHp = 4;
+    }
+    return s;
+  }
+  function passUntil(s: GameState, who: string) {
+    while (s.prompt && s.prompt.player !== who) s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    return s;
+  }
+
+  it('a nullify while placing confine throws the card away', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const cf = card('confine');
+    const nu = card('nullify');
+    a.hand = [cf];
+    b.hand = [nu];
+    s = applyAction(s, a.id, { type: 'play', cardId: cf.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'nullify' });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'nullify' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [nu.id] });
+    s = pass(s, { player: a.id, kind: 'play' });
+    expect(getPlayer(s, b.id).delayed).toHaveLength(0);
+    expect(s.discard.map((c) => c.id)).toContain(cf.id);
+  });
+
+  it('no one is asked to nullify at the judgment', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const cf = card('confine');
+    a.hand = [cf];
+    s = applyAction(s, a.id, { type: 'play', cardId: cf.id, target: b.id });
+    s = passUntil(s, '-');
+    expect(getPlayer(s, b.id).delayed).toHaveLength(1);
+    for (const p of s.players) p.hand.push(card('nullify'));
+    s.deck.push(card('strike', 'club'));
+    s = applyAction(s, a.id, { type: 'endPlay' });
+    let askedAtJudgment = false;
+    for (let i = 0; i < 200 && s.prompt && getPlayer(s, b.id).delayed.length; i++) {
+      if (s.prompt.kind === 'nullify') askedAtJudgment = true;
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+    expect(askedAtJudgment).toBe(false);
+    expect(getPlayer(s, b.id).delayed).toHaveLength(0);
+  });
+});
+
+describe('nobody is asked to cancel their own tactic', () => {
+  function setup() {
+    const s = createGame(seats(4), 5, NO_PICK);
+    for (const p of s.players) {
+      p.general = 'ganning';
+      p.hand = [];
+      p.hp = p.maxHp = 3;
+    }
+    return s;
+  }
+  it.each(['sabotage', 'raid', 'duel', 'volley', 'barbarian', 'supply', 'feast', 'alliance', 'lightning', 'confine'])('%s', (def) => {
+    let s = setup();
+    const [a, b, c] = s.players;
+    const tc = card(def);
+    a.hand = [tc, card('nullify'), card('nullify')];
+    b.hand = [card('strike'), card('guard')];
+    c.hand = [card('strike'), card('guard')];
+    const needsTarget = ['sabotage', 'raid', 'duel', 'alliance', 'confine'].includes(def);
+    s = applyAction(s, a.id, { type: 'play', cardId: tc.id, ...(needsTarget ? { target: b.id } : {}) });
+    for (let i = 0; i < 60 && s.prompt; i++) {
+      if (s.prompt.kind === 'nullify') expect(s.prompt.player, `${def}: asked ${s.prompt.player}`).not.toBe(a.id);
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+  });
+
+  it('after someone cancels and another cancels back, the user is still not asked to cancel', () => {
+    let s = setup();
+    const [a, b, c] = s.players;
+    const tc = card('sabotage');
+    const n1 = card('nullify');
+    const n2 = card('nullify');
+    a.hand = [tc, card('nullify')];
+    b.hand = [n1, card('strike')];
+    c.hand = [n2];
+    s = applyAction(s, a.id, { type: 'play', cardId: tc.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'nullify' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [n1.id] });
+    // a is asked now — to cancel b's cancel
+    s = pass(s, { player: c.id, kind: 'nullify' });
+    s = applyAction(s, c.id, { type: 'respond', cardIds: [n2.id] });
+    for (let i = 0; i < 40 && s.prompt?.kind === 'nullify'; i++) {
+      expect(s.prompt.player).not.toBe(a.id);
+      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    }
+  });
+});
+
 describe('bot games', () => {
   it.each([4, 5, 6, 7, 8])('%i bots finish a game without breaking card counts', (n) => {
     for (let seed = 1; seed <= 25; seed++) {

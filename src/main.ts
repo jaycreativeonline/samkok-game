@@ -1,9 +1,11 @@
 import './style.css';
-import { GENERALS, MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
+import './theme.css';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
 import { mountBoard } from './board';
 import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
-import { portraitHtml, preloadPortraits } from './portraits';
+import { preloadPortraits } from './portraits';
+import { openGuide } from './guide';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
 import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
 
@@ -64,27 +66,9 @@ function home() {
         </div>
       </div>
 
-      <details class="panel rules">
-        <summary>วิธีเล่นแบบย่อ</summary>
-        <ul>
-          <li><b>เจ้าผู้ครอง</b> (เปิดเผย) + <b>ขุนพลภักดี</b>: กำจัดกบฏและไส้ศึกให้หมด</li>
-          <li><b>กบฏ</b>: สังหารเจ้าผู้ครอง · <b>ไส้ศึก</b>: ต้องเป็นคนสุดท้ายที่รอด</li>
-          <li>แต่ละเทิร์น: จั่ว 2 ใบ → เล่นการ์ด → ทิ้งจนเหลือไม่เกินพลังชีวิต</li>
-          <li>การ์ดโจมตีใช้ได้เทิร์นละ 1 ครั้ง กับเป้าหมายในระยะโจมตี (ปกติ 1, อาวุธช่วยเพิ่ม)</li>
-          <li>พลังหมดแล้วยังรอดได้ ถ้ามีคนใช้ยาวิเศษช่วย</li>
-        </ul>
-        <h4>ขุนพล</h4>
-        <div class="gallery">${Object.entries(GENERALS)
-          .map(
-            ([key, g]) => `<div class="g-card">${portraitHtml(key)}
-              <div><b>${esc(g.name)}</b> <small>${g.hp} พลัง</small>${g.skills
-                .map((s) => `<br>${esc(s.icon)} <span class="g-skill">${esc(s.name)}</span>: ${esc(s.text)}`)
-                .join('')}</div></div>`,
-          )
-          .join('')}</div>
-        <p class="sub credits">ภาพขุนพล: ภาพวาดจีนโบราณสมัยหมิงและชิง (สาธารณสมบัติ) จาก Wikimedia Commons —
-          <a href="${import.meta.env.BASE_URL}portraits/CREDITS.md" target="_blank" rel="noopener">ดูที่มาของแต่ละภาพ</a></p>
-      </details>
+      <button class="btn guide-btn" id="guide">📖 คู่มือการเล่น</button>
+      <p class="sub credits">ภาพขุนพล: ภาพวาดจีนโบราณสมัยหมิงและชิง (สาธารณสมบัติ) จาก Wikimedia Commons —
+        <a href="${import.meta.env.BASE_URL}portraits/CREDITS.md" target="_blank" rel="noopener">ดูที่มาของแต่ละภาพ</a></p>
     </div>`;
 
   const name = () => {
@@ -103,6 +87,7 @@ function home() {
   };
 
   el.querySelector('#admin')?.addEventListener('click', () => adminScreen());
+  el.querySelector('#guide')!.addEventListener('click', () => openGuide());
   el.querySelector('#logout')!.addEventListener('click', async () => {
     if (!PREVIEW) await logout();
     account = null;

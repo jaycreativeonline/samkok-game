@@ -29,8 +29,8 @@ export const CARD_DEFS: Record<string, CardDef> = {
   feast: { kind: 'feast', name: 'งานเลี้ยงฉลอง', text: 'ผู้เล่นที่ยังมีชีวิตทุกคนฟื้นพลัง 1' },
   nullify: { kind: 'nullify', name: 'ยับยั้ง', text: 'ยกเลิกผลของการ์ดกลยุทธ์ 1 ใบ (ยับยั้งการยับยั้งได้)' },
   alliance: { kind: 'alliance', name: 'สร้างพันธมิตร', text: 'คุณกับผู้เล่นที่เลือกต่างจั่วการ์ด 1 ใบ', needsTarget: true },
-  lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลัง 2 ไม่งั้นส่งต่อให้คนถัดไป' },
-  confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามช่วงเล่นการ์ด', needsTarget: true },
+  lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลัง 2 ไม่งั้นส่งต่อให้คนถัดไป (ยับยั้งได้เฉพาะตอนวาง)' },
+  confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามช่วงเล่นการ์ด (ยับยั้งได้เฉพาะตอนวาง)', needsTarget: true },
   ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
   repeater: { kind: 'weapon', slot: 'weapon', range: 1, extraStrikes: 1, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้เพิ่ม 1 ครั้งต่อเทิร์น' },
@@ -48,7 +48,7 @@ export const CARD_DEFS: Record<string, CardDef> = {
 };
 
 /** How many copies of each card are in the deck. */
-const DECK_LIST: [string, number][] = [
+export const DECK_LIST: [string, number][] = [
   ['strike', 24],
   ['guard', 14],
   ['elixir', 8],

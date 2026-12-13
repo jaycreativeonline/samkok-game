@@ -279,6 +279,11 @@ export function preloadPortraits(): void {
       held.push(im);
     }
   }
+  for (const k of ['shu', 'wei', 'wu', 'qun']) {
+    const im = new Image();
+    im.src = `${import.meta.env.BASE_URL}art/kingdom-${k}.png`;
+    held.push(im);
+  }
   for (const r of ['ruler', 'loyal', 'rebel', 'spy']) {
     const im = new Image();
     im.src = roleArt(r);

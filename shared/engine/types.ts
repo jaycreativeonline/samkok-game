@@ -86,6 +86,8 @@ export interface EffectInfo {
   kind: CardKind;
   src: string;
   tgt?: string;
+  /** Lightning / confine being laid down: the only time they can be nullified. */
+  place?: boolean;
 }
 
 /** Things the engine must resolve, processed as a stack (last in, first out). */

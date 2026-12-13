@@ -445,9 +445,8 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
         task.stage = 4; // come back here until none are left
         const card = p.delayed.pop()!;
         const kind = kindOf(card);
-        const eff: EffectInfo = { kind, src: p.id, tgt: p.id };
-        s.stack.push({ t: 'effect', eff, card });
-        s.stack.push({ t: 'window', eff, label: `${CARD_DEFS[card.def].name} ของ ${who(p)}`, idx: 0, cancelled: false });
+        // no nullify here: delayed tactics can only be nullified when they are laid down
+        s.stack.push({ t: 'effect', eff: { kind, src: p.id, tgt: p.id }, card });
       }
       return;
     }
@@ -1035,7 +1034,10 @@ function passLightning(s: GameState, from: Player, card: Card) {
 
 function stepWindow(s: GameState, task: Extract<Task, { t: 'window' }>) {
   const order = fromCurrent(s);
-  while (task.idx < order.length && (!order[task.idx].alive || order[task.idx].id === task.skip)) task.idx++;
+  // skip whoever played the last nullify, and never offer the tactic's own user a chance to cancel it
+  // (they are only asked when someone else has cancelled it, to cancel that cancel)
+  const skipped = (p: Player) => !p.alive || p.id === task.skip || (!task.cancelled && p.id === task.eff.src);
+  while (task.idx < order.length && skipped(order[task.idx])) task.idx++;
   if (task.idx < order.length) {
     const p = order[task.idx];
     s.prompt = {
@@ -1063,12 +1065,11 @@ function useTactic(s: GameState, me: Player, kind: CardKind, target: Player | un
   const name = CARD_DEFS[kind]?.name ?? kind;
   fx(s, { kind: 'tactic', from: me.id, to: (target ?? me).id, label: name, tactic: kind });
   if (kind === 'lightning') {
-    me.delayed.push(card!);
-    log(s, `⚡ ${who(me)} วางฟ้าผ่าไว้หน้าตัวเอง`);
+    // nullify only now, while it is being laid down; at judgment it can't be stopped
+    pushEffect(s, { kind, src: me.id, tgt: me.id, place: true }, `${name} ของ ${who(me)}`, card!);
   } else if (kind === 'confine') {
-    target!.delayed.push(card!);
     adjustHeat(s, me, target!);
-    log(s, `🔒 ${who(me)} กักบริเวณ ${who(target!)}`);
+    pushEffect(s, { kind, src: me.id, tgt: target!.id, place: true }, `${name} ของ ${who(me)} ต่อ ${who(target!)}`, card!);
   } else {
     if (card) s.discard.push(card);
     switch (kind) {
@@ -1117,6 +1118,18 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
   const { eff } = task;
   const src = getPlayer(s, eff.src);
   const tgt = eff.tgt ? getPlayer(s, eff.tgt) : undefined;
+  if (eff.place) {
+    const on = tgt ?? src;
+    if (task.cancelled || !on.alive) {
+      s.discard.push(task.card!);
+      if (task.cancelled) log(s, `🚫 ${CARD_DEFS[eff.kind].name} ของ ${who(src)} ถูกยับยั้ง ไม่ได้วาง`);
+      return;
+    }
+    on.delayed.push(task.card!);
+    if (eff.kind === 'lightning') log(s, `⚡ ${who(src)} วางฟ้าผ่าไว้หน้าตัวเอง`);
+    else log(s, `🔒 ${who(src)} กักบริเวณ ${who(on)}`);
+    return;
+  }
   if (task.cancelled) {
     if (eff.kind === 'lightning') passLightning(s, src, task.card!);
     else if (eff.kind === 'confine') s.discard.push(task.card!);

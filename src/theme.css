@@ -1,0 +1,193 @@
+/* ==========================================================================
+   THEME: ancient war table
+   Walnut table, ink-drawn campaign map in the middle, leather and wood plaques,
+   matte bronze instead of shiny gold, cinnabar seal-red for actions, no neon glow.
+   Loaded after style.css; delete the import in main.ts to go back.
+   ========================================================================== */
+:root {
+  --bg: #241a10;
+  --panel: #3a2c1d;
+  --panel2: #47372a;
+  --line: #6b5538;
+  --text: #f0e4cc;
+  --muted: #bfae8c;
+  --gold: #c9a865;
+  --red: #a8392b;
+  --green: #6f9a5a;
+  --map: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231a1006%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%221.2%22%3E%3Cpath%20d%3D%22M-20%20120%20C80%2090%20140%20150%20230%20120%20S380%2060%20470%20100%20S600%20160%20680%20120%22/%3E%3Cpath%20d%3D%22M-20%20150%20C90%20120%20150%20180%20240%20150%20S380%2095%20470%20132%20S600%20190%20680%20150%22/%3E%3Cpath%20d%3D%22M60%20300%20C120%20260%20200%20280%20250%20320%20S330%20380%20300%20420%22/%3E%3Cpath%20d%3D%22M80%20290%20C140%20245%20215%20262%20268%20305%20S352%20372%20325%20420%22/%3E%3Cpath%20d%3D%22M420%20260%20c30-40%2090-40%20120%200%20s10%2080-50%2090%20s-100-40-70-90z%22/%3E%3Cpath%20d%3D%22M440%20268%20c22-28%2066-28%2088%200%20s6%2058-36%2064%20s-74-30-52-64z%22/%3E%3C/g%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232a1a0a%22%20stroke-opacity%3D%22.2%22%20stroke-width%3D%222.2%22%3E%3Cpath%20d%3D%22M-10%20230%20C70%20210%20120%20250%20180%20236%20S290%20190%20350%20214%20S470%20270%20540%20240%20S620%20200%20660%20214%22/%3E%3C/g%3E%3Cg%20stroke%3D%22%231a1006%22%20stroke-opacity%3D%22.07%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M0%20105H640M0%20210H640M0%20315H640M160%200V420M320%200V420M480%200V420%22/%3E%3C/g%3E%3C/svg%3E");
+}
+body { background: #1d140b; }
+
+/* table: walnut frame around an ink map */
+.screen {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(196, 160, 104, 0.22), transparent 72%),
+    var(--map) center / 640px 420px,
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.035) 0 3px, transparent 3px 11px),
+    linear-gradient(#5a4329, #3d2c1b);
+  box-shadow: inset 0 0 0 10px #2a1c10, inset 0 0 0 12px #7a6040, inset 0 0 90px rgba(0, 0, 0, 0.55);
+}
+.screen.in-game { box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.55); }
+.topbar { background: linear-gradient(#3b2a19, #2b1e12); border-bottom: 2px solid #7a6040; }
+.turn-order { background: rgba(30, 20, 10, 0.55); border-bottom-color: #6b5538; }
+.turn-order li { background: #3a2b1c; border-color: #6b5538; box-shadow: none; }
+.turn-order li.now { background: #4a3a1c; animation: none; box-shadow: inset 0 0 0 2px var(--gold); }
+
+/* buttons: matte bronze, flat; ghost = bronze outline */
+.btn { background: #b8955a; color: #241708; border: 1px solid #7a5f33; box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.35), 0 2px 0 #5a4423; text-shadow: none; }
+.btn:hover:not(:disabled) { background: #c6a46a; }
+.btn.ghost { background: rgba(30, 20, 10, 0.35); color: #dcc28c; border: 1px solid #8a6f45; box-shadow: none; }
+.btn.end-turn, .btn.end-turn:hover { background: #9a3324; color: #fbecd2; border: 1px solid #5e1a10; box-shadow: inset 0 1px 0 rgba(255, 200, 170, 0.25), 0 3px 0 #4a140c; animation: none; }
+.btn.end-turn:hover { background: #ac3c2b; }
+.btn.skill { background: #4b3d5e; color: #f0e4cc; border-color: #7e6c96; }
+input, select { background: #2f2216; border-color: #6b5538; }
+
+/* panels: dark leather */
+.panel, .dialog, .gd-box { background: linear-gradient(180deg, #3d2e1e, #2d2115); border-color: #7a6040; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.home h1 { color: #d8bb7c; text-shadow: none; }
+
+/* commander plaques: wood tablets, seat colour only as a thin edge */
+.player { background: linear-gradient(170deg, #4a3826, #33251a 75%) !important; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45); }
+.player.current { box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0, 0, 0, 0.5); animation: none; }
+.player.current .seat-no, .mine .player.current .seat-no { box-shadow: none; }
+.player.prompted { box-shadow: 0 0 0 2px var(--red), 0 6px 14px rgba(0, 0, 0, 0.5); }
+.player.targetable { box-shadow: 0 0 0 3px #e2c27a, 0 8px 16px rgba(0, 0, 0, 0.5); }
+.mine .player.current { animation: none; }
+.mine .turn-flag { background: #b8955a; color: #241708; box-shadow: none; }
+
+/* status bar and log: parchment strip on the map */
+.status { background: rgba(43, 31, 19, 0.88); border-color: #7a6040; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+.status.my-turn { background: rgba(58, 42, 24, 0.94); border: 2px solid var(--gold); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+.log-wrap { background: rgba(36, 26, 15, 0.9); border-color: #6b5538; }
+.log-title { background: rgba(120, 96, 58, 0.25); border-bottom-color: #6b5538; }
+
+/* hand tray: wooden rail */
+.mine { background: linear-gradient(#4a3624, #2e2116); border-top: 3px solid #7a6040; box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.4); }
+.mine.my-turn { border-top-color: var(--gold); box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.4); }
+
+/* hand cards: older paper, less white */
+.card { background: linear-gradient(170deg, #f1e4c6, #dcc79c); border-color: #9a7f52; }
+.card.usable { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 0 2px #7fae6a; }
+.card.usable:hover { box-shadow: 0 10px 18px rgba(0, 0, 0, 0.5), 0 0 0 2px #7fae6a; }
+
+/* card backs: toned down from bright red and gold */
+.deck-pile .cb, .hand-backs i, .role-back { filter: sepia(0.45) saturate(0.7) brightness(0.92); }
+
+/* life gems and kingdom seals: no glow */
+.gc-hp i, .gc-hp i.bonus, span.hp { filter: none !important; }
+.gcard .gc-kingdom img { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+.gcard { box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
+
+/* guide tabs */
+.gd-tab.on { background: #b8955a; color: #241708; }
+
+
+/* ---------- ornaments: key-fret lattice, cloud corners, fret bands, map compass ---------- */
+:root { --fret: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231a0f05%22%20stroke-opacity%3D%22.13%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22square%22%3E%3Cpath%20d%3D%22M4%204h18v18H10V10h6v6%22/%3E%3Cpath%20d%3D%22M44%2044H26V26h12v12h-6v-6%22/%3E%3Cpath%20d%3D%22M26%204h18v18%22/%3E%3Cpath%20d%3D%22M4%2026v18h18%22/%3E%3C/g%3E%3C/svg%3E"); --band: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2228%22%20height%3D%2214%22%20viewBox%3D%220%200%2028%2014%22%3E%3Crect%20width%3D%2228%22%20height%3D%2214%22%20fill%3D%22%232a1c10%22/%3E%3Cpath%20d%3D%22M0%2012h4V2h10v8H8V6h3M14%2012h4V2h10v8h-6V6h3%22%20fill%3D%22none%22%20stroke%3D%22%23b8955a%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22square%22/%3E%3C/svg%3E"); --cTL: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22220%22%20height%3D%22220%22%20viewBox%3D%220%200%20220%20220%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23c9a865%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2016h120M16%2016v120%22/%3E%3Cpath%20d%3D%22M28%2028h70M28%2028v70%22%20stroke-opacity%3D%22.35%22/%3E%3Cpath%20d%3D%22M40%2092c0-18%2014-30%2030-30s28%2012%2028%2026-10%2022-22%2022-18-8-18-17%206-13%2012-13%22/%3E%3Cpath%20d%3D%22M92%2040c18%200%2030%2014%2030%2030s-12%2028-26%2028%22/%3E%3Cpath%20d%3D%22M98%2070c0-10%208-17%2017-17s15%207%2015%2015-6%2012-12%2012%22/%3E%3Cpath%20d%3D%22M60%20120c-14%200-24%2010-24%2022s9%2020%2020%2020%2016-7%2016-15-5-11-10-11%22/%3E%3Cpath%20d%3D%22M120%2060c0-14%2010-24%2022-24s20%209%2020%2020-7%2016-15%2016-11-5-11-10%22/%3E%3Cpath%20d%3D%22M70%20110c20%206%2034%200%2040-20%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23c9a865%22%20fill-opacity%3D%22.45%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%22136%22%20cy%3D%2216%22%20r%3D%223.5%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22136%22%20r%3D%223.5%22/%3E%3C/g%3E%3C/svg%3E"); --cTR: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22220%22%20height%3D%22220%22%20viewBox%3D%220%200%20220%20220%22%3E%3Cg%20transform%3D%22rotate%2890%20110%20110%29%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23c9a865%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2016h120M16%2016v120%22/%3E%3Cpath%20d%3D%22M28%2028h70M28%2028v70%22%20stroke-opacity%3D%22.35%22/%3E%3Cpath%20d%3D%22M40%2092c0-18%2014-30%2030-30s28%2012%2028%2026-10%2022-22%2022-18-8-18-17%206-13%2012-13%22/%3E%3Cpath%20d%3D%22M92%2040c18%200%2030%2014%2030%2030s-12%2028-26%2028%22/%3E%3Cpath%20d%3D%22M98%2070c0-10%208-17%2017-17s15%207%2015%2015-6%2012-12%2012%22/%3E%3Cpath%20d%3D%22M60%20120c-14%200-24%2010-24%2022s9%2020%2020%2020%2016-7%2016-15-5-11-10-11%22/%3E%3Cpath%20d%3D%22M120%2060c0-14%2010-24%2022-24s20%209%2020%2020-7%2016-15%2016-11-5-11-10%22/%3E%3Cpath%20d%3D%22M70%20110c20%206%2034%200%2040-20%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23c9a865%22%20fill-opacity%3D%22.45%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%22136%22%20cy%3D%2216%22%20r%3D%223.5%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22136%22%20r%3D%223.5%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); --cBR: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22220%22%20height%3D%22220%22%20viewBox%3D%220%200%20220%20220%22%3E%3Cg%20transform%3D%22rotate%28180%20110%20110%29%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23c9a865%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2016h120M16%2016v120%22/%3E%3Cpath%20d%3D%22M28%2028h70M28%2028v70%22%20stroke-opacity%3D%22.35%22/%3E%3Cpath%20d%3D%22M40%2092c0-18%2014-30%2030-30s28%2012%2028%2026-10%2022-22%2022-18-8-18-17%206-13%2012-13%22/%3E%3Cpath%20d%3D%22M92%2040c18%200%2030%2014%2030%2030s-12%2028-26%2028%22/%3E%3Cpath%20d%3D%22M98%2070c0-10%208-17%2017-17s15%207%2015%2015-6%2012-12%2012%22/%3E%3Cpath%20d%3D%22M60%20120c-14%200-24%2010-24%2022s9%2020%2020%2020%2016-7%2016-15-5-11-10-11%22/%3E%3Cpath%20d%3D%22M120%2060c0-14%2010-24%2022-24s20%209%2020%2020-7%2016-15%2016-11-5-11-10%22/%3E%3Cpath%20d%3D%22M70%20110c20%206%2034%200%2040-20%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23c9a865%22%20fill-opacity%3D%22.45%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%22136%22%20cy%3D%2216%22%20r%3D%223.5%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22136%22%20r%3D%223.5%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); --cBL: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22220%22%20height%3D%22220%22%20viewBox%3D%220%200%20220%20220%22%3E%3Cg%20transform%3D%22rotate%28270%20110%20110%29%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23c9a865%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2016h120M16%2016v120%22/%3E%3Cpath%20d%3D%22M28%2028h70M28%2028v70%22%20stroke-opacity%3D%22.35%22/%3E%3Cpath%20d%3D%22M40%2092c0-18%2014-30%2030-30s28%2012%2028%2026-10%2022-22%2022-18-8-18-17%206-13%2012-13%22/%3E%3Cpath%20d%3D%22M92%2040c18%200%2030%2014%2030%2030s-12%2028-26%2028%22/%3E%3Cpath%20d%3D%22M98%2070c0-10%208-17%2017-17s15%207%2015%2015-6%2012-12%2012%22/%3E%3Cpath%20d%3D%22M60%20120c-14%200-24%2010-24%2022s9%2020%2020%2020%2016-7%2016-15-5-11-10-11%22/%3E%3Cpath%20d%3D%22M120%2060c0-14%2010-24%2022-24s20%209%2020%2020-7%2016-15%2016-11-5-11-10%22/%3E%3Cpath%20d%3D%22M70%20110c20%206%2034%200%2040-20%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23c9a865%22%20fill-opacity%3D%22.45%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%22136%22%20cy%3D%2216%22%20r%3D%223.5%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22136%22%20r%3D%223.5%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); --compass: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22520%22%20height%3D%22520%22%20viewBox%3D%220%200%20520%20520%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231a0f05%22%20stroke-opacity%3D%22.13%22%3E%3Ccircle%20cx%3D%22260%22%20cy%3D%22260%22%20r%3D%22240%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%22260%22%20cy%3D%22260%22%20r%3D%22226%22%20stroke-width%3D%221%22/%3E%3Ccircle%20cx%3D%22260%22%20cy%3D%22260%22%20r%3D%22150%22%20stroke-width%3D%221.5%22%20stroke-dasharray%3D%224%208%22/%3E%3Ccircle%20cx%3D%22260%22%20cy%3D%22260%22%20r%3D%2270%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M260%2020v480M20%20260h480M90%2090l340%20340M430%2090L90%20430%22%20stroke-width%3D%221%22/%3E%3Cpath%20d%3D%22M260%2040l22%20220-22%20220-22-220z%20M40%20260l220-22%20220%2022-220%2022z%22%20stroke-width%3D%222%22/%3E%3C/g%3E%3Cg%20fill%3D%22%231a0f05%22%20fill-opacity%3D%22.14%22%20font-family%3D%22serif%22%20font-size%3D%2234%22%20text-anchor%3D%22middle%22%3E%3Ctext%20x%3D%22260%22%20y%3D%2278%22%3E%E5%8C%97%3C/text%3E%3Ctext%20x%3D%22260%22%20y%3D%22470%22%3E%E5%8D%97%3C/text%3E%3Ctext%20x%3D%22462%22%20y%3D%22272%22%3E%E6%9D%B1%3C/text%3E%3Ctext%20x%3D%2258%22%20y%3D%22272%22%3E%E8%A5%BF%3C/text%3E%3C/g%3E%3C/svg%3E"); }
+.screen {
+  background:
+    var(--cTL) left 14px top 14px / 200px no-repeat,
+    var(--cTR) right 14px top 14px / 200px no-repeat,
+    var(--cBR) right 14px bottom 14px / 200px no-repeat,
+    var(--cBL) left 14px bottom 14px / 200px no-repeat,
+    var(--compass) center 42% / min(560px, 70vmin) no-repeat,
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(196, 160, 104, 0.24), transparent 72%),
+    var(--map) center / 640px 420px,
+    var(--fret) 0 0 / 48px,
+    linear-gradient(#5a4329, #3d2c1b);
+}
+.screen.in-game {
+  background:
+    var(--cTL) left 6px top 6px / 150px no-repeat,
+    var(--cTR) right 6px top 6px / 150px no-repeat,
+    var(--compass) center 38% / min(520px, 62vmin) no-repeat,
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(196, 160, 104, 0.24), transparent 72%),
+    var(--map) center / 640px 420px,
+    var(--fret) 0 0 / 48px,
+    linear-gradient(#5a4329, #3d2c1b);
+}
+/* fret band under the top bar and along the top of the hand tray */
+.topbar { position: relative; }
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 7px; background: var(--band) 0 0 / 14px 7px repeat-x; opacity: 0.9; pointer-events: none; z-index: 3; }
+.mine { position: relative; }
+.mine::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: var(--band) 0 0 / 20px 10px repeat-x; pointer-events: none; }
+/* panels: a thin fret strip on top, like a lacquer box lid */
+.panel, .dialog, .gd-box, .log-wrap { position: relative; }
+.panel::before, .dialog::before, .log-wrap::before { content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 6px; background: var(--band) 0 0 / 12px 6px repeat-x; opacity: 0.75; border-radius: 0 0 4px 4px; pointer-events: none; }
+.player { background-image: var(--fret), linear-gradient(170deg, #4a3826, #33251a 75%) !important; background-size: 36px, auto !important; }
+.home h1 { font-size: 2.6em; letter-spacing: 1px; }
+.home h1::after { content: ''; display: block; height: 8px; width: 220px; margin-top: 6px; background: var(--band) 0 0 / 16px 8px repeat-x; }
+@media (max-width: 640px) {
+  .screen { background-size: 120px, 120px, 120px, 120px, min(420px, 90vmin), auto, 640px 420px, 48px, auto; }
+  .screen.in-game { background-size: 96px, 96px, min(360px, 80vmin), auto, 640px 420px, 48px, auto; }
+}
+
+/* ---------- painted war-table background (art/table-desk.jpg, art/table-phone.jpg) ---------- */
+.screen, .screen.in-game {
+  background:
+    linear-gradient(rgba(24, 15, 6, 0.30), rgba(24, 15, 6, 0.30)),
+    url('/art/table-desk.jpg') center / cover no-repeat,
+    #3d2c1b;
+}
+@media (max-width: 640px), (orientation: portrait) {
+  .screen, .screen.in-game {
+    background:
+      linear-gradient(rgba(24, 15, 6, 0.30), rgba(24, 15, 6, 0.30)),
+      url('/art/table-phone.jpg') center / cover no-repeat,
+      #3d2c1b;
+  }
+}
+/* text that sits straight on the map needs a dark ink colour or a backing */
+.ring-hub { color: #3a2410 !important; opacity: 0.85 !important; }
+.ring-hub small { color: #3a2410 !important; font-weight: 600; }
+.discard-pile .muted { color: #3a2410; font-weight: 600; }
+/* home screen: a dark lacquer board behind the form, so text stays readable on the light map */
+.home { background: linear-gradient(180deg, rgba(42, 30, 18, 0.93), rgba(30, 21, 12, 0.93)); border: 1px solid #7a6040; border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); padding: 22px 26px 18px !important; margin-top: 28px !important; margin-bottom: 28px !important; }
+@media (max-width: 640px) { .home { margin: 12px !important; padding: 16px 16px 14px !important; } }
+
+
+/* ---------- commander plaques: carved lacquer tablet with bronze corners ---------- */
+:root { --pTL: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e6c98a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23a8844a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235e4422%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M1%201h22v4H9a4%204%200%200%200-4%204v14H1z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.8%22/%3E%3Cpath%20d%3D%22M8%208h7v2.2h-4.8V15H8z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.6%22/%3E%3Ccircle%20cx%3D%224%22%20cy%3D%224%22%20r%3D%221.6%22%20fill%3D%22%233a2812%22/%3E%3C/svg%3E"); --pTR: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e6c98a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23a8844a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235e4422%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%20transform%3D%22rotate%2890%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%201h22v4H9a4%204%200%200%200-4%204v14H1z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.8%22/%3E%3Cpath%20d%3D%22M8%208h7v2.2h-4.8V15H8z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.6%22/%3E%3Ccircle%20cx%3D%224%22%20cy%3D%224%22%20r%3D%221.6%22%20fill%3D%22%233a2812%22/%3E%3C/g%3E%3C/svg%3E"); --pBR: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e6c98a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23a8844a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235e4422%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%20transform%3D%22rotate%28180%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%201h22v4H9a4%204%200%200%200-4%204v14H1z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.8%22/%3E%3Cpath%20d%3D%22M8%208h7v2.2h-4.8V15H8z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.6%22/%3E%3Ccircle%20cx%3D%224%22%20cy%3D%224%22%20r%3D%221.6%22%20fill%3D%22%233a2812%22/%3E%3C/g%3E%3C/svg%3E"); --pBL: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e6c98a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23a8844a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235e4422%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%20transform%3D%22rotate%28270%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%201h22v4H9a4%204%200%200%200-4%204v14H1z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.8%22/%3E%3Cpath%20d%3D%22M8%208h7v2.2h-4.8V15H8z%22%20fill%3D%22url%28%23b%29%22%20stroke%3D%22%233a2812%22%20stroke-width%3D%22.6%22/%3E%3Ccircle%20cx%3D%224%22%20cy%3D%224%22%20r%3D%221.6%22%20fill%3D%22%233a2812%22/%3E%3C/g%3E%3C/svg%3E"); }
+.player {
+  border: 1px solid #1c120a !important;
+  border-top: 1px solid #1c120a !important;
+  border-radius: 6px !important;
+  background:
+    var(--pTL) left 2px top 2px / 22px no-repeat,
+    var(--pTR) right 2px top 2px / 22px no-repeat,
+    var(--pBR) right 2px bottom 2px / 22px no-repeat,
+    var(--pBL) left 2px bottom 2px / 22px no-repeat,
+    linear-gradient(var(--pc), var(--pc)) top / 100% 5px no-repeat,
+    radial-gradient(ellipse at 30% 0%, rgba(255, 220, 160, 0.10), transparent 60%),
+    repeating-linear-gradient(88deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 9px),
+    linear-gradient(170deg, #5a3f26, #3a2717 60%, #2b1c10) !important;
+  box-shadow:
+    inset 0 0 0 3px #2a1a0d,
+    inset 0 0 0 4px #9a7a48,
+    inset 0 0 0 6px rgba(42, 26, 13, 0.6),
+    0 6px 14px rgba(0, 0, 0, 0.55) !important;
+  isolation: isolate;
+}
+/* faint kingdom seal pressed into the wood */
+.player::after { content: ''; position: absolute; right: 8px; bottom: 6px; width: 54px; height: 54px; background: center / contain no-repeat; opacity: 0.16; filter: grayscale(0.3) sepia(0.4); pointer-events: none; z-index: -1; }
+.player.k-shu::after { background-image: url('/art/kingdom-shu.png'); }
+.player.k-wei::after { background-image: url('/art/kingdom-wei.png'); }
+.player.k-wu::after { background-image: url('/art/kingdom-wu.png'); }
+.player.k-qun::after { background-image: url('/art/kingdom-qun.png'); }
+.mine .player::after { width: 76px; height: 76px; right: 12px; bottom: 10px; }
+/* states: an outer ring, still no glow */
+.player.current { box-shadow: inset 0 0 0 3px #2a1a0d, inset 0 0 0 4px #e2c27a, inset 0 0 0 6px rgba(42, 26, 13, 0.6), 0 0 0 2px var(--pc), 0 8px 16px rgba(0, 0, 0, 0.6) !important; }
+.player.prompted { box-shadow: inset 0 0 0 3px #2a1a0d, inset 0 0 0 4px #9a7a48, inset 0 0 0 6px rgba(42, 26, 13, 0.6), 0 0 0 2px var(--red), 0 8px 16px rgba(0, 0, 0, 0.6) !important; }
+.player.targetable { box-shadow: inset 0 0 0 3px #2a1a0d, inset 0 0 0 4px #f1d58a, inset 0 0 0 6px rgba(42, 26, 13, 0.6), 0 0 0 3px #f1d58a, 0 10px 18px rgba(0, 0, 0, 0.6) !important; }
+/* portrait in a bronze frame */
+.player .p-portrait { border: 2px solid #b08d55 !important; border-radius: 4px; box-shadow: 0 0 0 1px #2a1a0d, 0 0 0 3px #6e5330, 0 3px 6px rgba(0, 0, 0, 0.6); }
+/* name row with a thin fret rule under it */
+.player .p-head { padding-bottom: 3px; margin-bottom: 2px; background: var(--band) left bottom / 10px 5px repeat-x; background-blend-mode: normal; }
+.player .p-name { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.player .p-general { color: #e6cf98; }
+.player .sk { background: rgba(20, 12, 6, 0.55); border: 1px solid rgba(176, 141, 85, 0.45); }
+/* seat number as a bronze token */
+.player .seat-no { border: 2px solid #2a1a0d !important; box-shadow: 0 0 0 1px #b08d55, 0 2px 4px rgba(0, 0, 0, 0.6); }
+/* keep each seat's colour readable: muted seat-colour frame + top ribbon */
+.player { border: 2px solid color-mix(in srgb, var(--pc, #6e5330) 65%, #2a1a0d) !important; border-top: 2px solid color-mix(in srgb, var(--pc, #6e5330) 65%, #2a1a0d) !important; background-size: 26px, 26px, 26px, 26px, 100% 6px, auto, auto, auto !important; }
+.player .p-head { background-size: 8px 4px; }
