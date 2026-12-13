@@ -1,6 +1,6 @@
 # Prompt ภาพการ์ดในกองจั่วสำหรับ Gemini — สไตล์แฟนตาซี (แนวตั้ง 3:4)
 
-สไตล์เดียวกับการ์ดบทบาท: ภาพสิ่งของ สัญลักษณ์ และเอฟเฟกต์แสง ไม่มีคน ไม่มีสัตว์ (การ์ดม้าใช้อานม้ากับเกือกม้าเรืองแสงแทนตัวม้า)
+สไตล์เดียวกับการ์ดบทบาท: ภาพสิ่งของ สัญลักษณ์ และเอฟเฟกต์แสง ไม่มีคน ไม่มีสัตว์ ยกเว้นการ์ดม้าทั้ง 3 ใบที่มีตัวม้าจริง (ไม่มีคนขี่)
 
 วิธีใช้: คัดลอก prompt ทีละกล่องไปวางใน Gemini ตั้งสัดส่วน 3:4 แนวตั้ง แล้ว push ไว้ที่ `public/art/cards/` ตามชื่อไฟล์ (นามสกุล .jpeg หรือ .jpg ก็ได้)
 
@@ -307,31 +307,31 @@ No people, no faces, no hands, no figures. No animals or creatures of any kind. 
 
 ```
 Original fantasy card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "War Horse".
-Subject: an ornate armored war saddle with heavy barding plates and reins resting on a stone stand, glowing protective aura, no horse.
-Background: dusty battlefield, slightly blurred so the subject stands out.
-Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the subject centered and large.
+Subject: one powerful dark bay war horse standing proud and facing slightly to the side, wearing ornate Chinese lamellar barding armor with bronze plates over its chest and neck, a red-tasseled headpiece and a heavy war saddle with no rider. A faint golden protective aura surrounds it.
+Background: dusty battlefield with banners and smoke, slightly blurred so the horse stands out.
+Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the horse centered and large, whole horse visible.
 Vertical image, aspect ratio 3:4, fill the whole image edge to edge.
-No people, no faces, no hands, no figures. No animals or creatures of any kind. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+The horse is the only living creature in the image. No riders, no people, no faces, no hands. No other animals. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
 
 ## 28. ม้าเร็ว → `cards/swiftHorse.jpg`
 
 ```
 Original fantasy card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Swift Horse".
-Subject: a light racing saddle with flowing ribbons and stirrups, streaks of green wind and speed lines rushing past it, no horse.
-Background: open plains at dawn, slightly blurred so the subject stands out.
-Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the subject centered and large.
+Subject: one slender light chestnut horse galloping at full speed in side view, mane and tail streaming, a light racing saddle with flowing silk ribbons and no rider, streaks of green wind and speed lines rushing around it.
+Background: open grassy plains at dawn, slightly blurred so the horse stands out.
+Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the horse centered and large, whole horse visible.
 Vertical image, aspect ratio 3:4, fill the whole image edge to edge.
-No people, no faces, no hands, no figures. No animals or creatures of any kind. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+The horse is the only living creature in the image. No riders, no people, no faces, no hands. No other animals. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
 
 ## 29. ม้าสายฟ้า → `cards/thunderHorse.jpg`
 
 ```
 Original fantasy card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Thunder Horse".
-Subject: an ornate saddle crackling with blue lightning, glowing horseshoes leaving trails of electric light behind them, no horse.
-Background: night storm, slightly blurred so the subject stands out.
-Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the subject centered and large.
+Subject: one majestic white horse rearing up on its hind legs, its mane crackling with blue lightning, glowing hooves leaving trails of electric light, an ornate saddle with silver fittings and no rider.
+Background: night storm with lightning bolts across dark clouds, slightly blurred so the horse stands out.
+Style: highly detailed digital painting, dramatic cinematic lighting, rich saturated colors with glowing magical effects, the horse centered and large, whole horse visible.
 Vertical image, aspect ratio 3:4, fill the whole image edge to edge.
-No people, no faces, no hands, no figures. No animals or creatures of any kind. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+The horse is the only living creature in the image. No riders, no people, no faces, no hands. No other animals. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
