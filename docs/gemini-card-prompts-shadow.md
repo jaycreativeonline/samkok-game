@@ -139,7 +139,7 @@ No control rods, no sticks, no wires or strings attached to anything. No people,
 
 ```
 Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Alliance".
-Subject: two banners of different kingdoms crossed, their poles tied together with a red cord.
+Subject: two halves of a round carved jade token being joined back together into one disc, tied with a red knotted cord, resting on an unrolled treaty scroll with two blank red seal marks side by side, a few peach blossoms around. A peaceful scene of friendship: no weapons, no spears, no banners, nothing crossed or clashing.
 Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
 Square image, aspect ratio 1:1, the subject large and filling the image, centered.
 No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
@@ -211,7 +211,7 @@ No control rods, no sticks, no wires or strings attached to anything. No people,
 
 ```
 Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Armor-Piercing Halberd".
-Subject: a heavy halberd driven through a cracked shield, broken armor plates flying.
+Subject: a single ornate crescent halberd (fangtian ji) standing diagonally on its own: a long spear point at the top with two crescent-moon blades on either side, a long carved shaft and a red tassel below the head. Only the halberd, no shield, no armor, no broken pieces.
 Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
 Square image, aspect ratio 1:1, the subject large and filling the image, centered.
 No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
