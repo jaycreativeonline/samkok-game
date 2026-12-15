@@ -657,6 +657,7 @@ function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, 
   return `
     <button class="card ${isRed(c) ? 'red' : ''} kind-${def.kind} ${usable ? 'usable' : 'dim'} ${selected ? 'selected' : ''} ${picked ? 'discarding' : ''} ${plan ? 'plan' : ''} ${arriving.has(c.id) ? 'arriving' : ''}"
       data-act="${act}" data-id="${c.id}" title="${esc(def.text)}">
+      <span class="c-art" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${c.def}.jpg')"></span>
       <span class="c-corner">${SUIT_SYMBOL[c.suit]}${RANK[c.rank]}</span>
       <span class="c-name">${esc(def.name)}</span>
       <span class="c-text">${plan ? '📜 การ์ดแผน · ' : ''}${esc(def.text)}</span>

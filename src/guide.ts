@@ -122,7 +122,7 @@ function cardsHtml(): string {
       return `<section class="gd-sec"><h3>${title} <small>${n} ใบ</small></h3><div class="gd-cards">${items
         .map(([d, c]) => {
           const def = CARD_DEFS[d];
-          return `<div class="card gd-card kind-${def.kind}"><span class="gd-count">×${c}</span><span class="c-name">${esc(def.name)}</span><span class="c-text">${esc(def.text)}</span></div>`;
+          return `<div class="card gd-card kind-${def.kind}"><span class="c-art" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${d}.jpg')"></span><span class="gd-count">×${c}</span><span class="c-name">${esc(def.name)}</span><span class="c-text">${esc(def.text)}</span></div>`;
         })
         .join('')}</div></section>`;
     }).join('')}`;
