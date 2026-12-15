@@ -56,16 +56,39 @@ describe('drawing roles', () => {
     expect(() => applyAction(s, 'p3', { type: 'drawRole', index: 9 })).toThrow(GameError);
     s = applyAction(s, 'p3', { type: 'drawRole', index: 2 });
     expect(playerView(s, 'p3').roleDrawn).toBe(true);
-    expect(s.prompt?.player).toBe('p0');
+    expect(s.players.find((p) => p.id === s.prompt?.player)?.isBot).toBe(true);
+    const tableBefore = s.players.map((p) => p.id);
     while (s.phase === 'role') s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
     expect(s.phase).toBe('pick');
     expect(s.players.map((p) => p.role).sort()).toEqual(['loyal', 'rebel', 'rebel', 'ruler', 'spy']);
     expect(s.players[0].role).toBe('ruler');
     expect(s.players.map((p) => p.seat)).toEqual([0, 1, 2, 3, 4]);
     // the table keeps its order around the ruler
-    const ids = s.players.map((p) => Number(p.id.slice(1)));
-    for (let i = 1; i < 5; i++) expect(ids[i]).toBe((ids[0] + i) % 5);
-    expect(s.prompt).toMatchObject({ player: s.players[0].id, kind: 'pick' });
+    const r = tableBefore.indexOf(s.players[0].id);
+    expect(s.players.map((p) => p.id)).toEqual(tableBefore.map((_, i) => tableBefore[(i + r) % 5]));
+    expect(s.prompt).toBeNull();
+    expect(playerView(s, 'p3').pickOptions).toHaveLength(3);
+  });
+});
+
+describe('random seating', () => {
+  it('seats players in a random order, not the order they joined', () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = createGame(seats(5), seed, { drawRoles: true });
+      orders.add(s.players.map((p) => p.id).join(','));
+      expect(s.players.map((p) => p.seat)).toEqual([0, 1, 2, 3, 4]);
+    }
+    expect(orders.size).toBeGreaterThan(10);
+  });
+  it('does not tie the seat after the ruler to any role', () => {
+    const next = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      let s = createGame(seats(5).map((x) => ({ ...x, isBot: true })), seed, { drawRoles: true });
+      while (s.phase === 'role') s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
+      next.add(s.players[1].role);
+    }
+    expect(next.size).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -92,39 +115,43 @@ describe('setup', () => {
 });
 
 describe('picking generals', () => {
-  it('ruler picks first from 4 public-facing options, others from 3 hidden ones', () => {
+  it('everyone picks at once from their own 3 hidden options, never shared', () => {
     let s = createGame(seats(5), 21);
     expect(s.phase).toBe('pick');
-    expect(s.prompt).toMatchObject({ player: s.players[0].id, kind: 'pick' });
+    expect(s.prompt).toBeNull();
     expect(s.players.every((p) => p.hand.length === 0)).toBe(true);
-    const ruler = s.players[0];
-    const rulerView = playerView(s, ruler.id);
-    expect(rulerView.pickOptions).toHaveLength(4);
-    expect(playerView(s, s.players[1].id).pickOptions).toEqual([]);
-    expect(JSON.stringify(publicView(s))).not.toContain(rulerView.pickOptions[1]);
+    const opts = s.players.map((p) => playerView(s, p.id).pickOptions);
+    for (const o of opts) expect(o).toHaveLength(3);
+    expect(new Set(opts.flat()).size).toBe(15); // no two players share an option
+    expect(publicView(s).picking).toHaveLength(5);
+    const json = JSON.stringify(publicView(s));
+    for (const g of opts.flat()) expect(json).not.toContain(`"${g}"`);
 
+    const [ruler, second] = s.players;
     expect(() => applyAction(s, ruler.id, { type: 'pick', general: 'nope' })).toThrow(GameError);
+    expect(() => applyAction(s, ruler.id, { type: 'pick', general: opts[1][0] })).toThrow(GameError); // someone else's
     expect(() => applyAction(s, ruler.id, { type: 'endPlay' })).toThrow(GameError);
-    s = applyAction(s, ruler.id, { type: 'pick', general: rulerView.pickOptions[2] });
-    expect(publicView(s).players[0].general).toBe(rulerView.pickOptions[2]);
 
-    const second = s.players[1];
-    expect(s.prompt).toMatchObject({ player: second.id, kind: 'pick' });
-    const opts = playerView(s, second.id).pickOptions;
-    expect(opts).toHaveLength(3);
-    expect(opts).not.toContain(rulerView.pickOptions[2]);
-    s = applyAction(s, second.id, { type: 'pick', general: opts[0] });
-    // others can't see a non-ruler's pick yet, but the picker can
+    // any order: the second player answers before the ruler
+    s = applyAction(s, second.id, { type: 'pick', general: opts[1][0] });
+    expect(() => applyAction(s, second.id, { type: 'pick', general: opts[1][1] })).toThrow(GameError);
     expect(publicView(s).players[1].general).toBe('');
-    expect(playerView(s, second.id).players[1].general).toBe(opts[0]);
+    expect(playerView(s, second.id).players[1].general).toBe(opts[1][0]);
+    expect(playerView(s, second.id).pickOptions).toEqual([]);
+    expect(publicView(s).picking).not.toContain(second.id);
 
-    for (const p of s.players.slice(2)) {
-      s = applyAction(s, p.id, { type: 'pick', general: playerView(s, p.id).pickOptions[0] });
+    s = applyAction(s, ruler.id, { type: 'pick', general: opts[0][2] });
+    // even the ruler's choice stays hidden until everyone has chosen
+    expect(publicView(s).players[0].general).toBe('');
+    for (const [i, p] of s.players.entries()) {
+      if (i < 2) continue;
+      s = applyAction(s, p.id, { type: 'pick', general: opts[i][0] });
     }
     // start-of-turn skills may ask the ruler something first
     while (s.prompt) s = applyAction(s, s.prompt.player, botAction(s, s.prompt.player));
     expect(s.phase).toBe('play');
     expect(s.current).toBe(0);
+    expect(s.players[0].general).toBe(opts[0][2]);
     expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
     expect(s.players[0].maxHp).toBeGreaterThanOrEqual(4); // ruler +1 with 5 players
     expect(s.players[0].hand.length).toBeGreaterThanOrEqual(5);
@@ -132,14 +159,76 @@ describe('picking generals', () => {
     expect(publicView(s).players.every((p) => p.general !== '')).toBe(true);
   });
 
-  it('8 players always have enough generals to choose from', () => {
+  it('bots pick one by one and wait for the humans', () => {
+    const st = seats(5).map((x, i) => ({ ...x, isBot: i !== 2 }));
+    let s = createGame(st, 4);
+    while (currentActor(s)) s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
+    expect(s.phase).toBe('pick');
+    expect(publicView(s).picking).toEqual([s.players.find((p) => !p.isBot)!.id]);
+  });
+
+  it('8 players still get distinct options', () => {
     let s = createGame(seats(8), 5);
-    while (s.phase === 'pick') {
-      const id = s.prompt!.player;
-      expect(s.pickOptions.length).toBeGreaterThanOrEqual(2);
-      s = applyAction(s, id, botAction(s, id));
-    }
+    const opts = s.players.map((p) => playerView(s, p.id).pickOptions);
+    for (const o of opts) expect(o.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(opts.flat()).size).toBe(opts.flat().length);
+    for (const p of s.players) s = applyAction(s, p.id, botAction(s, p.id));
     expect(s.phase).toBe('play');
+  });
+});
+
+describe('drawing by hand', () => {
+  it('a person taps the deck to draw in their draw phase and to flip their own judgment', () => {
+    const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
+    let s = createGame(st, 11, NO_PICK);
+    const me = 'p0';
+    const botsUntil = (stop: (x: GameState) => boolean) => {
+      for (let i = 0; i < 400 && !stop(s); i++) {
+        // a group question waiting only on the person: they pass
+        const a = currentActor(s) ?? s.prompt!.player;
+        s = applyAction(s, a, currentActor(s) ? botAction(s, a) : { type: 'respond', cardIds: [] });
+      }
+    };
+    botsUntil((x) => !!x.prompt?.tap);
+    expect(s.prompt).toMatchObject({ player: me, kind: 'choose', tap: 'draw', count: 2 });
+    const before = getPlayer(s, me).hand.length;
+    s = applyAction(s, me, { type: 'choose', id: 'go' });
+    expect(getPlayer(s, me).hand.length).toBe(before + 2);
+
+    // a confine waiting on me is flipped by my own tap next turn
+    getPlayer(s, me).delayed = [card('confine')];
+    s = applyAction(s, me, { type: 'endPlay' });
+    botsUntil((x) => !!x.prompt?.tap);
+    expect(s.prompt).toMatchObject({ player: me, tap: 'judge' });
+    const deck = s.deck.length;
+    s = applyAction(s, me, { type: 'choose', id: 'go' });
+    expect(s.deck.length).toBe(deck - 1);
+    expect(s.log.some((l) => l.includes('เปิดตัดสิน'))).toBe(true);
+  });
+
+  it('when Zhuge Liang re-judges, the old card is discarded and the judged person flips again', () => {
+    const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
+    let s = createGame(st, 11, NO_PICK);
+    const me = 'p0';
+    const zl = s.players.find((p) => p.id !== me)!;
+    zl.general = 'zhugeliang';
+    for (let i = 0; i < 400 && !(s.prompt?.player === me && s.prompt.tap === 'draw'); i++) s = currentActor(s) ? applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!)) : applyAction(s, s.prompt!.player, { type: 'respond', cardIds: [] });
+    s = applyAction(s, me, { type: 'choose', id: 'go' });
+    getPlayer(s, me).delayed = [card('confine')];
+    s = applyAction(s, me, { type: 'endPlay' });
+    for (let i = 0; i < 400 && !(s.prompt?.player === me && s.prompt.tap === 'judge'); i++) s = currentActor(s) ? applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!)) : applyAction(s, s.prompt!.player, { type: 'respond', cardIds: [] });
+    s = applyAction(s, me, { type: 'choose', id: 'go' });
+    // Zhuge Liang is offered the re-judge
+    expect(s.prompt).toMatchObject({ player: zl.id, kind: 'choose' });
+    const first = (s.stack[s.stack.length - 2] as { card: Card }).card;
+    const fxBefore = s.fxN ?? 0;
+    s = applyAction(s, zl.id, { type: 'choose', id: 'yes' });
+    expect(s.discard.some((c) => c.id === first.id)).toBe(true);
+    expect(s.prompt).toMatchObject({ player: me, tap: 'judge' });
+    expect(s.prompt!.reason).toContain('เปิดใหม่');
+    s = applyAction(s, me, { type: 'choose', id: 'go' });
+    expect(s.log.some((l) => l.includes('เปิดตัดสินใหม่'))).toBe(true);
+    expect((s.fx ?? []).some((f) => f.kind === 'judge' && f.n > fxBefore)).toBe(true);
   });
 });
 
@@ -450,7 +539,7 @@ describe('combat', () => {
     expect(publicView(s).players.every((p) => p.role !== null)).toBe(true);
   });
 
-  it('duel: target goes first, first one without strike loses', () => {
+  it('duel: the user picks who goes first, first one without strike loses', () => {
     let s = setup();
     const [a, b] = s.players;
     const du = card('duel');
@@ -458,13 +547,31 @@ describe('combat', () => {
     a.hand = [du];
     b.hand = [sb];
     s = applyAction(s, a.id, { type: 'play', cardId: du.id, target: b.id });
-    s = pass(s, { player: b.id, kind: 'strike' }); // everyone was offered a nullify first
+    s = pass(s, { player: a.id, kind: 'choose' }); // everyone was offered a nullify first
+    expect(s.prompt).toMatchObject({ player: a.id, kind: 'choose' });
+    expect(s.prompt!.options!.map((o) => o.id)).toEqual(['tgt', 'src']);
+    s = applyAction(s, a.id, { type: 'choose', id: 'tgt' });
     expect(s.prompt).toMatchObject({ player: b.id, kind: 'strike' });
     s = applyAction(s, b.id, { type: 'respond', cardIds: [sb.id] });
     expect(s.prompt).toMatchObject({ player: a.id, kind: 'strike' }); // a has none but is still asked
     s = pass(s);
     expect(getPlayer(s, a.id).hp).toBe(3);
     expect(getPlayer(s, b.id).hp).toBe(4);
+  });
+
+  it('duel: the user may choose to go first', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const du = card('duel');
+    a.hand = [du];
+    b.hand = [card('strike')];
+    s = applyAction(s, a.id, { type: 'play', cardId: du.id, target: b.id });
+    s = pass(s, { player: a.id, kind: 'choose' });
+    s = applyAction(s, a.id, { type: 'choose', id: 'src' });
+    expect(s.prompt).toMatchObject({ player: a.id, kind: 'strike' });
+    s = pass(s); // a has no strike: a loses at once
+    expect(getPlayer(s, a.id).hp).toBe(3);
+    expect(getPlayer(s, b.id).hand).toHaveLength(1);
   });
 
   it('volley asks every other player in turn', () => {
@@ -533,6 +640,60 @@ describe('base set skills and cards', () => {
     expect(asked).not.toContain(b.id);
     s = passUntil(s, '-');
     expect(getPlayer(s, b.id).hand.map((c) => c.id)).toEqual([keep.id]);
+  });
+
+  it('a nullify question goes to everyone at once and the first nullify wins', () => {
+    let s = setup();
+    const [a, b, c, d] = s.players;
+    const sab = card('sabotage');
+    const nulC = card('nullify');
+    const nulD = card('nullify');
+    a.hand = [sab];
+    b.hand = [card('guard')];
+    c.hand = [nulC];
+    d.hand = [nulD];
+    s = applyAction(s, a.id, { type: 'play', cardId: sab.id, target: b.id });
+    expect(s.prompt).toMatchObject({ kind: 'nullify' });
+    expect(s.prompt!.group!.sort()).toEqual([b.id, c.id, d.id].sort());
+    const ask = s.prompt!.ask!;
+    // d answers before b and c have said anything
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [nulD.id], ask });
+    // c's answer was to the old question: refused
+    expect(() => applyAction(s, c.id, { type: 'respond', cardIds: [nulC.id], ask })).toThrow(GameError);
+    // a new round: everyone but d may cancel the cancel, the user included
+    expect(s.prompt!.group!.sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(s.prompt!.ask).not.toBe(ask);
+    for (const id of [a.id, b.id, c.id]) s = applyAction(s, id, { type: 'respond', cardIds: [], ask: s.prompt!.ask });
+    s = passUntil(s, '-');
+    expect(getPlayer(s, b.id).hand).toHaveLength(1); // sabotage was cancelled
+    expect(getPlayer(s, c.id).hand).toHaveLength(1); // c kept their nullify
+  });
+
+  it('sabotage: the user chooses a random hand card or which equipment to strip', () => {
+    const go = (pick: (opts: { id: string }[]) => string) => {
+      let s = setup();
+      const [a, b] = s.players;
+      const sab = card('sabotage');
+      const armor = card('rhinoArmor');
+      const keep = [card('guard'), card('guard')];
+      a.hand = [sab];
+      b.hand = [...keep];
+      b.equip.armor = armor;
+      s = applyAction(s, a.id, { type: 'play', cardId: sab.id, target: b.id });
+      s = passUntil(s, a.id);
+      while (s.prompt?.kind === 'nullify') s = passUntil(applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] }), a.id);
+      expect(s.prompt).toMatchObject({ player: a.id, kind: 'choose' });
+      const ids = s.prompt!.options!.map((o) => o.id);
+      expect(ids).toEqual(['eq:armor', 'hand']);
+      s = applyAction(s, a.id, { type: 'choose', id: pick(s.prompt!.options!) });
+      return getPlayer(s, b.id);
+    };
+    const stripped = go(() => 'eq:armor');
+    expect(stripped.equip.armor).toBeUndefined();
+    expect(stripped.hand).toHaveLength(2);
+    const lost = go(() => 'hand');
+    expect(lost.equip.armor).toBeDefined();
+    expect(lost.hand).toHaveLength(1);
   });
 
   it('weapons do something when their strike deals damage', () => {
@@ -810,8 +971,8 @@ describe('nobody is asked to cancel their own tactic', () => {
     const needsTarget = ['sabotage', 'raid', 'duel', 'alliance', 'confine'].includes(def);
     s = applyAction(s, a.id, { type: 'play', cardId: tc.id, ...(needsTarget ? { target: b.id } : {}) });
     for (let i = 0; i < 60 && s.prompt; i++) {
-      if (s.prompt.kind === 'nullify') expect(s.prompt.player, `${def}: asked ${s.prompt.player}`).not.toBe(a.id);
-      s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+      if (s.prompt.kind === 'nullify') expect(s.prompt.group ?? [s.prompt.player], `${def}: asked ${s.prompt.player}`).not.toContain(a.id);
+      s = applyAction(s, s.prompt.player, s.prompt.kind === 'choose' ? { type: 'choose', id: s.prompt.options![0].id } : { type: 'respond', cardIds: [] });
     }
   });
 
@@ -858,5 +1019,110 @@ describe('game clock', () => {
     stampClock(s, 9000);
     stampClock(s, 12000);
     expect(s.endedAt).toBe(9000);
+  });
+});
+
+describe('พี่ใหญ่ติน', () => {
+  function setup() {
+    const s = createGame(seats(4), 5, NO_PICK);
+    for (const p of s.players) {
+      p.general = 'ganning';
+      p.hand = [];
+      p.equip = {};
+      p.delayed = [];
+      p.hp = p.maxHp = 4;
+    }
+    s.players[0].general = 'tin';
+    s.players[0].hp = s.players[0].maxHp = 5;
+    return s;
+  }
+  const passAll = (s: GameState) => {
+    for (let i = 0; i < 60 && s.prompt; i++) s = applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] });
+    return s;
+  };
+
+  it('กวาดล้างโลหิต: pays 1 life, then everyone else guards or loses 1', () => {
+    let s = setup();
+    const [t, b, c, d] = s.players;
+    const g = card('guard');
+    c.hand = [g];
+    s = applyAction(s, t.id, { type: 'skill', key: 'bloodSweep', cardIds: [] });
+    // c guards, the others don't
+    for (let i = 0; i < 20 && s.prompt; i++) {
+      const pr = s.prompt;
+      s = applyAction(s, pr.player, { type: 'respond', cardIds: pr.player === c.id && pr.kind === 'guard' ? [g.id] : [] });
+    }
+    expect(getPlayer(s, t.id).hp).toBe(4);
+    expect(getPlayer(s, b.id).hp).toBe(3);
+    expect(getPlayer(s, c.id).hp).toBe(4);
+    expect(getPlayer(s, d.id).hp).toBe(3);
+    expect(() => applyAction(s, t.id, { type: 'skill', key: 'bloodSweep', cardIds: [] })).toThrow(GameError); // once a turn
+  });
+
+  it('กวาดล้างโลหิต needs at least 2 life', () => {
+    const s = setup();
+    s.players[0].hp = 1;
+    expect(() => applyAction(s, s.players[0].id, { type: 'skill', key: 'bloodSweep', cardIds: [] })).toThrow(GameError);
+  });
+
+  it('two spades heal 1', () => {
+    let s = setup();
+    const t = s.players[0];
+    t.hp = 3;
+    const a = card('strike', 'spade');
+    const b = card('guard', 'spade');
+    t.hand = [a, b];
+    s = applyAction(s, t.id, { type: 'skill', key: 'spadeHeal', cardIds: [a.id, b.id] });
+    expect(getPlayer(s, t.id).hp).toBe(4);
+    expect(getPlayer(s, t.id).hand).toHaveLength(0);
+    const h = card('strike', 'heart');
+    const k = card('strike', 'spade');
+    getPlayer(s, t.id).hand = [h, k];
+    expect(() => applyAction(s, t.id, { type: 'skill', key: 'spadeHeal', cardIds: [h.id, k.id] })).toThrow(GameError);
+  });
+
+  it('ราชันไม่สิ้นชีพ: once a game, drops everything, comes back at 2 and skips the next draw', () => {
+    let s = setup();
+    const [t, b] = s.players;
+    t.hp = 1;
+    t.hand = [card('guard'), card('guard')];
+    t.equip.weapon = card('ironSword');
+    const st = card('strike');
+    b.hand = [st];
+    s.current = 1;
+    s = applyAction(s, b.id, { type: 'play', cardId: st.id, target: t.id });
+    s = passAll(s);
+    const me = getPlayer(s, t.id);
+    expect(me.alive).toBe(true);
+    expect(me.hp).toBe(2);
+    expect(me.hand).toHaveLength(0);
+    expect(me.equip.weapon).toBeUndefined();
+    expect(me.skipDraw).toBe(true);
+    expect(me.gameUsed).toContain('undyingKing');
+  });
+
+  it('ราชันเหนือบัลลังก์ heals 1 at the start of his turn only while ruler', () => {
+    let s = setup();
+    const t = s.players[0];
+    expect(t.role).toBe('ruler');
+    t.hp = 3;
+    s.prompt = null;
+    s.stack = [];
+    s.current = 3;
+    s.players[3].hand = [];
+    s = applyAction(s, s.players[3].id, { type: 'endPlay' });
+    expect(s.current).toBe(0);
+    expect(getPlayer(s, t.id).hp).toBe(4);
+    expect(s.log.some((l) => l.includes('ราชันเหนือบัลลังก์'))).toBe(true);
+    // not the ruler: no heal
+    let s2 = setup();
+    s2.players[0].role = 'rebel';
+    s2.players[0].hp = 3;
+    s2.prompt = null;
+    s2.stack = [];
+    s2.current = 3;
+    s2.players[3].hand = [];
+    s2 = applyAction(s2, s2.players[3].id, { type: 'endPlay' });
+    expect(getPlayer(s2, s2.players[0].id).hp).toBe(3);
   });
 });

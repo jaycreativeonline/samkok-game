@@ -1,4 +1,4 @@
-import { onValue, ref } from 'firebase/database';
+import { limitToLast, onValue, push, query, ref, serverTimestamp } from 'firebase/database';
 import {
   applyAction,
   botAction,
@@ -21,6 +21,38 @@ export interface GameClient {
   subscribe(cb: (v: PlayerView) => void): void;
   send(action: Action): Promise<void>;
   close(): void;
+  /** Table talk between the players, if this kind of game has it. */
+  chat?: ChatChannel;
+}
+
+export interface ChatMsg {
+  id: string;
+  /** Player id of the sender (the same id the game uses). */
+  uid: string;
+  text: string;
+  t: number;
+}
+export interface ChatChannel {
+  /** Calls back with the latest messages, oldest first; returns an unsubscribe function. */
+  subscribe(cb: (msgs: ChatMsg[]) => void): () => void;
+  send(text: string): Promise<void>;
+}
+
+/** Chat that only lives in this browser (games against bots). */
+function localChat(uid: string): ChatChannel {
+  const msgs: ChatMsg[] = [];
+  const subs = new Set<(m: ChatMsg[]) => void>();
+  return {
+    subscribe(cb) {
+      subs.add(cb);
+      cb(msgs.slice());
+      return () => subs.delete(cb);
+    },
+    async send(text) {
+      msgs.push({ id: `${Date.now()}-${msgs.length}`, uid, text, t: Date.now() });
+      subs.forEach((cb) => cb(msgs.slice()));
+    },
+  };
 }
 
 const BOT_NAMES = ['อาเฉิง', 'เสี่ยวหลง', 'อาหมิง', 'อาฟง', 'เสี่ยวเหมย', 'อาไห่', 'อาจิ้ว'];
@@ -31,6 +63,7 @@ export class LocalClient implements GameClient {
   private cb: ((v: PlayerView) => void) | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly me = 'you';
+  readonly chat = localChat('you');
   /** Whether the last bot move did something visible (a silent pass needs no pause). */
   private lastVisible = true;
 
@@ -111,6 +144,26 @@ export class OnlineClient implements GameClient {
   async send(action: Action) {
     await callFn('act', { roomId: this.roomId, action });
   }
+
+  /** Room chat: anyone seated in the room writes straight to chats/<roomId> (checked by the database rules). */
+  readonly chat: ChatChannel = {
+    subscribe: (cb) =>
+      onValue(
+        query(ref(db, `chats/${this.roomId}`), limitToLast(60)),
+        (snap) => {
+          const out: ChatMsg[] = [];
+          snap.forEach((c) => {
+            const m = c.val();
+            if (m && typeof m.text === 'string') out.push({ id: c.key!, uid: m.uid, text: m.text, t: m.t ?? 0 });
+          });
+          cb(out);
+        },
+        (e) => console.error('chat', e),
+      ),
+    send: async (text) => {
+      await push(ref(db, `chats/${this.roomId}`), { uid: this.uid, text, t: serverTimestamp() });
+    },
+  };
 
   close() {
     this.unsubs.forEach((u) => u());

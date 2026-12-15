@@ -39,7 +39,7 @@ function home() {
   el.innerHTML = `
     <div class="home">
       <h1>สามก๊ก <span>ศึกชิงแผ่นดิน</span></h1>
-      <p class="sub">เกมการ์ดบทบาทลับ — ปกป้องเจ้าผู้ครอง ก่อกบฏ หรือแฝงตัวเป็นไส้ศึก</p>
+      <p class="sub">เกมการ์ดบทบาทลับ — ปกป้องจักรพรรดิ ก่อกบฏ หรือแฝงตัวเป็นทรยศ</p>
       <div class="account-bar">
         <span>👤 <b>${esc(account?.name ?? '')}</b>${account?.root ? ' <span class="root-tag">ผู้ดูแล</span>' : ''}</span>
         ${account?.root ? '<button class="btn small" id="admin">👥 จัดการผู้เล่น</button>' : ''}

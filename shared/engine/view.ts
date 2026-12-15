@@ -1,4 +1,4 @@
-import { ROLE_SETS } from './engine';
+import { ROLE_SETS, stillPicking } from './engine';
 import type { Card, Equipment, Fx, GameState, Prompt, Role, Winner } from './types';
 
 export interface PublicPlayer {
@@ -49,6 +49,8 @@ export interface PublicView {
   endedAt: number | null;
   /** Who still has to draw, in order. */
   drawOrder: string[];
+  /** While picking generals: who has not chosen yet. */
+  picking: string[];
 }
 
 export interface PrivateView {
@@ -84,8 +86,8 @@ export function publicView(s: GameState): PublicView {
       id: p.id,
       name: p.name,
       seat: p.seat,
-      // While picking, only the ruler's choice is public.
-      general: picking && p.role !== 'ruler' ? '' : p.general,
+      // While picking, every choice stays hidden until all have chosen.
+      general: picking ? '' : p.general,
       hp: p.hp,
       maxHp: p.maxHp,
       handCount: p.hand.length,
@@ -122,27 +124,31 @@ export function publicView(s: GameState): PublicView {
     startedAt: s.startedAt ?? null,
     endedAt: s.endedAt ?? null,
     drawOrder: s.drawOrder ?? [],
+    picking: stillPicking(s),
   };
 }
 
 export function privateView(s: GameState, playerId: string): PrivateView {
   const p = s.players.find((x) => x.id === playerId)!;
-  const myPick = s.prompt?.kind === 'pick' && s.prompt.player === playerId;
+  const myPick = s.phase === 'pick' && !p.general ? (s.picks?.[playerId] ?? []) : [];
   return {
     hand: p.hand,
     plans: p.plans,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
     role: p.role,
     roleDrawn: s.phase !== 'role' || !s.drawOrder!.includes(playerId),
-    pickOptions: myPick ? s.pickOptions : [],
+    pickOptions: myPick,
     general: p.general,
   };
 }
 
 export function combineView(pub: PublicView, priv: PrivateView, you: string): PlayerView {
   const players = pub.players.map((p) => (p.id === you && !p.general ? { ...p, general: priv.general } : p));
+  // a question put to several players at once reads as your own question if you are one of them
+  const prompt = pub.prompt?.group?.includes(you) ? { ...pub.prompt, player: you } : pub.prompt;
   return {
     ...pub,
+    prompt,
     players,
     you,
     hand: priv.hand ?? [],

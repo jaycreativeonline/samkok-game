@@ -4,11 +4,40 @@
     ".write": false,
     "rooms": {
       "$roomId": {
-        "meta": { ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'" },
-        "lobby": { ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'" },
-        "public": { ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'" },
+        "meta": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'"
+        },
+        "lobby": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'"
+        },
+        "public": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'"
+        },
         "private": {
-          "$uid": { ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.uid === $uid" }
+          "$uid": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.uid === $uid"
+          }
+        }
+      }
+    },
+    "chats": {
+      "$roomId": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($roomId).child('lobby').child(auth.uid).exists()",
+        "$msgId": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && !data.exists() && root.child('rooms').child($roomId).child('lobby').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['uid', 'text', 't']) && newData.child('uid').val() === auth.uid && newData.child('t').val() === now",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+          },
+          "t": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

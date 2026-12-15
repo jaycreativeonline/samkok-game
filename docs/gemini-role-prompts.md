@@ -1,6 +1,6 @@
 # Prompt ภาพการ์ดบทบาทสำหรับ Gemini — สไตล์แฟนตาซี (แนวตั้ง 3:4)
 
-สไตล์เดียวกับรูปขุนพล แต่ละบทบาทใช้สีของตัวเอง: **เจ้าผู้ครอง = ทอง** · **ขุนพลภักดี = น้ำเงินเงิน** · **กบฏ = แดงเพลิง** · **ไส้ศึก = ม่วงเงา**
+สไตล์เดียวกับรูปขุนพล แต่ละบทบาทใช้สีของตัวเอง: **จักรพรรดิ = ทอง** · **ภักดี = น้ำเงินเงิน** · **กบฏ = แดงเพลิง** · **ทรยศ = ม่วงเงา**
 
 รูปบทบาทเป็น **ลวดลายสัญลักษณ์ ไม่มีคน** ตรงกลางเป็นตราประจำบทบาท ล้อมด้วยลายมงคลจีนแบบแฟนตาซี
 
@@ -9,7 +9,7 @@
 - ไม่มีคนและไม่มีสัตว์ทุกชนิด มีแค่ลวดลาย สัญลักษณ์ และเอฟเฟกต์แสง
 - ถ้า Gemini ใส่ตัวหนังสือหรือกรอบมาในรูป ให้ขอแก้ว่า "remove all text and the frame"
 
-## 1. เจ้าผู้ครอง 👑 → `role-ruler.jpg`
+## 1. จักรพรรดิ 👑 → `role-ruler.jpg`
 
 ```
 Original ornate fantasy card art for a card game inspired by the Chinese Three Kingdoms era. This card represents the role "The Sovereign". A symbolic pattern design, not a scene.
@@ -20,7 +20,7 @@ Vertical image, aspect ratio 3:4, the design fills the whole image edge to edge.
 No people, no faces, no figures, no silhouettes. No animals or creatures of any kind (no dragons, tigers, phoenixes, birds, snakes). No text, no letters, no Chinese characters, no logos, no watermark.
 ```
 
-## 2. ขุนพลภักดี 🛡️ → `role-loyal.jpg`
+## 2. ภักดี 🛡️ → `role-loyal.jpg`
 
 ```
 Original ornate fantasy card art for a card game inspired by the Chinese Three Kingdoms era. This card represents the role "The Loyal Guardian". A symbolic pattern design, not a scene.
@@ -42,7 +42,7 @@ Vertical image, aspect ratio 3:4, the design fills the whole image edge to edge.
 No people, no faces, no figures, no silhouettes. No animals or creatures of any kind (no dragons, tigers, phoenixes, birds, snakes). No text, no letters, no Chinese characters, no logos, no watermark.
 ```
 
-## 4. ไส้ศึก 🎭 → `role-spy.jpg`
+## 4. ทรยศ 🎭 → `role-spy.jpg`
 
 ```
 Original ornate fantasy card art for a card game inspired by the Chinese Three Kingdoms era. This card represents the role "The Traitor". A symbolic pattern design, not a scene.

@@ -172,3 +172,108 @@ export function sfx(kind: Sfx) {
       break;
   }
 }
+
+/** What kind of weapon or armor a card is, for its sound and look. */
+export type GearStyle = 'blade' | 'thunder' | 'blood' | 'polearm' | 'bow' | 'repeater' | 'leather' | 'rattan' | 'iron' | 'horse';
+export function gearStyle(def?: string): GearStyle | null {
+  switch (def) {
+    case 'ironSword':
+      return 'blade';
+    case 'thunderSword':
+      return 'thunder';
+    case 'bloodSword':
+      return 'blood';
+    case 'longSpear':
+    case 'piercer':
+      return 'polearm';
+    case 'greatBow':
+    case 'veilBow':
+      return 'bow';
+    case 'repeater':
+      return 'repeater';
+    case 'rhinoArmor':
+      return 'leather';
+    case 'rattan':
+      return 'rattan';
+    case 'ironShield':
+      return 'iron';
+    case 'warHorse':
+    case 'swiftHorse':
+    case 'thunderHorse':
+      return 'horse';
+    default:
+      return null;
+  }
+}
+
+/**
+ * The sound of a weapon or armor at work. `strike`: an attack with this weapon; `guard`: a blow stopped by
+ * this armor; `equip`: putting it on.
+ */
+export function gearSfx(def: string | undefined, mode: 'strike' | 'guard' | 'equip'): boolean {
+  const style = gearStyle(def);
+  if (!style || !soundOn()) return false;
+  unlock();
+  if (!ctx || !master || ctx.state !== 'running') return true;
+  const t = ctx.currentTime + 0.005;
+  if (mode === 'equip') {
+    // a buckle and a short shine
+    noise(t, 0.05, 0.3, 'bandpass', 2200, 2200, 4);
+    noise(t + 0.08, 0.05, 0.25, 'bandpass', 3000, 3000, 4);
+    if (style === 'horse') {
+      tone(t + 0.12, 300, 180, 0.12, 0.25, 'triangle');
+      tone(t + 0.3, 300, 180, 0.12, 0.25, 'triangle');
+    } else [880, 1319].forEach((f, i) => tone(t + 0.14 + i * 0.07, f, f, 0.3, 0.1, 'triangle'));
+    return true;
+  }
+  switch (style) {
+    case 'blade':
+      noise(t, 0.2, 0.5, 'bandpass', 1200, 4500, 2);
+      tone(t + 0.15, 2100, 1900, 0.5, 0.14, 'triangle'); // ringing steel
+      tone(t + 0.15, 3150, 2950, 0.35, 0.06, 'sine');
+      break;
+    case 'thunder':
+      noise(t, 0.18, 0.45, 'bandpass', 1200, 4500, 2);
+      noise(t + 0.14, 0.35, 0.5, 'highpass', 4000, 1500); // crackle
+      tone(t + 0.14, 90, 40, 0.5, 0.5, 'sawtooth');
+      break;
+    case 'blood':
+      noise(t, 0.22, 0.5, 'bandpass', 900, 3000, 2);
+      tone(t + 0.16, 140, 60, 0.4, 0.6); // heavy, wet thud
+      noise(t + 0.16, 0.2, 0.4, 'lowpass', 700, 150);
+      break;
+    case 'polearm':
+      noise(t, 0.32, 0.55, 'bandpass', 400, 1600, 1.5); // a long heavy whoosh
+      tone(t + 0.28, 220, 110, 0.25, 0.5, 'triangle'); // thrust lands
+      noise(t + 0.28, 0.08, 0.4, 'highpass', 2500);
+      break;
+    case 'bow':
+      tone(t, 180, 120, 0.35, 0.35, 'triangle'); // string twang
+      tone(t, 360, 240, 0.25, 0.12, 'sawtooth');
+      noise(t + 0.05, 0.35, 0.3, 'bandpass', 3500, 1200, 6); // arrow whistle
+      noise(t + 0.4, 0.06, 0.45, 'lowpass', 1500, 400); // arrow hits
+      break;
+    case 'repeater':
+      for (let i = 0; i < 3; i++) {
+        noise(t + i * 0.09, 0.03, 0.4, 'highpass', 3500); // click
+        noise(t + i * 0.09 + 0.02, 0.12, 0.25, 'bandpass', 4000, 1500, 5); // thwip
+      }
+      break;
+    case 'leather':
+      tone(t, 150, 90, 0.25, 0.55); // a dull leather thud
+      noise(t, 0.15, 0.4, 'lowpass', 600, 200);
+      break;
+    case 'rattan':
+      [0, 0.07].forEach((d) => noise(t + d, 0.05, 0.5, 'bandpass', 900, 700, 8)); // woven wood clacks
+      tone(t, 330, 300, 0.2, 0.15, 'square');
+      break;
+    case 'iron':
+      // a bell-like clang: tones that are not in tune with each other
+      [523, 1397, 2240, 3020].forEach((f, i) => tone(t, f, f * 0.995, 0.9 - i * 0.15, 0.13, i ? 'sine' : 'triangle'));
+      noise(t, 0.05, 0.5, 'highpass', 3000);
+      break;
+    default:
+      return false;
+  }
+  return true;
+}

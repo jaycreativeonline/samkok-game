@@ -255,7 +255,7 @@ const ART_KEYS = [
   'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun',
   'caocao', 'simayi', 'xiahoudun', 'zhangliao', 'guojia',
   'sunquan', 'zhouyu', 'sunshangxiang', 'ganning', 'luxun',
-  'lubu', 'diaochan', 'dongzhuo', 'yuanshao', 'huatuo',
+  'lubu', 'diaochan', 'dongzhuo', 'yuanshao', 'huatuo', 'tin',
 ];
 /** Our own painted portraits (public/art/<key>.jpg, 3:4). */
 export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(

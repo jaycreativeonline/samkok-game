@@ -146,6 +146,8 @@ const SPECS: SkillSpec[] = [
   { key: 'gift', label: 'ของกำนัลแด่นารี', count: 1, filter: 'any', zone: 'usable', target: 'female' },
   { key: 'conscript', label: 'เกณฑ์ทหาร (ทิ้งอุปกรณ์ จั่ว 2)', count: 1, filter: 'equip', zone: 'equipAll', target: null },
   { key: 'burnCamps', label: 'เผาค่ายเจ็ดร้อยลี้', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'bloodSweep', label: 'กวาดล้างโลหิต (เสียพลังชีวิต 1 หน่วย โจมตีทุกคน)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'spadeHeal', label: 'ราชันไม่สิ้นชีพ (♠ 2 ใบ = ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'spade', zone: 'usable', target: null },
 ];
 
 export const skillSpec = (key: string) => SPECS.find((s) => s.key === key);
@@ -163,6 +165,10 @@ export function activeSkills(me: TablePlayer): SkillSpec[] {
         return me.hp < me.maxHp;
       case 'burnCamps':
         return !me.gameUsed.includes('burnCamps');
+      case 'bloodSweep':
+        return !me.turnUsed.includes('bloodSweep') && me.hp >= 2;
+      case 'spadeHeal':
+        return !me.turnUsed.includes('spadeHeal') && me.hp < me.maxHp;
       default:
         return !me.turnUsed.includes(spec.key);
     }

@@ -75,6 +75,8 @@ export interface Player {
   poisoned?: boolean;
   /** Poison already used this turn (once per turn). */
   poisonUsed?: boolean;
+  /** Skips their next draw phase (พี่ใหญ่ติน's ราชันไม่สิ้นชีพ). */
+  skipDraw?: boolean;
 }
 
 /** Where a damage came from. */
@@ -129,8 +131,8 @@ export type Task =
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean }
   /** Ask everyone holding a nullify whether to cancel the effect underneath. */
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
-  | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string }
-  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card }
+  | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
+  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { t: 'choice'; key: string; who: string; data: any };
 
@@ -155,6 +157,12 @@ export interface Prompt {
   list?: Card[];
   /** choose: the buttons. */
   options?: { id: string; label: string }[];
+  /** nullify: everyone who may still answer is asked at once; the first nullify played wins. */
+  group?: string[];
+  /** Which round of asking this is, so an answer to an older question is refused. */
+  ask?: number;
+  /** choose: a human draws this themselves by tapping the deck (draw phase / own judgment). */
+  tap?: 'draw' | 'judge';
   /** guard: may instead answer with this many cards of any kind (Zhang Fei). */
   alt?: { count: number; label: string };
 }
@@ -177,8 +185,12 @@ export interface GameState {
   pickGenerals?: boolean;
   /** Generals not yet taken (used while picking). */
   pool: string[];
-  /** The choices offered to the player currently picking (secret: only they see it). */
+  /** Unused since everyone picks at once (kept so older saved games still load). */
   pickOptions: string[];
+  /** Counter for nullify rounds (see Prompt.ask). */
+  askN?: number;
+  /** While picking: each player's own options, secret to them. Nobody shares an option. */
+  picks?: Record<string, string[]>;
   stack: Task[];
   prompt: Prompt | null;
   /** Cards shown to one player only (Diaochan looking at a hand). */
@@ -205,7 +217,7 @@ export type Action =
   /** Take one of the face-down role cards during the 'role' phase. */
   | { type: 'drawRole'; index: number }
   /** Answer the current prompt with cards. Empty list = pass (where allowed). */
-  | { type: 'respond'; cardIds: number[] }
+  | { type: 'respond'; cardIds: number[]; ask?: number }
   /** Answer a 'choose' prompt. */
   | { type: 'choose'; id: string }
   /** Use an active skill in your play phase. */
@@ -217,7 +229,7 @@ export interface SeatInfo {
   isBot: boolean;
 }
 
-export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move';
+export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear';
 
 export interface Fx {
   n: number;
@@ -232,4 +244,6 @@ export interface Fx {
   card?: Card;
   /** Which tactic was used (tactic), or which delayed card moved (move): picks the animation. */
   tactic?: CardKind;
+  /** The weapon or armor at work (card def key): strikes, guards and gear effects look and sound like it. */
+  gear?: string;
 }

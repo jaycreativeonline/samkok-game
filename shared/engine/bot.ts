@@ -12,7 +12,7 @@ export function botAction(s: GameState, botId: string): Action {
   if (currentActor(s) !== botId) throw new Error('not bot turn');
   const me = getPlayer(s, botId);
   if (s.prompt?.kind === 'role') return { type: 'drawRole', index: (s.rng >>> 0) % (s.roleDeck?.length || 1) };
-  if (s.prompt?.kind === 'pick') return { type: 'pick', general: choosePick(s.pickOptions, s.rng) };
+  if (s.phase === 'pick' && s.picks?.[botId]) return { type: 'pick', general: choosePick(s.picks[botId], s.rng ^ me.seat) };
   if (s.prompt) return answerPrompt(s, me);
   return playTurn(s, me);
 }
@@ -226,6 +226,7 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       return 'yes';
     case 'meiwuPay':
       return me.hp > 5 ? 'hp' : 'gold';
+    case 'sabotage':
     case 'tigerBow': {
       for (const slot of ['armor', 'weapon', 'horsePlus', 'horseMinus']) if (has(`eq:${slot}`)) return `eq:${slot}`;
       return has('hand') ? 'hand' : opts[0].id;
@@ -326,6 +327,17 @@ function playTurn(s: GameState, me: Player): Action {
   if (skill('fiveBeasts') && me.hp < me.maxHp - 1) {
     const red = cheapest(me, usable(me).filter((c) => isRed(c) && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
     if (red) return { type: 'skill', key: 'fiveBeasts', cardIds: [red.id] };
+  }
+  if (skill('spadeHeal') && me.hp < me.maxHp - 1) {
+    const spades = cheapest(me, usable(me).filter((c) => c.suit === 'spade' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8)).slice(0, 2);
+    if (spades.length === 2) return { type: 'skill', key: 'spadeHeal', cardIds: spades.map((c) => c.id) };
+  }
+  if (skill('bloodSweep') && me.hp >= 3) {
+    // only worth it when it hurts more enemies than friends
+    const others = s.players.filter((p) => p.alive && p.id !== me.id);
+    const foes = others.filter((p) => isEnemy(s, me, p)).length;
+    const pals = others.filter((p) => isFriend(s, me, p)).length;
+    if (foes >= pals + 2) return { type: 'skill', key: 'bloodSweep', cardIds: [] };
   }
   const supply = byKind('supply')[0];
   if (supply) return { type: 'play', cardId: supply.id };

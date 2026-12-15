@@ -1,13 +1,15 @@
-import { CARD_DEFS, SUIT_SYMBOL, isRed, type Fx, type PlayerView } from '../shared/engine';
+import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
+
+const gearName = (def: string) => CARD_DEFS[def as keyof typeof CARD_DEFS]?.name ?? '';
+import { cardFace } from './cardface';
 import { esc } from './dom';
-import { sfx, type Sfx } from './sound';
+import { gearSfx, gearStyle, sfx, type Sfx } from './sound';
 import { paced } from './speed';
 
 /**
  * Plays the engine's effect events (strike, guard, damage …) as short animations over the player panels.
  * Events arrive in batches (a bot burst online); they are queued and played one after another.
  */
-const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 export function createFxPlayer(root: HTMLElement) {
   let last: number | null = null;
@@ -129,6 +131,54 @@ export function createFxPlayer(root: HTMLElement) {
     fl.style.height = `${r.height}px`;
     done(fl, fl.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0 }], { duration: paced(600), delay: delay + paced(100), fill: 'backwards' }));
   };
+  /** The round picture of a weapon or armor card. */
+  const gearArt = (def: string, cls = '') =>
+    `<span class="fx-gear-art ${cls}" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${def}.jpg')"></span>`;
+  /** One arrow (or crossbow bolt) flying from one plaque to another, pointing the way it goes. */
+  const shoot = (from: DOMRect, to: DOMRect, ms: number, delay = 0, cls = 'fx-arrow', jitter = 0) => {
+    const ox = from.left + from.width / 2;
+    const oy = from.top + from.height / 2;
+    const dx = to.left + to.width / 2 - ox + (Math.random() - 0.5) * jitter;
+    const dy = to.top + to.height / 2 - oy + (Math.random() - 0.5) * jitter;
+    const ang = (Math.atan2(dy, dx) * 180) / Math.PI - 90; // arrows are drawn pointing down
+    const a = spawn(cls, '', from);
+    done(
+      a,
+      a.animate(
+        [
+          { transform: `translate(-50%,-50%) rotate(${ang}deg)`, opacity: 0 },
+          { transform: `translate(-50%,-50%) rotate(${ang}deg)`, opacity: 1, offset: 0.08 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${ang}deg)`, opacity: 1, offset: 0.85 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${ang}deg)`, opacity: 0 },
+        ],
+        { duration: ms, delay, easing: 'cubic-bezier(.3,.1,.8,.6)', fill: 'backwards' },
+      ),
+    );
+  };
+  /** Blade strokes across a plaque; `kind` colours them. */
+  const slashes = (r: DOMRect, angles: number[], kind: string, gap: number, widthScale = 1.1) =>
+    angles.forEach((deg, i) => {
+      const slash = spawn(`fx-slash ${kind}`, '', r);
+      slash.style.width = `${r.width * widthScale}px`;
+      done(
+        slash,
+        slash.animate(
+          [
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(0)`, opacity: 1 },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.35 },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.7 },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1.05)`, opacity: 0 },
+          ],
+          { duration: paced(650), delay: i * gap, easing: 'ease-out', fill: 'backwards' },
+        ),
+      );
+    });
+  /** A badge with the gear's picture and a few words, over a plaque. */
+  const gearTag = (r: DOMRect, def: string, label: string, cls: string, ms: number) => {
+    const el = spawn(`fx-pill fx-gear-tag ${cls}`, `${gearArt(def)}<span>${esc(label)}</span>`, r, 0, -r.height / 2);
+    done(el, el.animate([{ transform: 'translate(-50%,-50%) scale(0.5)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], { duration: ms }));
+  };
+
   /** A notice across the middle of the screen that the whole table sees. */
   const announce = (html: string, cls: string, ms: number) => {
     const el = document.createElement('div');
@@ -207,7 +257,9 @@ export function createFxPlayer(root: HTMLElement) {
   function play(e: Fx): number {
     const to = rectOf(e.to);
     const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify', move: 'ask' };
-    sfx(e.kind === 'judge' ? (e.good ? 'judgeGood' : 'judgeBad') : sound[e.kind]);
+    // a weapon or armor at work has its own sound; everything else the usual one
+    const gearMode = e.kind === 'strike' ? 'strike' : e.kind === 'guard' ? 'guard' : e.kind === 'gear' ? (e.label?.startsWith('สวม') ? 'equip' : ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '') ? 'guard' : 'strike') : null;
+    if (!(gearMode && e.gear && gearSfx(e.gear, gearMode))) sfx(e.kind === 'judge' ? (e.good ? 'judgeGood' : 'judgeBad') : e.kind === 'gear' ? 'click' : sound[e.kind]);
     if (!to) return 0;
     const from = e.from && e.from !== e.to ? rectOf(e.from) : null;
     const travel = (html: string, cls: string, ms: number) => {
@@ -228,32 +280,46 @@ export function createFxPlayer(root: HTMLElement) {
     };
     switch (e.kind) {
       case 'strike': {
-        const fly = paced(380);
-        if (from) travel('⚔️', 'fx-icon', fly);
+        const style = gearStyle(e.gear);
+        const fly = paced(style === 'bow' ? 520 : 380);
+        if (from && style === 'bow') shoot(from, to, fly, 0, 'fx-arrow fx-shot');
+        else if (from && style === 'repeater') [0, 1, 2].forEach((i) => shoot(from, to, paced(300), i * paced(90), 'fx-arrow fx-bolt-small', 40));
+        else if (from) travel(e.gear ? gearArt(e.gear, 'flying') : '⚔️', 'fx-icon', fly);
+        const land = from ? (style === 'repeater' ? paced(480) : fly) : 0;
         setTimeout(() => {
-          // two crossing blade strokes, the second a beat after the first
-          [-28, 24].forEach((deg, i) => {
-            const slash = spawn('fx-slash', '', to);
-            slash.style.width = `${to.width * 1.1}px`;
-            done(
-              slash,
-              slash.animate(
-                [
-                  { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(0)`, opacity: 1 },
-                  { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.35 },
-                  { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.7 },
-                  { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1.05)`, opacity: 0 },
-                ],
-                { duration: paced(650), delay: i * paced(140), easing: 'ease-out', fill: 'backwards' },
-              ),
-            );
-          });
-          shake(e.to, 10);
-        }, from ? fly : 0);
-        return (from ? fly : 0) + paced(750);
+          switch (style) {
+            case 'bow':
+            case 'repeater': {
+              // the arrow sticks: a sharp ring of dust, no blade strokes
+              const ring = spawn('fx-ring hit', '', to);
+              done(ring, ring.animate([{ transform: 'translate(-50%,-50%) scale(0.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }], { duration: paced(450), easing: 'ease-out' }));
+              break;
+            }
+            case 'polearm': {
+              // one long thrust along the line of attack
+              const deg = from ? (Math.atan2(to.top - from.top, to.left - from.left) * 180) / Math.PI : 0;
+              slashes(to, [deg], 'thrust', 0, 1.5);
+              break;
+            }
+            case 'thunder':
+              slashes(to, [-28, 24], 'thunder', paced(140));
+              if (!reduced) bolt(to, paced(120));
+              break;
+            case 'blood':
+              slashes(to, [-28, 24, 0], 'blood', paced(110));
+              glow(e.to, 'rgba(200,30,40,0.85)');
+              break;
+            default:
+              slashes(to, [-28, 24], style === 'blade' ? 'steel' : '', paced(140));
+          }
+          if (e.gear) gearTag(to, e.gear, gearName(e.gear), 'weapon', paced(900));
+          shake(e.to, style === 'polearm' ? 13 : 10);
+        }, land);
+        return land + paced(e.gear ? 850 : 750);
       }
       case 'guard': {
-        const el = spawn('fx-icon fx-big', '🛡️', to);
+        const style = gearStyle(e.gear);
+        const el = spawn('fx-icon fx-big', e.gear ? gearArt(e.gear, `big ${style ?? ''}`) : '🛡️', to);
         done(
           el,
           el.animate(
@@ -263,13 +329,24 @@ export function createFxPlayer(root: HTMLElement) {
               { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.7 },
               { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
             ],
-            { duration: paced(800) },
+            { duration: paced(e.gear ? 950 : 800) },
           ),
         );
-        const ring = spawn('fx-ring', '', to);
+        const ring = spawn(`fx-ring ${style ?? ''}`, '', to);
         done(ring, ring.animate([{ transform: 'translate(-50%,-50%) scale(0.4)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }], { duration: paced(700), easing: 'ease-out' }));
-        glow(e.to, 'rgba(217,180,74,0.8)');
-        return paced(800);
+        if (style === 'iron' || style === 'leather' || style === 'rattan') burst(to, [style === 'iron' ? '✨' : style === 'rattan' ? '🍂' : '💨'], 6, paced(150), 60);
+        if (e.gear) gearTag(to, e.gear, e.label ?? `${gearName(e.gear)} ช่วยรับ`, 'armor', paced(1000));
+        glow(e.to, style === 'iron' ? 'rgba(200,215,235,0.9)' : style === 'leather' ? 'rgba(170,110,60,0.85)' : style === 'rattan' ? 'rgba(170,190,90,0.85)' : 'rgba(217,180,74,0.8)');
+        return paced(e.gear ? 950 : 800);
+      }
+      case 'gear': {
+        if (!e.gear) return 0;
+        const style = gearStyle(e.gear);
+        gearTag(to, e.gear, e.label ?? gearName(e.gear), e.good === false ? 'bad' : e.good ? 'good' : '', paced(1500));
+        if (style === 'thunder' && !reduced) bolt(to);
+        glow(e.to, e.good === false ? 'rgba(255,90,74,.8)' : 'rgba(217,180,74,.8)');
+        if (e.good === false) shake(e.to, 6);
+        return paced(900);
       }
       case 'damage': {
         const flash = spawn('fx-flash', '', to);
@@ -333,11 +410,7 @@ export function createFxPlayer(root: HTMLElement) {
           box.className = `judge-reveal ${e.good ? 'good' : 'bad'}`;
           box.innerHTML = `
             <div class="jr-title">🎴 <b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
-            <div class="jr-card-wrap"><div class="jr-card ${isRed(c) ? 'red' : ''}">
-              <span class="jr-corner">${SUIT_SYMBOL[c.suit]}${RANKS[c.rank]}</span>
-              <span class="jr-suit">${SUIT_SYMBOL[c.suit]}</span>
-              <b>${esc(CARD_DEFS[c.def].name)}</b>
-            </div></div>
+            <div class="jr-card-wrap">${cardFace(c, 'jr-card')}</div>
             <div class="jr-result">${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}</div>`;
           L.appendChild(box);
           const card = box.querySelector<HTMLElement>('.jr-card')!;

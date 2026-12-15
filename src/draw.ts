@@ -10,6 +10,12 @@ import type { PlayerView } from '../shared/engine/view';
 /** Ids of my cards still in the air: the hand hides them until they land. */
 export const arriving = new Set<number>();
 
+/** Where the player just tapped the floating deck: the next draw flies out from there. */
+let tapOrigin: { rect: DOMRect; at: number } | null = null;
+export function setDrawOrigin(rect: DOMRect) {
+  tapOrigin = { rect, at: Date.now() };
+}
+
 export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
   let lastHand: number[] | null = null;
   let lastCounts = new Map<string, number>();
@@ -65,7 +71,9 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
       const hand = [...v.hand, ...v.plans].map((c) => c.id);
       const drewFromDeck = lastDeck !== null && v.deckCount < lastDeck;
       if (deck && lastHand && v.phase === 'play' && drewFromDeck) {
-        const from = (deck.querySelector('.cb') ?? deck).getBoundingClientRect();
+        const tapped = tapOrigin && Date.now() - tapOrigin.at < 4000 ? tapOrigin.rect : null;
+        tapOrigin = null;
+        const from = tapped ?? (deck.querySelector('.cb') ?? deck).getBoundingClientRect();
         // deal round-robin from the current player, like a real dealer: card i to seat k
         const n = v.players.length;
         const order = (pid: string) => {

@@ -219,3 +219,138 @@ input, select { background: #2f2216; border-color: #6b5538; }
   .hand .card .c-name, .tray .card .c-name { font-size: 12.5px !important; }
   .hand .card .c-text, .tray .card .c-text { -webkit-line-clamp: 2; font-size: 9.5px; }
 }
+
+/* ---------- table chat (src/chat.ts) ---------- */
+.chat-panel { position: fixed; z-index: 42; display: flex; flex-direction: column; background: #1a110b; border: 1px solid #8a6a2c; overflow: hidden; }
+.chat-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 12px; font-family: 'Mitr', sans-serif; color: var(--gold); background: rgba(138, 106, 44, 0.18); border-bottom: 1px solid #5a4226; }
+.chat-list { list-style: none; margin: 0; padding: 6px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 3px; color: var(--text); font-size: 0.92em; overflow-wrap: anywhere; }
+.chat-list b { margin-right: 4px; }
+.chat-empty { color: #a89272; font-size: 0.9em; }
+.chat-quick { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px 10px 0; }
+.chat-chip { border: 1px solid #6a5232; background: rgba(255, 255, 255, 0.06); color: #f3e3c3; border-radius: 99px; padding: 2px 10px; font: inherit; font-size: 0.82em; cursor: pointer; }
+.chat-chip:hover { border-color: var(--gold); }
+.chat-form { display: flex; gap: 6px; padding: 6px 10px 8px; }
+.chat-input { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 8px; border: 1px solid #6a5232; background: #0f0a06; color: #f6e7c6; font: inherit; font-size: 16px; }
+.chat-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #c0392b; color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; flex: none; }
+.chat-badge[hidden] { display: none; }
+.chat-bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 46; }
+.chat-bubble { position: fixed; transform: translate(-50%, calc(-100% - 10px)); max-width: 200px; padding: 6px 11px; border-radius: 12px; background: #fdf7ea; color: #2a1a0d; font-size: 14px; line-height: 1.35; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); border: 2px solid #c9a14a; overflow-wrap: anywhere; animation: bubble-in 0.25s ease-out both; transition: opacity 0.25s; }
+.chat-bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 8px solid transparent; border-top-color: #c9a14a; border-bottom: 0; }
+.chat-bubble.out { opacity: 0; }
+@keyframes bubble-in { from { opacity: 0; transform: translate(-50%, calc(-100% - 2px)) scale(0.8); } to { opacity: 1; } }
+
+/* the chat opens from a round button in the bottom-right corner; tap ✕ or anywhere outside to close */
+.chat-fab { position: fixed; right: 16px; bottom: 16px; z-index: 44; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #c9a14a; background: #fdf7ea; color: #2a1a0d; display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); padding: 0; transition: transform 0.15s; }
+.chat-fab:hover { transform: scale(1.06); }
+.chat-fab .chat-badge { position: absolute; top: -4px; right: -4px; }
+.chat-panel { display: none; right: 16px; bottom: 84px; width: min(380px, calc(100vw - 32px)); height: min(460px, 62dvh); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8); }
+.chat-panel.open { display: flex; }
+.chat-scrim { position: fixed; inset: 0; z-index: 41; display: none; }
+body.chat-open .chat-scrim { display: block; }
+.chat-close { border: 0; background: transparent; color: #e8d6b4; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+.chat-close:hover { background: rgba(255, 255, 255, 0.1); }
+/* keep the last hand card clear of the chat button */
+.screen.in-game > .mine { padding-right: 76px; box-sizing: border-box; }
+@media (max-width: 640px) {
+  .screen.in-game > .mine { padding-right: 0; }
+  .screen.in-game { padding-bottom: 64px; box-sizing: border-box; }
+  .chat-fab { width: 48px; height: 48px; right: 10px; bottom: 10px; }
+  .chat-panel { left: 0; right: 0; bottom: 0; width: auto; height: auto; max-height: 62dvh; border-radius: 14px 14px 0 0; border-width: 1px 0 0; }
+  .chat-panel .chat-list { min-height: 120px; }
+  body.chat-open .chat-fab { display: none; }
+  .chat-bubble { font-size: 12.5px; max-width: 150px; padding: 4px 9px; }
+}
+
+/* general pick: players who have chosen read "ready" in green */
+.ready-msg { color: #5fd27a; font-weight: 700; }
+.pick-order li.ready { opacity: 1; }
+.pick-order li.ready .pick-state { color: #e8dcc0; }
+.pick-order li.ready { background: rgba(28, 46, 30, 0.88); border-radius: 6px; box-shadow: inset 3px 0 0 #5fd27a; }
+.pick-order li.ready > span:first-child { color: #f3e6c8; }
+
+/* ---------- your own draw / judgment: the deck floats to the middle and waits for your tap ---------- */
+.tap-deck-wrap { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8, 5, 3, 0.45); pointer-events: auto; }
+.tap-deck-wrap.fresh { animation: td-dim 0.35s ease-out both; }
+.tap-deck { display: grid; justify-items: center; gap: 10px; padding: 18px 26px 16px; border: 0; border-radius: 16px; cursor: pointer; color: #f3e6c8;
+  background: radial-gradient(ellipse at 50% 30%, rgba(80, 48, 22, 0.95), rgba(28, 18, 10, 0.95)); box-shadow: 0 0 0 2px #c9a24a, 0 18px 50px rgba(0, 0, 0, 0.7); font: inherit; }
+.tap-deck-wrap.fresh .tap-deck { animation: td-in 0.55s cubic-bezier(.2, .9, .3, 1.2) both; }
+.tap-deck .td-cards { position: relative; width: 112px; height: 160px; margin: 6px 0 4px; }
+.tap-deck .td-cards .cb { position: absolute; inset: 0; border-radius: 10px; background: #6b1a12 url('/art/card-back.jpg') center / cover; border: 2px solid #c9a24a; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6); }
+.tap-deck .td-cards .cb:nth-child(1) { transform: translate(6px, 6px); }
+.tap-deck .td-cards .cb:nth-child(2) { transform: translate(3px, 3px); }
+.tap-deck .td-cards .cb:nth-child(4) { animation: td-bob 1.6s ease-in-out infinite; box-shadow: 0 0 0 2px #ffe08a, 0 0 26px 6px rgba(255, 200, 90, 0.55), 0 8px 18px rgba(0, 0, 0, 0.6); }
+.tap-deck.judge .td-cards .cb:nth-child(4) { box-shadow: 0 0 0 2px #9fd2ff, 0 0 26px 6px rgba(110, 190, 255, 0.55), 0 8px 18px rgba(0, 0, 0, 0.6); }
+.tap-deck .td-title { font-size: 20px; font-weight: 800; color: #ffe08a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.tap-deck.judge .td-title { color: #bfe3ff; }
+.tap-deck .td-sub { font-size: 13px; color: #d8c8a4; }
+.tap-deck:hover .td-cards .cb:nth-child(4), .tap-deck:focus-visible .td-cards .cb:nth-child(4) { transform: translateY(-10px) rotate(-3deg); animation: none; }
+.tap-deck.tapped { pointer-events: none; }
+.tap-deck.tapped .td-cards .cb:nth-child(4) { animation: none; transform: translateY(-30px) scale(1.05); opacity: 0; transition: transform 0.25s ease-out, opacity 0.25s ease-out; }
+@keyframes td-dim { from { background: rgba(8, 5, 3, 0); } }
+@keyframes td-in { from { transform: translateY(40vh) scale(0.4) rotate(8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes td-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (max-width: 640px) { .tap-deck .td-cards { width: 92px; height: 132px; } .tap-deck .td-title { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { .tap-deck-wrap.fresh, .tap-deck-wrap.fresh .tap-deck, .tap-deck .td-cards .cb:nth-child(4) { animation: none; } }
+.tap-deck .td-clock { display: grid; justify-items: center; gap: 5px; font-size: 12.5px; color: #e8dcc0; }
+.tap-deck .td-clock b { color: #ffe08a; font-size: 15px; }
+.tap-deck .td-bar { display: block; width: 170px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.tap-deck .td-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #ffe08a, #e0892a); transform-origin: left; animation: td-shrink linear forwards; }
+.tap-deck.judge .td-bar > i { background: linear-gradient(90deg, #bfe3ff, #4aa8e0); }
+@keyframes td-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---------- equipment / delayed-tactic popup and the judgment card: drawn exactly like a card in your hand ---------- */
+.card.face-card { flex: none; width: 150px; height: auto !important; padding: 7px 7px 8px; justify-content: flex-start; text-align: left; cursor: default; }
+.card.face-card .c-art { flex: none; aspect-ratio: 1; min-height: 0; margin: -1px -1px 5px; }
+.card.face-card .c-name { font-size: 16px !important; font-weight: 700; }
+.card.face-card .c-text { display: block !important; -webkit-line-clamp: unset; overflow: visible; font-size: 11.5px; line-height: 1.4; color: #4a3520; }
+.card.face-card.red .c-text { color: #4a3520; }
+.card.face-card .c-corner { font-size: 15px; }
+.jr-card.face-card { width: 160px; display: flex; flex-direction: column; align-items: stretch; gap: 0; color: inherit; backface-visibility: hidden; }
+.delay-badge.tap { cursor: pointer; }
+.delay-badge.tap:hover { filter: brightness(1.15); }
+@media (max-width: 640px) {
+  .card.face-card { width: 120px; }
+  .jr-card.face-card { width: 132px; }
+  .card.face-card .c-text { font-size: 10.5px; }
+}
+
+/* confirm before playing a card that needs no target */
+.btn.confirm-play { background: linear-gradient(#3f8f4e, #2a6b37); color: #fff; border-color: #7fd18f; font-weight: 700; }
+.replace-note { color: #f3c96b; font-size: .9em; }
+
+/* ---------- role colours: emperor red, loyal gold, rebel green, traitor sky blue ---------- */
+.role-ruler { background: #b3322a; color: #fff; }
+.role-loyal { background: #c39a2a; color: #1b1206; }
+.role-rebel { background: #2f7a3d; color: #fff; }
+.role-spy { background: #2e86c1; color: #fff; }
+.role-face.role-ruler .rf-name { color: #a2271c; }
+.role-face.role-loyal .rf-name { color: #9a6c0c; }
+.role-face.role-rebel .rf-name { color: #22682f; }
+.role-face.role-spy .rf-name { color: #1f6fa8; }
+.role-face.role-ruler { --rc: #ff5a3a; } .role-face.role-loyal { --rc: #ffcf4a; } .role-face.role-rebel { --rc: #5fd27a; } .role-face.role-spy { --rc: #6ec6ff; }
+.gd-role.role-ruler { border-left-color: #c0392b; } .gd-role.role-loyal { border-left-color: #e8b52a; }
+.gd-role.role-rebel { border-left-color: #4f9a5b; } .gd-role.role-spy { border-left-color: #4aa8e0; }
+.gd-role.role-ruler, .gd-role.role-loyal, .gd-role.role-rebel, .gd-role.role-spy { background: rgba(255, 255, 255, 0.04); color: inherit; }
+
+/* ---------- gear in action: strikes, guards and gear effects look like the weapon or armor ---------- */
+.fx-gear-art { display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: #f3e9d2 center / cover no-repeat; border: 2px solid var(--gold); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); vertical-align: middle; flex: none; }
+.fx-gear-art.flying { width: 54px; height: 54px; border-width: 3px; box-shadow: 0 0 18px 4px rgba(255, 220, 140, 0.7); }
+.fx-gear-art.big { width: 96px; height: 96px; border-width: 4px; box-shadow: 0 0 26px 8px rgba(217, 180, 74, 0.75); }
+.fx-gear-art.big.iron { border-color: #dfe6ef; box-shadow: 0 0 30px 10px rgba(210, 225, 245, 0.85); }
+.fx-gear-art.big.leather { border-color: #b0773f; box-shadow: 0 0 26px 8px rgba(176, 119, 63, 0.8); }
+.fx-gear-art.big.rattan { border-color: #b6c25a; box-shadow: 0 0 26px 8px rgba(182, 194, 90, 0.8); }
+.fx-gear-tag { display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; font-size: 14px; }
+.fx-gear-tag.weapon { border-color: #ffb35c; color: #ffd49a; }
+.fx-gear-tag.armor { border-color: #cfd8e3; color: #e8eef6; }
+.fx-gear-tag.good { border-color: #6fe08f; color: #9ff0b4; }
+.fx-gear-tag.bad { border-color: #ff5a4a; color: #ffb0a6; }
+.fx-slash.steel { background: linear-gradient(90deg, transparent, #fff 30%, #cfe6ff 60%, transparent); box-shadow: 0 0 18px 6px rgba(190, 220, 255, 0.85); }
+.fx-slash.thunder { background: linear-gradient(90deg, transparent, #fff 25%, #8fd3ff 55%, transparent); box-shadow: 0 0 22px 8px rgba(110, 190, 255, 0.95); }
+.fx-slash.blood { background: linear-gradient(90deg, transparent, #ffd1d1 25%, #d3202a 60%, transparent); box-shadow: 0 0 20px 7px rgba(210, 30, 40, 0.85); }
+.fx-slash.thrust { height: 10px; background: linear-gradient(90deg, transparent, #ffe6a8 40%, #fff 85%, transparent); box-shadow: 0 0 16px 5px rgba(255, 200, 120, 0.85); }
+.fx-arrow.fx-shot { height: 64px; }
+.fx-arrow.fx-bolt-small { width: 4px; height: 34px; }
+.fx-ring.hit { width: 60px; height: 60px; border-width: 3px; border-color: #f3e3c3; box-shadow: 0 0 14px 3px rgba(255, 240, 200, 0.7); }
+.fx-ring.iron { border-color: #e6edf5; box-shadow: 0 0 22px 6px rgba(210, 225, 245, 0.85); }
+.fx-ring.leather { border-color: #b0773f; box-shadow: 0 0 20px 5px rgba(176, 119, 63, 0.8); }
+.fx-ring.rattan { border-color: #b6c25a; box-shadow: 0 0 20px 5px rgba(182, 194, 90, 0.8); }

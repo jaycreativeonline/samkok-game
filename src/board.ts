@@ -1,3 +1,4 @@
+import { createChat } from './chat';
 import {
   CARD_DEFS,
   GENERALS,
@@ -17,6 +18,7 @@ import {
   strikeLimit,
   validTargets,
   type Card,
+  type Prompt,
   type CardFilter,
   type CardZone,
   type PlayerView,
@@ -26,7 +28,8 @@ import {
 } from '../shared/engine';
 import type { GameClient } from './clients';
 import { esc, toast } from './dom';
-import { arriving, createDrawPlayer } from './draw';
+import { arriving, createDrawPlayer, setDrawOrigin } from './draw';
+import { cardFace } from './cardface';
 import { createFxPlayer } from './fx';
 import { openGuide } from './guide';
 import { portraitHtml, roleArt } from './portraits';
@@ -83,6 +86,14 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   /** Player whose general card is open in the info window. */
   let infoFor: string | null = null;
   let gearFor: { pid: string; slot: string } | null = null;
+  let chatCleanup = () => {};
+  const chat = client.chat
+    ? createChat(client.chat, (uid) => {
+        const p = view?.players.find((x) => x.id === uid);
+        return p ? { name: p.id === view!.you ? 'คุณ' : p.name, color: seatColor(p) } : null;
+      })
+    : null;
+  if (chat) chatCleanup = () => chat.destroy();
   const reset = () => {
     selected = null;
     discardSel = new Set();
@@ -137,11 +148,27 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     askTimer = askTick = null;
     askDeadline = null;
     const p = v.prompt;
+    if (p && p.player === v.you && p.kind === 'choose' && p.tap) {
+      // the floating deck draws by itself if you don't tap it in time
+      askDeadline = Date.now() + TAP_SECONDS * 1000;
+      askTimer = setTimeout(() => {
+        if (lastPromptKey !== key || view?.prompt?.player !== view?.you || !view?.prompt?.tap) return;
+        const btn = root.querySelector<HTMLElement>('.tap-deck:not(.tapped)');
+        if (btn) btn.click();
+        else send({ type: 'choose', id: 'go' });
+      }, TAP_SECONDS * 1000);
+      askTick = setInterval(() => {
+        const el = root.querySelector<HTMLElement>('.td-clock b');
+        if (!el || askDeadline === null) return;
+        el.textContent = String(Math.max(0, Math.ceil((askDeadline - Date.now()) / 1000)));
+      }, 200);
+      return;
+    }
     if (!p || p.player !== v.you || !TIMED_ASKS.has(p.kind)) return;
     askDeadline = Date.now() + ASK_SECONDS * 1000;
     sfx('ask');
     askTimer = setTimeout(() => {
-      if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [] });
+      if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
     }, ASK_SECONDS * 1000);
     askTick = setInterval(() => {
       const el = root.querySelector<HTMLElement>('.ask-clock b');
@@ -215,7 +242,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (view && view.seq === before) waitSeq = before;
       reset();
     } catch (e) {
-      toast(errorText(e));
+      // someone else already answered that question first: nothing to report
+      if (errorText(e) !== 'คำถามนี้ผ่านไปแล้ว') toast(errorText(e));
     } finally {
       busy = false;
       render();
@@ -228,7 +256,9 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let revealAnimated = false;
   let confirmLeave = false;
   client.subscribe((v) => {
+    const firstView = view === null;
     view = v;
+    if (firstView) chat?.refresh();
     if (shown === null) shown = [...v.log];
     else {
       const add = newLines(seenLog, v.log);
@@ -237,7 +267,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     }
     seenLog = v.log;
     if (waitSeq !== null && v.seq !== waitSeq) waitSeq = null;
-    const key = `${v.seq}:${v.prompt?.player}:${v.prompt?.kind}`;
+    const key = `${v.prompt?.ask ? `ask${v.prompt.ask}` : v.seq}:${v.prompt?.player}:${v.prompt?.kind}`;
     if (key !== lastPromptKey) {
       lastPromptKey = key;
       startAskTimer(v, key);
@@ -331,6 +361,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (v.phase === 'over' || confirmLeave) {
         if (pump) clearTimeout(pump);
         effects.stop();
+        chatCleanup();
         client.close();
         onLeave();
       } else {
@@ -367,7 +398,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (!card) return;
       if (myPrompt) {
         if (myPrompt.kind === 'choose') return toast('เลือกจากปุ่มด้านบน');
-        if (answersPrompt(me, myPrompt.kind, card, myPrompt.about)) send({ type: 'respond', cardIds: [id] });
+        if (answersPrompt(me, myPrompt.kind, card, myPrompt.about)) send({ type: 'respond', cardIds: [id], ask: myPrompt.ask });
         else toast(`ต้องใช้การ์ด${PROMPT_NAME[myPrompt.kind] ?? ''}`);
         return;
       }
@@ -378,9 +409,17 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         if (validTargets(v.players, v.you, card).length === 0) return toast(kindOf(card) === 'elixir' ? 'ทุกคนพลังชีวิตเต็มอยู่แล้ว' : 'ไม่มีเป้าหมายที่เลือกได้');
         selected = selected === id ? null : id;
         render();
-      } else {
+      } else if (selected === id) {
         send({ type: 'play', cardId: id });
+      } else {
+        // first tap only picks the card; a second tap or the confirm button plays it
+        selected = id;
+        render();
       }
+      return;
+    }
+    if (act === 'play-sel') {
+      if (selected !== null) send({ type: 'play', cardId: selected });
       return;
     }
     if (act === 'target') {
@@ -411,6 +450,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     if (act === 'choose') {
+      if (el.classList.contains('tap-deck')) {
+        if (el.classList.contains('tapped')) return;
+        el.classList.add('tapped');
+        const top = el.querySelector('.td-cards .cb:last-child');
+        if (top) setDrawOrigin(top.getBoundingClientRect());
+      }
       send({ type: 'choose', id: el.dataset.id! });
       return;
     }
@@ -418,7 +463,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       send({ type: 'pick', general: el.dataset.general! });
       return;
     }
-    if (act === 'pass') send({ type: 'respond', cardIds: [] });
+    if (act === 'pass') send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
     if (act === 'end') send({ type: 'endPlay' });
     if (act === 'cancel') {
       reset();
@@ -528,9 +573,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
+      ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? TAP_SECONDS * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
     `;
     renderLog();
+    chat?.refresh();
   }
 
   render();
@@ -539,9 +586,45 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 const KINGDOM_NAME: Record<string, string> = { shu: 'จ๊ก', wei: 'วุย', wu: 'ง่อ', qun: 'อิสระ' };
 
 
+/** The seq a floating deck was first shown at, so re-renders don't replay its entrance. */
+let tapShownAt = -1;
+
+/** In your own draw phase or judgment, the deck floats to the middle and waits for your tap. */
+function tapDeck(p: Prompt, v: PlayerView, left: number): string {
+  const fresh = tapShownAt !== v.seq;
+  tapShownAt = v.seq;
+  const judge = p.tap === 'judge';
+  const title = judge ? 'แตะเพื่อเปิดการ์ดตัดสิน' : `แตะเพื่อจั่วการ์ด ${p.count ?? 2} ใบ`;
+  const sub = judge ? esc(p.reason.split(':')[0]) : 'ช่วงจั่วของคุณ';
+  return `<div class="tap-deck-wrap ${fresh ? 'fresh' : ''}">
+    <button class="tap-deck ${judge ? 'judge' : 'draw'}" data-act="choose" data-id="go" aria-label="${esc(title)}">
+      <span class="td-cards"><span class="cb"></span><span class="cb"></span><span class="cb"></span><span class="cb"></span></span>
+      <span class="td-title">${title}</span>
+      <span class="td-sub">${sub} · เหลือในกอง ${v.deckCount} ใบ</span>
+      <span class="td-clock"><span>ถ้าไม่แตะ ระบบจะ${judge ? 'เปิด' : 'จั่ว'}ให้ใน <b>${Math.ceil(left / 1000)}</b> วินาที</span><i class="td-bar"><i style="animation-duration:${TAP_SECONDS * 1000}ms;animation-delay:-${TAP_SECONDS * 1000 - left}ms"></i></i></span>
+    </button>
+  </div>`;
+}
+
+/**
+ * Players in a mixed-up order that stays the same for the whole game, so a list never starts with the
+ * emperor and never follows the seating.
+ */
+function mixed<T extends { id: string }>(players: T[]): T[] {
+  // the seating is random each game, so it makes a fresh mix each game
+  const salt = players.map((p) => p.id).join('|');
+  const hash = (s: string) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  };
+  return [...players].sort((a, b) => hash(salt + a.id) - hash(salt + b.id));
+}
+
 function pickScreen(v: PlayerView): string {
-  const picker = v.prompt ? v.players.find((p) => p.id === v.prompt!.player) : undefined;
-  const myTurn = v.prompt?.player === v.you;
+  // Everyone chooses at the same time from their own options; nobody shares one.
+  const myTurn = v.pickOptions.length > 0;
+  const waiting = v.picking ?? [];
   const rulerBonus = v.myRole === 'ruler' && v.players.length >= 5;
   return `
     <header class="topbar">
@@ -552,8 +635,8 @@ function pickScreen(v: PlayerView): string {
     <div class="pick">
       <div class="status">${
         myTurn
-          ? `<b class="alert">${tagNames(v.prompt!.reason, v)}</b>`
-          : `รอ <b>${esc(picker?.name ?? '')}</b> เลือกขุนพล…`
+          ? `<b class="alert">เลือกขุนพลของคุณ 1 คน — ทุกคนเลือกพร้อมกัน ตัวเลือกของคุณไม่ซ้ำกับใคร</b>`
+          : `<span class="ready-msg">✓ คุณพร้อมแล้ว</span> รออีก <b>${waiting.length}</b> คนเลือกขุนพล…`
       }</div>
       ${
         myTurn
@@ -568,15 +651,14 @@ function pickScreen(v: PlayerView): string {
               .join('')}</div>`
           : ''
       }
-      <ol class="pick-order">${v.players
-        .map((p, i) => {
-          const done = i < v.current;
-          const now = i === v.current;
-          const g = p.general ? GENERALS[p.general] : null;
-          return `<li class="${now ? 'now' : ''}">
+      <ol class="pick-order">${mixed(v.players)
+        .map((p) => {
+          const done = !waiting.includes(p.id);
+          const g = p.id === v.you && p.general ? GENERALS[p.general] : null;
+          return `<li class="${done ? 'ready' : 'now'}">
             <span>${pname(p)}${p.id === v.you ? ' (คุณ)' : ''}</span>
             ${p.role ? `<span class="role-chip role-${p.role}">${ROLE_NAMES[p.role]}</span>` : ''}
-            <span class="pick-state">${g ? esc(g.name) : done ? '✓ เลือกแล้ว' : now ? 'กำลังเลือก…' : 'รอ'}</span>
+            <span class="pick-state">${done ? `<span class="ready-msg">✓ พร้อมแล้ว</span>${g ? ` · ${esc(g.name)}` : ''}` : 'กำลังเลือก…'}</span>
           </li>`;
         })
         .join('')}</ol>
@@ -600,12 +682,12 @@ function hearts(p: PublicPlayer) {
 
 /** Delayed tactics sitting in front of a player: what they look like on the plaque. */
 const DELAY_ICON: Record<string, string> = { lightning: '⚡', confine: '🔒' };
-const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลัง 2 · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ข้ามช่วงเล่นการ์ด' };
+const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลังชีวิต 2 หน่วย · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ข้ามช่วงเล่นการ์ด' };
 
 function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean, place = '') {
   const g = GENERALS[p.general];
   const isCurrent = v.players[v.current]?.id === p.id && v.phase !== 'over';
-  const isPrompted = v.prompt?.player === p.id;
+  const isPrompted = v.prompt?.player === p.id || !!v.prompt?.group?.includes(p.id);
   const dist = p.id !== me.id && p.alive && me.alive ? distance(v.players, me.id, p.id) : null;
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
@@ -639,7 +721,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${
         p.delayed.length
           ? `<div class="delay-row">${p.delayed
-              .map((c) => `<span class="delay-badge d-${kindOf(c)}" title="${esc(CARD_DEFS[c.def].text)}">${DELAY_ICON[kindOf(c)] ?? '⏳'} ${esc(CARD_DEFS[c.def].name)}<small>${DELAY_HINT[kindOf(c)] ?? 'ตัดสินตอนเริ่มเทิร์น'}</small></span>`)
+              .map((c) => `<span class="delay-badge d-${kindOf(c)} ${targetable ? '' : 'tap'}" ${targetable ? '' : `data-act="gear" data-pid="${esc(p.id)}" data-slot="delay:${c.id}"`} title="${esc(CARD_DEFS[c.def].text)}">${DELAY_ICON[kindOf(c)] ?? '⏳'} ${esc(CARD_DEFS[c.def].name)}<small>${DELAY_HINT[kindOf(c)] ?? 'ตัดสินตอนเริ่มเทิร์น'}</small></span>`)
               .join('')}</div>`
           : ''
       }
@@ -672,7 +754,7 @@ export const SKILL_TYPE: Record<string, string> = {
   '🔴': 'ตอบโต้ — ทำงานเมื่อเกิดเหตุการณ์',
   '🟣': 'ตัดสิน — เกี่ยวกับการเปิดการ์ดตัดสิน',
   '⭐': 'สกิลพิเศษ — ทำงานเมื่อเงื่อนไขครบ',
-  '👑': 'เจ้าผู้ครอง — ใช้ได้เฉพาะเมื่อเป็นเจ้าผู้ครอง',
+  '👑': 'จักรพรรดิ — ใช้ได้เฉพาะเมื่อเป็นจักรพรรดิ',
   '💗': 'กดใช้ — กดปุ่มสกิลในเทิร์นของคุณ',
   '🛡️': 'ตอบโต้ — ทำงานเมื่อกำลังจะตาย',
   '🪙': 'อัตโนมัติ — ทองคำ (❌ มีข้อเสียด้วย)',
@@ -735,6 +817,9 @@ function statusHtml(
 ) {
   if (v.phase === 'over') return `<b>${WINNER_TEXT[v.winner!]}</b>`;
   if (myPrompt) {
+    if (myPrompt.kind === 'choose' && myPrompt.tap) {
+      return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>`;
+    }
     if (myPrompt.kind === 'choose') {
       return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>
         <div class="choices">${(myPrompt.options ?? [])
@@ -763,6 +848,8 @@ function statusHtml(
     </div>`;
   }
   if (v.prompt) {
+    const group = v.prompt.group ?? [];
+    if (group.length > 1) return `${tagNames(v.prompt.reason.replace(/ — .*$/, ''), v)} — รอ ${group.length} คนตัดสินใจว่าจะยับยั้งไหม…`;
     const p = v.players.find((x) => x.id === v.prompt!.player)!;
     return `รอ ${who(p, v)} ตัดสินใจ…`;
   }
@@ -771,6 +858,14 @@ function statusHtml(
       if (skillReady) return `<b>${esc(skill.label)}</b> — เลือกเป้าหมาย (กรอบสีทอง) <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
       return `<b>${esc(skill.label)}</b> — เลือกการ์ด ${picked}/${skill.count}
         <button class="btn" data-act="confirm" ${sel && picked === sel.count ? '' : 'disabled'}>${skill.target ? 'ต่อไป' : 'ใช้สกิล'}</button>
+        <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
+    }
+    if (selCard && !CARD_DEFS[selCard.def].needsTarget) {
+      const d = CARD_DEFS[selCard.def];
+      const slot = (d as { slot?: string }).slot;
+      const worn = slot ? (me.equip as Record<string, Card | null | undefined>)[slot] : undefined;
+      return `ใช้ <b>${esc(d.name)}</b>?${worn ? ` <span class="replace-note">(แทน ${esc(CARD_DEFS[worn.def].name)} ที่สวมอยู่)</span>` : ''}
+        <button class="btn confirm-play" data-act="play-sel">ใช้การ์ด</button>
         <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
     }
     if (selCard) {
@@ -930,10 +1025,10 @@ function roleScreen(v: PlayerView): string {
             const now = v.prompt?.player === p.id;
             const pub = p.role === 'ruler';
             return `<li class="${now ? 'now' : ''} ${done ? 'done' : ''}">${p.id === v.you ? 'คุณ' : pname(p)}
-              <span>${pub ? '👑 เจ้าผู้ครอง' : done ? '✓ หยิบแล้ว' : now ? 'กำลังหยิบ…' : 'รอ'}</span></li>`;
+              <span>${pub ? '👑 จักรพรรดิ' : done ? '✓ หยิบแล้ว' : now ? 'กำลังหยิบ…' : 'รอ'}</span></li>`;
           })
           .join('')}</ol>
-        <p class="muted small-note">บทบาทของคนอื่นเป็นความลับ ยกเว้นเจ้าผู้ครองที่ต้องเปิดให้ทุกคนเห็น ผู้เล่นจริงหยิบก่อน แล้วบอทหยิบใบที่เหลือ</p>
+        <p class="muted small-note">บทบาทของคนอื่นเป็นความลับ ยกเว้นจักรพรรดิที่ต้องเปิดให้ทุกคนเห็น ผู้เล่นจริงหยิบก่อน แล้วบอทหยิบใบที่เหลือ</p>
       </div>
     </div>`;
 }
@@ -948,7 +1043,7 @@ function roleReveal(v: PlayerView, animate: boolean): string {
           <div class="rf-banner"><div class="rf-label">ชะตาของคุณคือ</div><div class="rf-name">${ROLE_ICON[r]} ${ROLE_NAMES[r]}</div></div>
         </div>
         <div class="rf-goal">${esc(ROLE_GOAL[r])}</div>
-        ${r === 'ruler' ? '<div class="rf-note">เจ้าผู้ครองเปิดเผยตัวให้ทุกคนเห็น และได้เล่นเป็นคนแรก</div>' : '<div class="rf-note">เก็บเป็นความลับ คนอื่นไม่รู้ว่าคุณเป็นใคร</div>'}
+        ${r === 'ruler' ? '<div class="rf-note">จักรพรรดิเปิดเผยตัวให้ทุกคนเห็น และได้เล่นเป็นคนแรก</div>' : '<div class="rf-note">เก็บเป็นความลับ คนอื่นไม่รู้ว่าคุณเป็นใคร</div>'}
         <button class="btn" data-act="roleOk">รับทราบ</button>
       </div>
     </div>`;
@@ -1014,8 +1109,8 @@ function pname(p: { name: string; isBot: boolean }) {
 /** Sort a log line into a kind, for its colour and icon. */
 function logKind(l: string): [string, string] {
   if (/สิ้นชีพ|☠|🏆/.test(l)) return ['death', '☠'];
-  if (/เสียพลัง|💥|ใกล้ตาย|ฟ้าผ่า/.test(l)) return ['dmg', '💥'];
-  if (/ฟื้นพลัง|กลับมามีพลัง|พลังกลับมา|ยาวิเศษ|🍑|🌿/.test(l)) return ['heal', '❤️'];
+  if (/เสียพลังชีวิต|💥|ใกล้ตาย|ฟ้าผ่า/.test(l)) return ['dmg', '💥'];
+  if (/ฟื้นพลังชีวิต|กลับมามีพลังชีวิต|พลังชีวิตกลับมา|ยาวิเศษ|🍑|🌿/.test(l)) return ['heal', '❤️'];
   if (/ยับยั้ง|ถูกยับยั้ง|ป้องกันได้|ยกเลิกการโจมตี|ตั้งรับ|🚫/.test(l)) return ['block', '🛡️'];
   if (/โจมตี|ประลอง/.test(l)) return ['attack', '⚔️'];
   if (/จั่ว|ได้การ์ด|เก็บ/.test(l)) return ['draw', '🃏'];
@@ -1042,6 +1137,8 @@ function logLine(l: string, v: PlayerView | null, fresh: boolean) {
 
 /** Questions that run on a clock, and how long the clock is. */
 const TIMED_ASKS = new Set(['guard', 'nullify']);
+/** Seconds before the floating deck draws for you. */
+const TAP_SECONDS = 5;
 const ASK_SECONDS = 10;
 /** When the current timed question runs out (shared with the status renderer). */
 let askDeadline: number | null = null;
@@ -1065,21 +1162,19 @@ const SLOT_NAME: Record<string, string> = { weapon: 'อาวุธ', armor: '�
 /** Tap a worn item: what it is and what it does. */
 function gearInfo(v: PlayerView, pid: string, slot: string): string {
   const p = v.players.find((x) => x.id === pid);
-  const c = p?.equip[slot as keyof typeof p.equip] as Card | undefined;
+  const delayedId = slot.startsWith('delay:') ? Number(slot.slice(6)) : null;
+  const c = (delayedId !== null ? p?.delayed.find((x) => x.id === delayedId) : p?.equip[slot as keyof typeof p.equip]) as Card | undefined;
   if (!p || !c) return '';
   const def = CARD_DEFS[c.def];
+  const kindLabel = delayedId !== null ? `กลยุทธ์หน่วงเวลา · ${DELAY_HINT[kindOf(c)] ?? 'ตัดสินตอนเริ่มเทิร์น'}` : (SLOT_NAME[slot] ?? '');
   const parts = def.text.split(' · ');
   return `
     <div class="overlay" data-act="closeGear">
       <div class="gear-info" data-act="noop">
         <button class="g-info-close" data-act="closeGear" aria-label="ปิด">✕</button>
-        <div class="gear-card ${isRed(c) ? 'red' : ''}">
-          <span class="c-corner">${SUIT_SYMBOL[c.suit]}${RANK[c.rank]}</span>
-          <span class="gear-icon">${slot === 'weapon' ? '⚔️' : slot === 'armor' ? '🛡️' : '🐎'}</span>
-          <b>${esc(def.name)}</b>
-        </div>
+        ${cardFace(c, 'gear-face')}
         <div class="gear-body">
-          <div class="gear-kind">${SLOT_NAME[slot] ?? ''} · ${p.id === v.you ? 'ของคุณ' : `สวมโดย ${pname(p)}`}</div>
+          <div class="gear-kind">${kindLabel} · ${p.id === v.you ? 'ของคุณ' : delayedId !== null ? `อยู่หน้า ${pname(p)}` : `สวมโดย ${pname(p)}`}</div>
           <h3>${esc(def.name)}</h3>
           ${def.range ? `<div class="gear-range">ระยะโจมตี <b>${def.range}</b></div>` : ''}
           ${parts

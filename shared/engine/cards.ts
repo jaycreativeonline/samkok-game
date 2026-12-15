@@ -16,28 +16,28 @@ export interface CardDef {
 }
 
 export const CARD_DEFS: Record<string, CardDef> = {
-  strike: { kind: 'strike', name: 'โจมตี', text: 'โจมตีผู้เล่นในระยะโจมตี 1 คน เป้าหมายต้องตั้งรับ ไม่งั้นเสียพลัง 1 (ปกติเทิร์นละ 1 ครั้ง)', needsTarget: true },
+  strike: { kind: 'strike', name: 'โจมตี', text: 'โจมตีผู้เล่นในระยะโจมตี 1 คน เป้าหมายต้องตั้งรับ ไม่งั้นเสียพลังชีวิต 1 หน่วย (ปกติเทิร์นละ 1 ครั้ง)', needsTarget: true },
   guard: { kind: 'guard', name: 'ตั้งรับ', text: 'ใช้ป้องกันการโจมตี หรือการ์ดห่าธนู' },
-  elixir: { kind: 'elixir', name: 'ยาวิเศษ', text: 'ในเทิร์นของตัวเอง ฟื้นพลัง 1 ให้ตัวเองหรือผู้เล่นคนใดก็ได้ที่บาดเจ็บ หรือใช้ช่วยผู้ที่กำลังจะตาย', needsTarget: true },
-  poison: { kind: 'poison', name: 'ยาพิษ', text: 'ใช้ในเทิร์นตัวเอง: การโจมตีครั้งถัดไปในเทิร์นนี้ +1 ดาเมจ (เทิร์นละครั้ง) หรือเมื่อตัวเองกำลังจะตาย ใช้เพื่อให้พลังกลับมาเป็น 1' },
-  sabotage: { kind: 'sabotage', name: 'เผาเสบียง', text: 'ทิ้งการ์ดแบบสุ่ม 1 ใบของผู้เล่นในระยะโจมตี (ในมือหรืออุปกรณ์)', needsTarget: true },
+  elixir: { kind: 'elixir', name: 'ยาวิเศษ', text: 'ในเทิร์นของตัวเอง ฟื้นพลังชีวิต 1 หน่วย ให้ตัวเองหรือผู้เล่นคนใดก็ได้ที่บาดเจ็บ หรือใช้ช่วยผู้ที่กำลังจะตาย', needsTarget: true },
+  poison: { kind: 'poison', name: 'ยาพิษ', text: 'ใช้ในเทิร์นตัวเอง: การโจมตีครั้งถัดไปในเทิร์นนี้ +1 ดาเมจ (เทิร์นละครั้ง) หรือเมื่อตัวเองกำลังจะตาย ใช้เพื่อให้พลังชีวิตกลับมาเป็น 1 หน่วย' },
+  sabotage: { kind: 'sabotage', name: 'เผาเสบียง', text: 'เลือกผู้เล่นในระยะโจมตี 1 คน แล้วคุณเลือกว่าจะให้เขาทิ้งการ์ดสุ่มในมือ 1 ใบ หรือถอดอุปกรณ์ 1 ชิ้นที่คุณเลือก', needsTarget: true },
   raid: { kind: 'raid', name: 'ปล้นค่าย', text: 'ขโมยการ์ดแบบสุ่ม 1 ใบจากผู้เล่นในระยะโจมตี', needsTarget: true },
-  duel: { kind: 'duel', name: 'ท้าประลอง', text: 'ท้าผู้เล่นในระยะโจมตี ผลัดกันทิ้งการ์ดโจมตี เริ่มจากเป้าหมาย ใครทิ้งไม่ได้เสียพลัง 1', needsTarget: true },
-  volley: { kind: 'volley', name: 'ห่าธนู', text: 'ผู้เล่นอื่นทุกคนต้องทิ้งตั้งรับ ไม่งั้นเสียพลัง 1' },
-  barbarian: { kind: 'barbarian', name: 'ทัพโจรป่า', text: 'ผู้เล่นอื่นทุกคนต้องทิ้งการ์ดโจมตี ไม่งั้นเสียพลัง 1' },
+  duel: { kind: 'duel', name: 'ท้าประลอง', text: 'ท้าผู้เล่นในระยะโจมตี ผู้ใช้เลือกว่าใครออกก่อน แล้วผลัดกันทิ้งการ์ดโจมตี ใครทิ้งไม่ได้เสียพลังชีวิต 1 หน่วย', needsTarget: true },
+  volley: { kind: 'volley', name: 'ห่าธนู', text: 'ผู้เล่นอื่นทุกคนต้องทิ้งตั้งรับ ไม่งั้นเสียพลังชีวิต 1 หน่วย' },
+  barbarian: { kind: 'barbarian', name: 'ทัพโจรป่า', text: 'ผู้เล่นอื่นทุกคนต้องทิ้งการ์ดโจมตี ไม่งั้นเสียพลังชีวิต 1 หน่วย' },
   supply: { kind: 'supply', name: 'เสบียงหลวง', text: 'จั่วการ์ด 2 ใบ' },
-  feast: { kind: 'feast', name: 'งานเลี้ยงฉลอง', text: 'ผู้เล่นที่ยังมีชีวิตทุกคนฟื้นพลัง 1' },
+  feast: { kind: 'feast', name: 'งานเลี้ยงฉลอง', text: 'ผู้เล่นที่ยังมีชีวิตทุกคนฟื้นพลังชีวิต 1 หน่วย' },
   nullify: { kind: 'nullify', name: 'ยับยั้ง', text: 'ยกเลิกผลของการ์ดกลยุทธ์ 1 ใบ (ยับยั้งการยับยั้งได้)' },
   alliance: { kind: 'alliance', name: 'สร้างพันธมิตร', text: 'คุณกับผู้เล่นที่เลือกต่างจั่วการ์ด 1 ใบ', needsTarget: true },
-  lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลัง 2 ไม่งั้นส่งต่อให้คนถัดไป (ยับยั้งได้เฉพาะตอนวาง)' },
+  lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลังชีวิต 2 หน่วย ไม่งั้นส่งต่อให้คนถัดไป (ยับยั้งได้เฉพาะตอนวาง)' },
   confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามช่วงเล่นการ์ด (ยับยั้งได้เฉพาะตอนวาง)', needsTarget: true },
   ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
   repeater: { kind: 'weapon', slot: 'weapon', range: 1, extraStrikes: 1, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้เพิ่ม 1 ครั้งต่อเทิร์น' },
   greatBow: { kind: 'weapon', slot: 'weapon', range: 5, name: 'คันธนูยักษ์', text: 'อาวุธ ระยะ 5 · ศรเพลิง: โจมตีโดนคนที่ห่าง 3 ขึ้นไป เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   piercer: { kind: 'weapon', slot: 'weapon', range: 2, ignoreArmor: true, name: 'ง้าวทะลวงเกราะ', text: 'อาวุธ: ระยะโจมตีเป็น 2 การโจมตีของคุณไม่สนเกราะของเป้าหมาย' },
-  thunderSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบสายฟ้า', text: 'อาวุธ ระยะ 2 · ฟ้าผ่าตามดาบ: ถูกตั้งรับ เปิดตัดสิน ถ้าได้ ♠ เป้าหมายยังเสียพลัง 1' },
-  bloodSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบเลือด', text: 'อาวุธ ระยะ 2 · แลกเลือด: เทิร์นละครั้ง ยอมเสียพลัง 1 ให้การโจมตีนั้นตั้งรับไม่ได้' },
+  thunderSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบสายฟ้า', text: 'อาวุธ ระยะ 2 · ฟ้าผ่าตามดาบ: ถูกตั้งรับ เปิดตัดสิน ถ้าได้ ♠ เป้าหมายยังเสียพลังชีวิต 1 หน่วย' },
+  bloodSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบเลือด', text: 'อาวุธ ระยะ 2 · แลกเลือด: เทิร์นละครั้ง ยอมเสียพลังชีวิต 1 หน่วย ให้การโจมตีนั้นตั้งรับไม่ได้' },
   veilBow: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ธนูม่านศร', text: 'อาวุธ ระยะ 3 · ม่านศร: เทิร์นละครั้ง ตอนโจมตี เปิดการ์ดบนกองจั่ว ถ้าเป็นการ์ดโจมตีเก็บเข้ามือ' },
   rhinoArmor: { kind: 'armor', slot: 'armor', name: 'เกราะหนังแรด', text: 'เมื่อต้องตั้งรับ เปิดการ์ดตัดสิน ถ้าเป็นสีแดงถือว่าตั้งรับสำเร็จ' },
   rattan: { kind: 'armor', slot: 'armor', name: 'โล่หวาย', text: 'ไม่ได้รับผลจากห่าธนูและทัพโจรป่า' },
@@ -64,14 +64,14 @@ export const DECK_LIST: [string, number][] = [
   ['alliance', 2],
   ['lightning', 1],
   ['confine', 2],
-  ['ironSword', 1],
-  ['longSpear', 1],
-  ['repeater', 1],
-  ['greatBow', 1],
-  ['piercer', 1],
-  ['thunderSword', 1],
-  ['bloodSword', 1],
-  ['veilBow', 1],
+  ['ironSword', 3],
+  ['longSpear', 3],
+  ['repeater', 3],
+  ['greatBow', 3],
+  ['piercer', 3],
+  ['thunderSword', 3],
+  ['bloodSword', 3],
+  ['veilBow', 3],
   ['rhinoArmor', 1],
   ['rattan', 1],
   ['ironShield', 1],
@@ -106,7 +106,7 @@ export const isDelayedKind = (k: CardKind) => k === 'lightning' || k === 'confin
 export const isEquipKind = (k: CardKind) => k === 'weapon' || k === 'armor' || k === 'horsePlus' || k === 'horseMinus';
 
 /** Which cards a skill or prompt accepts. */
-export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'equip';
+export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'equip';
 
 export function matchFilter(c: Card, f: CardFilter): boolean {
   switch (f) {
@@ -119,6 +119,8 @@ export function matchFilter(c: Card, f: CardFilter): boolean {
       return c.suit === 'diamond';
     case 'heart':
       return c.suit === 'heart';
+    case 'spade':
+      return c.suit === 'spade';
     case 'red':
       return isRed(c);
     case 'equip':
