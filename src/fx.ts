@@ -1,10 +1,11 @@
 import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
-
-const gearName = (def: string) => CARD_DEFS[def as keyof typeof CARD_DEFS]?.name ?? '';
 import { cardFace } from './cardface';
+import { VIDEO_GENERALS } from './portraits';
 import { esc } from './dom';
 import { gearSfx, gearStyle, sfx, type Sfx } from './sound';
 import { paced } from './speed';
+
+const gearName = (def: string) => CARD_DEFS[def as keyof typeof CARD_DEFS]?.name ?? '';
 
 /**
  * Plays the engine's effect events (strike, guard, damage …) as short animations over the player panels.
@@ -254,7 +255,51 @@ export function createFxPlayer(root: HTMLElement) {
   }
 
   /** Plays one effect; resolves when the next one may start. */
+  /** Strikes already shown with their special-attack clip (replayed without it). */
+  const noCut = new WeakSet<Fx>();
+  /** The attacker's special-attack clip, played in their own portrait slot, a little enlarged. Returns how long it runs. */
+  const cutIn = (e: Fx): number => {
+    if (reduced || noCut.has(e) || !e.from || e.from === e.to) return 0;
+    const g = panel(e.from)?.dataset.g;
+    const src = g ? VIDEO_GENERALS[g]?.attack : undefined;
+    const slot = panel(e.from)?.querySelector<HTMLElement>('.p-portrait');
+    if (!src || !slot) return 0;
+    const r = slot.getBoundingClientRect();
+    if (r.width < 4) return 0;
+    const ms = paced(3000);
+    const grow = slot.closest('.mine') ? 1.25 : 1.6;
+    const box = document.createElement('div');
+    box.className = 'cutin-slot';
+    Object.assign(box.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px`, width: `${r.width}px`, height: `${r.height}px` });
+    box.innerHTML = `<video muted playsinline preload="auto" src="${src}"></video>`;
+    document.body.appendChild(box);
+    const v = box.querySelector('video')!;
+    v.playbackRate = Math.min(2, Math.max(0.5, 3000 / ms));
+    v.play().catch(() => {});
+    box
+      .animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+          { transform: `translate(-50%,-50%) scale(${grow})`, opacity: 1, offset: 0.08 },
+          { transform: `translate(-50%,-50%) scale(${grow})`, opacity: 1, offset: 0.9 },
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+        ],
+        { duration: ms + paced(250), easing: 'ease-out' },
+      )
+      .finished.then(() => box.remove(), () => box.remove());
+    return ms + paced(150);
+  };
+
   function play(e: Fx): number {
+    if (e.kind === 'strike') {
+      const cut = cutIn(e);
+      if (cut) {
+        const again = { ...e };
+        noCut.add(again);
+        setTimeout(() => play(again), cut);
+        return cut + paced(1150);
+      }
+    }
     const to = rectOf(e.to);
     const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify', move: 'ask' };
     // a weapon or armor at work has its own sound; everything else the usual one

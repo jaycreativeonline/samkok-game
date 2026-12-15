@@ -6,11 +6,13 @@ import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, 
 import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
+import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
 import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
 
 /** The offline preview build has no server: sign-in is skipped and the admin screens use fake data. */
 const PREVIEW = import.meta.env.VITE_PREVIEW === '1';
+startLiving(document.body);
 const adminApi: AdminApi = PREVIEW ? mockAdmin() : serverAdmin;
 let account: { name: string; root: boolean } | null = null;
 

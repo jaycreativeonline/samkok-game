@@ -299,7 +299,7 @@ export function roleArt(role: string): string {
 export function portraitHtml(general: string): string {
   const art = ART_PORTRAITS[general];
   if (art) {
-    return `<img class="portrait photo art" src="${art.src}" style="object-position:${art.pos}" alt="" decoding="async" draggable="false">`;
+    return `<img class="portrait photo art" data-g="${general}" src="${art.src}" style="object-position:${art.pos}" alt="" decoding="async" draggable="false">`;
   }
   const photo = PHOTO_PORTRAITS[general];
   if (photo) {
@@ -333,3 +333,11 @@ export function portraitSvg(general: string): string {
   </svg>`;
   return svg;
 }
+
+/** Generals with moving clips (public/art/video/<key>-idle.mp4 and <key>-attack.mp4, 9:16). */
+export const VIDEO_GENERALS: Record<string, { idle?: string; attack?: string }> = {
+  guanyu: {
+    idle: `${import.meta.env.BASE_URL}art/video/guanyu-idle.mp4`,
+    attack: `${import.meta.env.BASE_URL}art/video/guanyu-attack.mp4`,
+  },
+};

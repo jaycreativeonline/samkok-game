@@ -692,7 +692,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
   return `
-    <div data-pid="${esc(p.id)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
+    <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
