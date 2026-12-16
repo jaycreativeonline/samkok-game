@@ -239,18 +239,7 @@ function extra(l: Look): string {
 
 let counter = 0;
 
-/**
- * Public-domain Ming/Qing portraits (see public/portraits/CREDITS.md).
- * `pos` is the CSS object-position used to frame the face.
- */
-export const PHOTO_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(
-  ['liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun', 'caocao', 'sunquan', 'lubu', 'diaochan'].map((k) => [
-    k,
-    { src: `${import.meta.env.BASE_URL}portraits/${k}.jpg`, pos: '50% 0%' },
-  ]),
-);
-
-/** Original game art made for this project (public/art). Takes precedence over the historical pictures. */
+/** Original game art made for this project (public/art). */
 const ART_KEYS = [
   'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun',
   'caocao', 'simayi', 'xiahoudun', 'zhangliao', 'guojia',
@@ -262,7 +251,7 @@ export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Objec
   ART_KEYS.map((k) => [k, { src: `${import.meta.env.BASE_URL}art/${k}.jpg`, pos: '50% 15%' }]),
 );
 
-/** A portrait for a general: our own art, else the historical picture, else the drawn SVG. */
+/** A portrait for a general: our own art, else the drawn SVG. */
 /**
  * The board is redrawn from scratch on every change, so each redraw makes new <img> tags.
  * Loading every portrait once up front (and keeping hold of it) means those new tags are
@@ -271,7 +260,7 @@ export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Objec
 const held: HTMLImageElement[] = [];
 export function preloadPortraits(): void {
   if (held.length) return;
-  for (const m of [ART_PORTRAITS, PHOTO_PORTRAITS]) {
+  for (const m of [ART_PORTRAITS]) {
     for (const { src } of Object.values(m)) {
       const im = new Image();
       im.decoding = 'async';
@@ -300,10 +289,6 @@ export function portraitHtml(general: string): string {
   const art = ART_PORTRAITS[general];
   if (art) {
     return `<img class="portrait photo art" data-g="${general}" src="${art.src}" style="object-position:${art.pos}" alt="" decoding="async" draggable="false">`;
-  }
-  const photo = PHOTO_PORTRAITS[general];
-  if (photo) {
-    return `<img class="portrait photo" src="${photo.src}" style="object-position:${photo.pos}" alt="" decoding="async" draggable="false">`;
   }
   return portraitSvg(general);
 }

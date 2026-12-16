@@ -9,6 +9,8 @@ import { openGuide } from './guide';
 import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
 import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
+import { versionHtml } from './version';
+import { skyHtml, startSky } from './menubg';
 
 /** The offline preview build has no server: sign-in is skipped and the admin screens use fake data. */
 const PREVIEW = import.meta.env.VITE_PREVIEW === '1';
@@ -30,6 +32,19 @@ function screen(): HTMLElement {
   return el;
 }
 
+/** Generals fanned out behind the title on the menu. */
+function heroHtml(): string {
+  return `
+    <header class="ink-hero">
+      <div class="ink-cjk" aria-hidden="true"><span>三</span><span>國</span></div>
+      <div class="ink-title">
+        <h1>สามก๊ก</h1>
+        <p class="ink-sub"><i class="cl l"></i><span>ศึกชิงแผ่นดิน</span><i class="cl r"></i></p>
+      </div>
+      <span class="ink-seal" aria-hidden="true"><span>天</span><span>下</span></span>
+    </header>`;
+}
+
 function errorText(e: unknown) {
   return e && typeof e === 'object' && 'message' in e ? String((e as Error).message) : 'เกิดข้อผิดพลาด';
 }
@@ -39,39 +54,51 @@ function home() {
   const savedName = localStorage.getItem(NAME_KEY) || account?.name || '';
   const roomFromUrl = new URLSearchParams(location.search).get('room') ?? '';
   el.innerHTML = `
-    <div class="home">
-      <h1>สามก๊ก <span>ศึกชิงแผ่นดิน</span></h1>
-      <p class="sub">เกมการ์ดบทบาทลับ — ปกป้องจักรพรรดิ ก่อกบฏ หรือแฝงตัวเป็นทรยศ</p>
-      <div class="account-bar">
-        <span>👤 <b>${esc(account?.name ?? '')}</b>${account?.root ? ' <span class="root-tag">ผู้ดูแล</span>' : ''}</span>
-        ${account?.root ? '<button class="btn small" id="admin">👥 จัดการผู้เล่น</button>' : ''}
-        <button class="btn small ghost" id="logout">ออกจากระบบ</button>
+    ${skyHtml()}
+    <div class="ink-page">
+      ${heroHtml()}
+      <p class="ink-tag">เกมการ์ดบทบาทลับ · ปกป้องจักรพรรดิ ก่อกบฏ หรือแฝงตัวเป็นทรยศ</p>
+      <div class="ink-account">
+        <span>ขุนพล <b>${esc(account?.name ?? '')}</b>${account?.root ? ' <span class="root-tag">ผู้ดูแล</span>' : ''}</span>
+        ${account?.root ? '<button class="ink-link" id="admin">จัดการผู้เล่น</button>' : ''}
+        <button class="ink-link" id="logout">ออกจากระบบ</button>
       </div>
-      <label class="field">ชื่อของคุณ <input id="name" maxlength="16" value="${esc(savedName)}" placeholder="เช่น ขุนพลไร้นาม"></label>
+      <label class="ink-field">ชื่อในสนามรบ <input id="name" maxlength="16" value="${esc(savedName)}" placeholder="เช่น ขุนพลไร้นาม"></label>
 
-      <div class="panel">
-        <h3>เล่นกับบอท</h3>
-        <label class="field">จำนวนผู้เล่น
-          <select id="count">${Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS)
-            .map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`)
-            .join('')}</select>
-        </label>
-        <button class="btn" id="local">เริ่มเกม</button>
+      <div class="ink-divider" aria-hidden="true"><span></span></div>
+      <div class="ink-modes">
+        <section class="ink-mode">
+          <span class="ink-chop" aria-hidden="true">戰</span>
+          <span class="ink-water" aria-hidden="true">戰</span>
+          <h3>เล่นกับบอท</h3>
+          <p>ฝึกฝีมือกับขุนพลบอท เล่นได้ทันที</p>
+          <label class="ink-field">จำนวนผู้เล่น
+            <select id="count">${Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS)
+              .map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`)
+              .join('')}</select>
+          </label>
+          <button class="ink-btn" id="local">เริ่มศึก</button>
+        </section>
+
+        <section class="ink-mode">
+          <span class="ink-chop" aria-hidden="true">盟</span>
+          <span class="ink-water" aria-hidden="true">盟</span>
+          <h3>เล่นออนไลน์กับเพื่อน</h3>
+          <p>ตั้งค่ายแล้วส่งรหัสให้เพื่อน หรือเข้าค่ายของเพื่อน</p>
+          <button class="ink-btn" id="create">สร้างห้อง</button>
+          <div class="ink-join">
+            <input id="code" placeholder="รหัสห้อง" maxlength="6" value="${esc(roomFromUrl)}">
+            <button class="ink-btn line" id="join">เข้าร่วม</button>
+          </div>
+        </section>
       </div>
 
-      <div class="panel">
-        <h3>เล่นออนไลน์กับเพื่อน</h3>
-        <button class="btn" id="create">สร้างห้อง</button>
-        <div class="row">
-          <input id="code" placeholder="รหัสห้อง" maxlength="6" value="${esc(roomFromUrl)}">
-          <button class="btn ghost" id="join">เข้าร่วม</button>
-        </div>
-      </div>
-
-      <button class="btn guide-btn" id="guide">📖 คู่มือการเล่น</button>
-      <p class="sub credits">ภาพขุนพล: ภาพวาดจีนโบราณสมัยหมิงและชิง (สาธารณสมบัติ) จาก Wikimedia Commons —
-        <a href="${import.meta.env.BASE_URL}portraits/CREDITS.md" target="_blank" rel="noopener">ดูที่มาของแต่ละภาพ</a></p>
+      <button class="ink-btn line wide" id="guide">คู่มือการเล่น</button>
+      <footer class="ink-foot">
+        ${versionHtml()}
+      </footer>
     </div>`;
+  startSky(el);
 
   const name = () => {
     const v = (el.querySelector<HTMLInputElement>('#name')!.value || '').trim();
@@ -214,18 +241,23 @@ async function lobby(roomId: string) {
 function loginScreen(msg = '') {
   const el = screen();
   el.innerHTML = `
-    <div class="home login">
-      <h1>สามก๊ก <span>ศึกชิงแผ่นดิน</span></h1>
-      <form class="panel login-box" id="login-form" autocomplete="on">
+    ${skyHtml()}
+    <div class="ink-page login">
+      ${heroHtml()}
+      <form class="ink-mode ink-login" id="login-form" autocomplete="on">
+        <span class="ink-chop" aria-hidden="true">入</span>
+        <span class="ink-water" aria-hidden="true">入</span>
         <h3>เข้าสู่ระบบ</h3>
-        <label class="field">ชื่อผู้ใช้ <input id="lg-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-        <label class="field">รหัสผ่าน <input id="lg-pw" name="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn" type="submit" id="lg-go">เข้าสู่ระบบ</button>
+        <label class="ink-field">ชื่อผู้ใช้ <input id="lg-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="ink-field">รหัสผ่าน <input id="lg-pw" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="ink-btn wide" type="submit" id="lg-go">เข้าสู่ระบบ</button>
         ${msg ? `<p class="login-err">${esc(msg)}</p>` : ''}
-        <p class="sub">ยังไม่มีบัญชี? ขอชื่อผู้ใช้และรหัสผ่านจากผู้ดูแลกลุ่ม (สมัครเองไม่ได้)</p>
-        ${PREVIEW ? '<p class="sub">โหมดพรีวิว: ใส่อะไรก็ได้ แล้วกดเข้าสู่ระบบ</p>' : ''}
+        <p class="ink-note">ยังไม่มีบัญชี? ขอชื่อผู้ใช้และรหัสผ่านจากผู้ดูแลกลุ่ม (สมัครเองไม่ได้)</p>
+        ${PREVIEW ? '<p class="ink-note">โหมดพรีวิว: ใส่อะไรก็ได้ แล้วกดเข้าสู่ระบบ</p>' : ''}
       </form>
+      <footer class="ink-foot">${versionHtml()}</footer>
     </div>`;
+  startSky(el);
   const form = el.querySelector<HTMLFormElement>('#login-form')!;
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
