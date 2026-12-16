@@ -362,3 +362,7 @@ body.chat-open .chat-scrim { display: block; }
 /* special-attack clip (fx.ts): plays in the attacker's own portrait slot, a little enlarged */
 .cutin-slot { position: fixed; z-index: 45; pointer-events: none; border: 2px solid #e6c27a; border-radius: 8px; overflow: hidden; background: #120b07; box-shadow: 0 0 0 1px #2a1a0d, 0 0 18px 4px rgba(230, 194, 122, 0.6), 0 8px 18px rgba(0, 0, 0, 0.6); transform: translate(-50%, -50%); }
 .cutin-slot video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+
+/* while you have a question open, the judgment card shows higher up and does not dim the screen */
+body.has-ask .judge-reveal { top: 24%; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.75); }
+.ask .choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }

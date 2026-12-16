@@ -229,6 +229,8 @@ describe('drawing by hand', () => {
     s = applyAction(s, me, { type: 'choose', id: 'go' });
     expect(s.log.some((l) => l.includes('เปิดตัดสินใหม่'))).toBe(true);
     expect((s.fx ?? []).some((f) => f.kind === 'judge' && f.n > fxBefore)).toBe(true);
+    // once in this turn: the new card is not offered again
+    expect(s.prompt?.reason ?? '').not.toContain('ยืมลมตะวันออก');
   });
 });
 

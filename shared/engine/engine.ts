@@ -1031,7 +1031,8 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
   }
   if (!task.asked) {
     task.asked = true;
-    const zl = holders(s, 'eastWind').find((x) => !used(x.roundUsed, 'eastWind'));
+    // Zhuge Liang may answer any judgment, once in each player's turn
+    const zl = holders(s, 'eastWind').find((x) => !used(x.turnUsed, 'eastWind'));
     if (zl) {
       choice(s, 'eastWind', zl.id);
       return;
@@ -1526,7 +1527,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       return;
     case 'eastWind':
       if (opt === 'yes') {
-        me.roundUsed.push('eastWind');
+        me.turnUsed.push('eastWind');
         const j = s.stack[s.stack.length - 1];
         if (j?.t === 'judge' && j.card) {
           // the old card stays in the discard pile (where every revealed card goes); the judged player flips a new one
@@ -1535,6 +1536,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
           j.card = null;
           j.tapped = false;
           j.again = true;
+          j.asked = false; // asked again only if some other Zhuge Liang has not used his in this turn
         }
       }
       return;

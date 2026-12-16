@@ -272,8 +272,13 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       lastPromptKey = key;
       startAskTimer(v, key);
       reset();
+      askFresh = true;
+      // any question for you sounds, not only the timed ones
+      if (v.prompt?.player === v.you && v.prompt.kind === 'choose' && !v.prompt.tap) sfx('ask');
     }
+    document.body.classList.toggle('has-ask', v.prompt?.player === v.you || !!v.prompt?.group?.includes(v.you));
     render();
+    askFresh = false;
     effects.update(v);
     draws.update(v);
     const turnKey = v.phase === 'play' ? `${v.turn}:${v.current}` : null;
@@ -362,6 +367,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         if (pump) clearTimeout(pump);
         effects.stop();
         chatCleanup();
+        document.body.classList.remove('has-ask');
         client.close();
         onLeave();
       } else {
@@ -716,7 +722,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${p.poisoned ? '<span class="tag poison" title="การโจมตีครั้งถัดไป +1 ดาเมจ">🧪 ยาพิษ</span>' : ''}
         ${p.planCount ? `<span class="tag" title="การ์ดแผน (คว่ำไว้)">📜 ${p.planCount}</span>` : ''}
         ${p.gold ? `<span class="tag" title="ทองคำ">💰 ${p.gold}</span>` : ''}
-        ${isPrompted ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
+        ${isPrompted && !v.prompt?.group ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       ${
         p.delayed.length
@@ -821,10 +827,13 @@ function statusHtml(
       return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>`;
     }
     if (myPrompt.kind === 'choose') {
-      return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>
+      // a question in a box of its own, like the guard and nullify questions, so it is hard to miss
+      return `<div class="ask ${askFresh ? 'fresh' : ''}">
+        <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
         <div class="choices">${(myPrompt.options ?? [])
           .map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">${esc(o.label)}</button>`)
-          .join('')}</div>`;
+          .join('')}</div>
+      </div>`;
     }
     if (sel) {
       return `<b class="alert">${altMode && myPrompt.alt ? esc(myPrompt.alt.label) : tagNames(myPrompt.reason, v)}</b> เลือกแล้ว ${picked}/${sel.count}
@@ -836,7 +845,7 @@ function statusHtml(
     const name = PROMPT_NAME[myPrompt.kind] ?? '';
     const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
     const clock = askDeadline === null ? '' : `<div class="ask-clock" title="หมดเวลาแล้วจะถือว่าไม่ใช้">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${ASK_SECONDS * 1000}ms;animation-delay:-${ASK_SECONDS * 1000 - left}ms"></i></span></div>`;
-    return `<div class="ask">
+    return `<div class="ask ${askFresh ? 'fresh' : ''}">
       <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
       ${clock}
       <div class="ask-actions">
@@ -1140,6 +1149,8 @@ const TIMED_ASKS = new Set(['guard', 'nullify']);
 /** Seconds before the floating deck draws for you. */
 const TAP_SECONDS = 5;
 const ASK_SECONDS = 10;
+/** True for the first drawing of a new question only, so its box pops in once and not on every redraw. */
+let askFresh = false;
 /** When the current timed question runs out (shared with the status renderer). */
 let askDeadline: number | null = null;
 

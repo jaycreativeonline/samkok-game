@@ -216,7 +216,8 @@ input, select {
 @media (max-width: 640px) { .g-info { flex-direction: column; } .g-info-left { flex-basis: auto; } }
 
 /* response prompt */
-.ask { border: 2px solid var(--gold); border-radius: 12px; padding: 12px 16px; background: rgba(217, 180, 74, 0.12); animation: askIn 0.25s ease-out; }
+.ask { border: 2px solid var(--gold); border-radius: 12px; padding: 12px 16px; background: rgba(217, 180, 74, 0.12); }
+.ask.fresh { animation: askIn 0.25s ease-out; }
 .ask-title { font-weight: 700; font-size: 1.1em; margin-bottom: 8px; color: var(--gold); }
 .ask-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .ask-actions .mini { margin-left: 4px; }
