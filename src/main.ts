@@ -6,6 +6,7 @@ import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, 
 import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
+import { openStats } from './stats';
 import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
 import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
@@ -112,7 +113,10 @@ function home() {
         </section>
       </div>
 
-      <button class="ink-btn line wide" id="guide">คู่มือการเล่น</button>
+      <div class="ink-more">
+        <button class="ink-btn line wide" id="guide">คู่มือการเล่น</button>
+        <button class="ink-btn line wide" id="stats">สถิติการเล่น</button>
+      </div>
       <footer class="ink-foot">
         ${versionHtml()}
       </footer>
@@ -136,6 +140,7 @@ function home() {
 
   el.querySelector('#admin')?.addEventListener('click', () => adminScreen());
   el.querySelector('#guide')!.addEventListener('click', () => openGuide());
+  el.querySelector('#stats')!.addEventListener('click', () => openStats());
   el.querySelector('#logout')!.addEventListener('click', async () => {
     if (!PREVIEW) await logout();
     account = null;

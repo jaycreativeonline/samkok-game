@@ -123,12 +123,16 @@ export type Task =
       used?: number[];
       blocked?: boolean;
       cancelled?: boolean;
+      /** Answered ahead of time, when everyone hit by a volley/barbarian was asked at once ([] = no card). */
+      pre?: number[];
     }
   | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean }
   | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number }
   | { t: 'dying'; who: string; src: string | null; idx: number; stage: number }
   | { t: 'duel'; src: string; tgt: string; turnOf: string }
-  | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean }
+  | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
+  /** Volley / barbarian: everyone it hits is asked for their guard / strike at the same time; the answers are used in turn order. */
+  | { t: 'aoeAsk'; kind: 'volley' | 'barbarian'; src: string; targets: string[]; answers: Record<string, number[]>; waiting?: string[]; ask?: number }
   /** Ask everyone holding a nullify whether to cancel the effect underneath. */
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
   | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
@@ -157,7 +161,8 @@ export interface Prompt {
   list?: Card[];
   /** choose: the buttons. */
   options?: { id: string; label: string }[];
-  /** nullify: everyone who may still answer is asked at once; the first nullify played wins. */
+  /** nullify: everyone who may still answer is asked at once; the first nullify played wins.
+   *  guard / strike against a volley or barbarian: everyone hit answers at once, each for themselves. */
   group?: string[];
   /** Which round of asking this is, so an answer to an older question is refused. */
   ask?: number;
@@ -197,7 +202,7 @@ export interface GameState {
   current: number; // index into players
   phase: 'role' | 'pick' | 'play' | 'over';
   /** Role cards still face down on the table during the 'role' phase (hidden from views). */
-  roleDeck?: Role[];
+  roleDeck?: (Role | null)[];
   /** Who still has to draw a role card, in drawing order. */
   drawOrder?: string[];
   /** Whether generals are picked once the roles are drawn. */
@@ -250,7 +255,7 @@ export interface SeatInfo {
   isBot: boolean;
 }
 
-export type FxKind = 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear';
+export type FxKind = 'draw' | 'steal' | 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear';
 
 export interface Fx {
   n: number;

@@ -82,7 +82,7 @@ anime style, chibi, 3d render, photorealistic, extra fingers, deformed hands, co
 | `sabotage` | เผาเสบียง | Grain sacks and supply carts burning at night, embers in the air |
 | `raid` | ปล้นค่าย | A shadowy hand snatching a pouch from a tent in an army camp at night |
 | `duel` | ท้าประลอง | Two crossed swords clashing over a dusty battlefield, sparks |
-| `volley` | ห่าธนู | A sky darkened by hundreds of arrows raining down |
+| `volley` | ฝนธนู | A sky darkened by hundreds of arrows raining down |
 | `barbarian` | ทัพโจรป่า | Wild bandit torches and spears emerging from a dark forest |
 | `supply` | เสบียงหลวง | Royal granary with overflowing rice baskets and bundles of supplies |
 | `feast` | งานเลี้ยงฉลอง | A banquet table with wine jugs, dishes and lanterns |

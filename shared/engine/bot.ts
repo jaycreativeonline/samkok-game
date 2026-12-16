@@ -11,7 +11,10 @@ import type { Action, Card, EffectInfo, GameState, Player } from './types';
 export function botAction(s: GameState, botId: string): Action {
   if (currentActor(s) !== botId) throw new Error('not bot turn');
   const me = getPlayer(s, botId);
-  if (s.prompt?.kind === 'role') return { type: 'drawRole', index: (s.rng >>> 0) % (s.roleDeck?.length || 1) };
+  if (s.phase === 'role') {
+    const left = (s.roleDeck ?? []).map((r, i) => (r ? i : -1)).filter((i) => i >= 0);
+    return { type: 'drawRole', index: left[(s.rng >>> 0) % (left.length || 1)] ?? 0 };
+  }
   if (s.phase === 'pick' && s.picks?.[botId]) return { type: 'pick', general: choosePick(s.picks[botId], s.rng ^ me.seat) };
   if (s.prompt) return answerPrompt(s, me);
   return playTurn(s, me);

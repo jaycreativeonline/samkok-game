@@ -44,6 +44,8 @@ export interface PublicView {
   fx: Fx[];
   /** Role cards still face down (only during the 'role' phase). */
   roleCards: number;
+  /** Which of those places have already been taken (everyone draws at once). */
+  roleTaken: number[];
   /** The roles in this game, to show what is in the pile. */
   roleSet: Role[];
   startedAt: number | null;
@@ -123,6 +125,7 @@ export function publicView(s: GameState): PublicView {
     fx: s.fx ?? [],
     heat: s.heat,
     roleCards: s.roleDeck?.length ?? 0,
+    roleTaken: (s.roleDeck ?? []).map((r, i) => (r ? -1 : i)).filter((i) => i >= 0),
     roleSet: ROLE_SETS[s.players.length] ?? [],
     startedAt: s.startedAt ?? null,
     endedAt: s.endedAt ?? null,

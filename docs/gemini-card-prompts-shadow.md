@@ -85,7 +85,7 @@ Square image, aspect ratio 1:1, the subject large and filling the image, centere
 No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
 
-## 8. ห่าธนู → `volley.jpg`
+## 8. ฝนธนู → `volley.jpg`
 
 ```
 Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Arrow Volley".

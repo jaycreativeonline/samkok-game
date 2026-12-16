@@ -149,24 +149,31 @@ const ROLE_GOAL: Record<Role, string> = {
 };
 export { ROLE_GOAL };
 
-/** Ask the next player in drawing order to take a role card. */
+/** Everyone takes a role card at the same time: no question to anyone in particular. */
 function offerRole(s: GameState) {
-  const id = s.drawOrder![0];
-  s.current = s.players.findIndex((p) => p.id === id);
-  s.prompt = { player: id, kind: 'role', reason: 'เลือกหยิบการ์ดบทบาท 1 ใบ — ชะตาของคุณอยู่ในมือคุณเอง' };
+  s.prompt = null;
+}
+
+/** Who may take a role card now: every person still without one at once; bots only once the people are done. */
+export function roleDrawers(s: GameState): string[] {
+  if (s.phase !== 'role' || !s.drawOrder) return [];
+  const humans = s.drawOrder.filter((id) => !getPlayer(s, id).isBot);
+  return humans.length ? humans : s.drawOrder.slice(0, 1);
 }
 
 function drawRole(s: GameState, me: Player, index: number) {
   const deck = s.roleDeck!;
+  if (!s.drawOrder!.includes(me.id)) throw new GameError('คุณหยิบการ์ดบทบาทไปแล้ว');
+  if (!roleDrawers(s).includes(me.id)) throw new GameError('รอผู้เล่นคนอื่นหยิบก่อน');
   if (!Number.isInteger(index) || index < 0 || index >= deck.length) throw new GameError('เลือกการ์ดใบนี้ไม่ได้');
-  me.role = deck.splice(index, 1)[0];
-  s.drawOrder!.shift();
-  s.prompt = null;
+  // the cards keep their places on the table, so two people tapping at once can't take the same one
+  const role = deck[index];
+  if (!role) throw new GameError('การ์ดใบนี้มีคนหยิบไปแล้ว');
+  deck[index] = null;
+  me.role = role;
+  s.drawOrder = s.drawOrder!.filter((id) => id !== me.id);
   log(s, me.role === 'ruler' ? `👑 ${me.name} หยิบได้การ์ดจักรพรรดิ!` : `${me.name} หยิบการ์ดบทบาทแล้ว`);
-  if (s.drawOrder!.length) {
-    offerRole(s);
-    return;
-  }
+  if (s.drawOrder.length) return;
   // Everyone has a role: the ruler moves to seat 0 and the table keeps its order around them.
   const n = s.players.length;
   const r = s.players.findIndex((p) => p.role === 'ruler');
@@ -256,15 +263,19 @@ const gname = (p: Player) => GENERALS[p.general]?.name ?? '';
 const skillName = (p: Player, key: SkillKey) => GENERALS[p.general]?.skills.find((x) => x.key === key)?.name ?? key;
 
 function draw(s: GameState, p: Player, n: number) {
+  let got = 0;
   for (let i = 0; i < n; i++) {
     if (s.deck.length === 0) {
-      if (s.discard.length === 0) return;
+      if (s.discard.length === 0) break;
       s.deck = shuffle(s, s.discard);
       s.discard = [];
       log(s, 'สับกองทิ้งเป็นกองจั่วใหม่');
     }
     p.hand.push(s.deck.pop()!);
+    got++;
   }
+  // tells the clients to fly this many cards from the deck to this player (however they were drawn)
+  if (got) fx(s, { kind: 'draw', to: p.id, label: String(got) });
 }
 
 function drawLog(s: GameState, p: Player, n: number, why: string) {
@@ -398,6 +409,8 @@ export function currentActor(s: GameState): string | null {
   if (s.phase === 'over') return null;
   // A question put to several players at once: bots answer one by one, people answer whenever they like.
   if (s.prompt?.group) return s.prompt.group.find((id) => getPlayer(s, id).isBot) ?? null;
+  // Role cards: people take theirs whenever they like (no single actor); bots go one by one afterwards.
+  if (s.phase === 'role') return roleDrawers(s).find((id) => getPlayer(s, id).isBot) ?? null;
   // While everyone picks at once there is no single actor: bots go one by one, humans act whenever they like.
   if (s.phase === 'pick' && s.picks) {
     const waiting = stillPicking(s);
@@ -666,6 +679,8 @@ function step(s: GameState, task: Task) {
       return stepEffect(s, task);
     case 'window':
       return stepWindow(s, task);
+    case 'aoeAsk':
+      return stepAoeAsk(s, task);
     case 'judge':
       return stepJudge(s, task);
     case 'choice': {
@@ -721,6 +736,7 @@ function launchStrike(s: GameState, src: Player, tgt: Player, cards: Card[], opt
     if (top) fx(s, { kind: 'gear', to: src.id, gear: 'veilBow', label: kindOf(top) === 'strike' ? 'ม่านศร: ได้การ์ดโจมตี' : 'ม่านศร', good: kindOf(top) === 'strike' });
     if (top && kindOf(top) === 'strike') {
       src.hand.push(s.deck.pop()!);
+      fx(s, { kind: 'draw', to: src.id, label: '1' });
       log(s, `🏹 ธนูม่านศร: ${who(src)} เปิดได้ ${cardLabel(top)} เก็บเข้ามือ`);
     } else if (top) {
       log(s, `🏹 ธนูม่านศร: ${who(src)} เปิดได้ ${cardLabel(top)} ไม่ใช่การ์ดโจมตี วางคืนบนกอง`);
@@ -791,7 +807,19 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
   // Always ask, card or not: skipping the question would tell everyone this player has no answer.
   const alt = task.need === 'guard' ? thickSkinAlt(p) : undefined;
   const left = task.left ?? 1;
-  s.prompt = { player: p.id, kind: task.need, reason: needReason(task, left), alt };
+  const prompt: Prompt = { player: p.id, kind: task.need, reason: needReason(task, left), alt };
+  s.prompt = prompt;
+  if (task.pre) {
+    // already answered when everyone was asked at once
+    const pre = task.pre;
+    task.pre = undefined;
+    try {
+      respond(s, p, pre);
+    } catch (e) {
+      if (!(e instanceof GameError)) throw e;
+      s.prompt = prompt; // that card is gone by now: ask again
+    }
+  }
 }
 
 function failNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
@@ -1130,6 +1158,34 @@ function stepWindow(s: GameState, task: Extract<Task, { t: 'window' }>) {
   }
 }
 
+function stepAoeAsk(s: GameState, task: Extract<Task, { t: 'aoeAsk' }>) {
+  if (!task.waiting) {
+    task.waiting = [...task.targets];
+    s.askN = (s.askN ?? 0) + 1;
+    task.ask = s.askN;
+  }
+  task.waiting = task.waiting.filter((id) => getPlayer(s, id).alive);
+  const need = task.kind === 'volley' ? 'guard' : 'strike';
+  if (task.waiting.length) {
+    const src = getPlayer(s, task.src);
+    s.prompt = {
+      player: task.waiting[0],
+      kind: need,
+      group: [...task.waiting],
+      ask: task.ask,
+      reason: `${CARD_DEFS[task.kind].name} ของ ${who(src)}! ทิ้ง${CARD_DEFS[need].name} ไม่งั้นเสียพลังชีวิต 1 หน่วย`,
+    };
+    return;
+  }
+  pop(s);
+  // hand each answer to that player's own hit, which then plays out in turn order
+  for (const t of s.stack) {
+    if (t.t === 'effect' && t.eff.kind === task.kind && t.eff.src === task.src && t.eff.tgt && t.pre === undefined && task.answers[t.eff.tgt]) {
+      t.pre = task.answers[t.eff.tgt];
+    }
+  }
+}
+
 /** Push an effect with a nullify window above it. */
 function pushEffect(s: GameState, eff: EffectInfo, label: string, card?: Card) {
   s.stack.push({ t: 'effect', eff, card });
@@ -1231,6 +1287,8 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
       if (!got) return;
       src.hand.push(got.card);
       log(s, `${who(src)} ได้การ์ด${got.fromHand ? 'จากมือ' : ` ${cardLabel(got.card)}`} ของ ${who(tgt)}`);
+      // a hand carries the card (face down) from the target back to the raider
+      fx(s, { kind: 'steal', from: tgt.id, to: src.id, label: 'ปล้น' });
       if (hasSkill(src, 'celebrate') && kindOf(got.card) === 'strike' && targetsFor(tableFor(s), src.id, 'strike').length > 0) {
         choice(s, 'celebrate', src.id, { card: got.card.id });
       }
@@ -1251,7 +1309,14 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
           const p = s.players[(src.seat + i) % n];
           if (p.alive) hit.push(p);
         }
-        for (const p of hit.reverse()) s.stack.push({ t: 'effect', eff: { kind: eff.kind, src: src.id, tgt: p.id } });
+        for (const p of [...hit].reverse()) s.stack.push({ t: 'effect', eff: { kind: eff.kind, src: src.id, tgt: p.id } });
+        // ask everyone at the same time instead of one after another (rattan holders aren't hit;
+        // Zhang Fei's two-card answer is still asked in its turn)
+        const targets = hit
+          .filter((p) => !(p.equip.armor?.def === 'rattan' && !ignoresArmor(src)))
+          .filter((p) => eff.kind !== 'volley' || !thickSkinAlt(p))
+          .map((p) => p.id);
+        if (targets.length) s.stack.push({ t: 'aoeAsk', kind: eff.kind, src: src.id, targets, answers: {} });
         return;
       }
       if (!tgt.alive) return;
@@ -1262,6 +1327,7 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
       }
       const need = eff.kind === 'volley' ? 'guard' : 'strike';
       s.stack.push({
+        pre: task.pre,
         t: 'need',
         who: tgt.id,
         need,
@@ -1713,9 +1779,16 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
     return s;
   }
   if (s.prompt?.group?.includes(actorId)) {
-    if (action.type !== 'respond') throw new GameError('ต้องตอบก่อนว่าจะยับยั้งไหม');
+    if (action.type !== 'respond') throw new GameError('ต้องตอบคำถามก่อน');
     if (action.ask !== undefined && action.ask !== s.prompt.ask) throw new GameError('คำถามนี้ผ่านไปแล้ว');
     respond(s, getPlayer(s, actorId), action.cardIds);
+    run(s);
+    s.seq++;
+    return s;
+  }
+  if (s.phase === 'role') {
+    if (action.type !== 'drawRole') throw new GameError('ต้องหยิบการ์ดบทบาทก่อน');
+    drawRole(s, getPlayer(s, actorId), action.index);
     run(s);
     s.seq++;
     return s;
@@ -1723,10 +1796,7 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
   if (currentActor(s) !== actorId) throw new GameError('ยังไม่ถึงตาของคุณ');
   const me = getPlayer(s, actorId);
 
-  if (s.prompt?.kind === 'role') {
-    if (action.type !== 'drawRole') throw new GameError('ต้องหยิบการ์ดบทบาทก่อน');
-    drawRole(s, me, action.index);
-  } else if (s.prompt) {
+  if (s.prompt) {
     if (action.type === 'respond') respond(s, me, action.cardIds);
     else if (action.type === 'choose') chooseOption(s, me, action.id);
     else throw new GameError('ต้องตอบสนองก่อน');
@@ -1805,6 +1875,13 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
     } else {
       task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
     }
+    return;
+  }
+
+  if (task.t === 'aoeAsk') {
+    // only noted for now: the card is played when this player's turn in the volley/barbarian comes
+    task.answers[me.id] = card ? [card.id] : [];
+    task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
     return;
   }
 

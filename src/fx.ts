@@ -232,15 +232,29 @@ export function createFxPlayer(root: HTMLElement) {
         setTimeout(() => shake(e.to, 6), at + paced(200));
         return at + paced(1000);
       case 'raid': {
-        stamp(to, '🤚', at, 700);
-        if (from) {
-          // the stolen card flies back to the raider
-          const el = spawn('fx-icon', '🎴', to);
-          const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-          const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-          done(el, el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`, opacity: 0.9 }], { duration: paced(600), delay: at + paced(500), easing: 'ease-in', fill: 'backwards' }));
+        // an empty hand reaches out from the raider to the target (the card comes back with it as a 'steal' effect)
+        if (!from) {
+          stamp(to, '✋', at, 700);
+          return at + paced(800);
         }
-        return at + paced(1200);
+        const el = spawn('fx-steal reach', '<span class="fs-hand">✋</span>', from);
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+        done(
+          el,
+          el.animate(
+            [
+              { transform: 'translate(-50%,-50%) scale(0.6)', opacity: 0 },
+              { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.15 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1)`, opacity: 1, offset: 0.75 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.85)`, opacity: 1, offset: 0.9 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.85)`, opacity: 0 },
+            ],
+            { duration: paced(850), delay: at, easing: 'ease-in-out', fill: 'backwards' },
+          ),
+        );
+        setTimeout(() => shake(e.to, 4), at + paced(700));
+        return at + paced(900);
       }
       case 'duel': {
         stamp(to, '⚔️', at);
@@ -302,7 +316,35 @@ export function createFxPlayer(root: HTMLElement) {
     return ms + paced(150);
   };
 
+  /** Raid: the hand grips a face-down card at the target and carries it back to the raider. */
+  function steal(e: Fx): number {
+    const from = rectOf(e.from);
+    const to = rectOf(e.to);
+    sfx('draw');
+    if (!from || !to) return 0;
+    const el = spawn('fx-steal', '<span class="fs-card"></span><span class="fs-hand">✋</span>', from);
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const ms = paced(1150);
+    done(
+      el,
+      el.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(0.7) rotate(0deg)', opacity: 0 },
+          { transform: 'translate(-50%,-40%) scale(1.05) rotate(-4deg)', opacity: 1, offset: 0.18 },
+          { transform: 'translate(-50%,-60%) scale(1.1) rotate(3deg)', opacity: 1, offset: 0.32 },
+          { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 30}px)) scale(1.1) rotate(-6deg)`, opacity: 1, offset: 0.62 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.9) rotate(0deg)`, opacity: 1, offset: 0.9 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7) rotate(0deg)`, opacity: 0 },
+        ],
+        { duration: ms, easing: 'ease-in-out' },
+      ),
+    );
+    return ms + paced(100);
+  }
+
   function play(e: Fx): number {
+    if (e.kind === 'steal') return steal(e);
     if (e.kind === 'strike') {
       const cut = cutIn(e);
       if (cut) {
@@ -502,7 +544,7 @@ export function createFxPlayer(root: HTMLElement) {
         last = top; // nothing replays when the board first opens
         return;
       }
-      const fresh = list.filter((e) => e.n > last!);
+      const fresh = list.filter((e) => e.n > last! && e.kind !== 'draw'); // draws fly in draw.ts
       last = Math.max(last, top);
       // far behind (tab was hidden): only the last few are worth showing
       queue.push(...fresh.slice(-12));

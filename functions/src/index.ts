@@ -9,6 +9,7 @@ import {
   type Timers,
   botAction,
   createGame,
+  gameRecord,
   stampClock,
   currentActor,
   GameError,
@@ -262,11 +263,19 @@ export const act = onCall(async (req) => {
   const uid = uidOf(req);
   const roomId = roomIdOf(req.data);
   const action = parseAction((req.data as { action?: unknown })?.action);
-  await withRoom(roomId, (room) => {
+  const room = await withRoom(roomId, (room) => {
     if (room.meta.status !== 'playing' || !room.secret) throw new HttpsError('failed-precondition', 'ไม่มีเกมที่กำลังเล่น');
     const state = JSON.parse(room.secret.json) as GameState;
     return writeGame(room, runBots(applyAction(state, uid, action)));
   });
+  // The move that ended the game files its record for the statistics page (keyed by room and start time,
+  // so writing it twice changes nothing and a reused room code never overwrites an older game).
+  if (room?.meta.status === 'over' && room.secret) {
+    const s = JSON.parse(room.secret.json) as GameState;
+    const id = `${roomId}-${s.startedAt ?? 0}`;
+    const rec = gameRecord(s, id, 'online');
+    if (rec) await db().ref(`stats/${id}`).set(rec);
+  }
   return { ok: true };
 });
 

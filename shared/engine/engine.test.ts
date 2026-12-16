@@ -4,6 +4,7 @@ import { applyAction, createGame, currentActor, GameError, getPlayer, stampClock
 import { distance } from './rules';
 import type { Card, GameState, SeatInfo } from './types';
 import { cleanTimers } from './types';
+import { gameRecord } from './stats';
 import { playerView, publicView } from './view';
 
 const seats = (n: number): SeatInfo[] =>
@@ -51,13 +52,17 @@ describe('drawing roles', () => {
     const st = seats(5).map((x, i) => ({ ...x, isBot: i !== 3 }));
     let s = createGame(st, 9, { drawRoles: true });
     expect(s.phase).toBe('role');
-    expect(s.prompt).toMatchObject({ player: 'p3', kind: 'role' });
+    expect(s.prompt).toBeNull();
+    expect(currentActor(s)).toBeNull(); // the person draws whenever they like; bots wait for them
     expect(playerView(s, 'p3').roleDrawn).toBe(false);
     expect(publicView(s).roleCards).toBe(5);
     expect(() => applyAction(s, 'p3', { type: 'drawRole', index: 9 })).toThrow(GameError);
+    expect(() => applyAction(s, 'p0', { type: 'drawRole', index: 0 })).toThrow(GameError);
     s = applyAction(s, 'p3', { type: 'drawRole', index: 2 });
     expect(playerView(s, 'p3').roleDrawn).toBe(true);
-    expect(s.players.find((p) => p.id === s.prompt?.player)?.isBot).toBe(true);
+    expect(publicView(s).roleTaken).toEqual([2]);
+    expect(publicView(s).roleCards).toBe(5);
+    expect(s.players.find((p) => p.id === currentActor(s))?.isBot).toBe(true);
     const tableBefore = s.players.map((p) => p.id);
     while (s.phase === 'role') s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
     expect(s.phase).toBe('pick');
@@ -69,6 +74,23 @@ describe('drawing roles', () => {
     expect(s.players.map((p) => p.id)).toEqual(tableBefore.map((_, i) => tableBefore[(i + r) % 5]));
     expect(s.prompt).toBeNull();
     expect(playerView(s, 'p3').pickOptions).toHaveLength(3);
+  });
+});
+
+describe('drawing roles at the same time', () => {
+  it('lets every person draw at once, first tap takes the card', () => {
+    const st = seats(5).map((x, i) => ({ ...x, isBot: i > 2 }));
+    let s = createGame(st, 4, { drawRoles: true });
+    s = applyAction(s, 'p1', { type: 'drawRole', index: 3 });
+    // someone tapping the same card a moment later is told it is gone, and takes another
+    expect(() => applyAction(s, 'p0', { type: 'drawRole', index: 3 })).toThrow('มีคนหยิบไปแล้ว');
+    expect(() => applyAction(s, 'p1', { type: 'drawRole', index: 1 })).toThrow(GameError);
+    s = applyAction(s, 'p0', { type: 'drawRole', index: 4 });
+    expect(currentActor(s)).toBeNull();
+    s = applyAction(s, 'p2', { type: 'drawRole', index: 0 });
+    expect(publicView(s).roleTaken).toEqual([0, 3, 4]);
+    while (s.phase === 'role') s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
+    expect(s.players.map((p) => p.role).sort()).toEqual(['loyal', 'rebel', 'rebel', 'ruler', 'spy']);
   });
 });
 
@@ -618,6 +640,51 @@ describe('combat', () => {
     expect([b, c, d].map((p) => getPlayer(s, p.id).hp)).toEqual([3, 4, 3]);
   });
 
+  it('volley asks everyone it hits at the same time, then plays the answers in turn order', () => {
+    let s = setup();
+    const [a, b, c, d] = s.players;
+    const v = card('volley');
+    const g = card('guard');
+    const k = card('strike');
+    a.hand = [v];
+    c.hand = [g];
+    d.hand = [k];
+    s = applyAction(s, a.id, { type: 'play', cardId: v.id });
+    s = pass(s, { kind: 'guard' });
+    expect(s.prompt).toMatchObject({ kind: 'guard', group: [b.id, c.id, d.id] });
+    // anyone may answer first: c guards before b has decided; the card stays in hand until c's turn in the volley
+    s = applyAction(s, c.id, { type: 'respond', cardIds: [g.id], ask: s.prompt!.ask });
+    expect(getPlayer(s, c.id).hand.map((x) => x.id)).toEqual([g.id]);
+    expect(s.prompt).toMatchObject({ kind: 'guard', group: [b.id, d.id] });
+    expect(() => applyAction(s, d.id, { type: 'respond', cardIds: [k.id] })).toThrow(GameError);
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [] });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [] });
+    // nobody is asked a second time
+    s = pass(s, { kind: 'guard' });
+    expect(s.prompt?.kind).not.toBe('guard');
+    expect([b, c, d].map((p) => getPlayer(s, p.id).hp)).toEqual([3, 4, 3]);
+    expect(getPlayer(s, c.id).hand).toHaveLength(0);
+    expect(s.discard.map((x) => x.id)).toContain(g.id);
+  });
+
+  it('barbarian asks everyone at once for a strike', () => {
+    let s = setup();
+    const [a, b, c, d] = s.players;
+    const br = card('barbarian');
+    const k = card('strike');
+    a.hand = [br];
+    b.hand = [k];
+    s = applyAction(s, a.id, { type: 'play', cardId: br.id });
+    s = pass(s, { kind: 'strike' });
+    expect(s.prompt).toMatchObject({ kind: 'strike', group: [b.id, c.id, d.id] });
+    expect(playerView(s, d.id).prompt).toMatchObject({ player: d.id, kind: 'strike' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [k.id] });
+    s = applyAction(s, c.id, { type: 'respond', cardIds: [] });
+    s = applyAction(s, d.id, { type: 'respond', cardIds: [] });
+    expect(s.prompt?.kind).not.toBe('strike');
+    expect([b, c, d].map((p) => getPlayer(s, p.id).hp)).toEqual([4, 3, 3]);
+  });
+
   it('end of turn forces discarding down to hp', () => {
     let s = setup();
     const a = s.players[0];
@@ -1153,5 +1220,27 @@ describe('พี่ใหญ่ติน', () => {
     s2.players[3].hand = [];
     s2 = applyAction(s2, s2.players[3].id, { type: 'endPlay' });
     expect(getPlayer(s2, s2.players[0].id).hp).toBe(3);
+  });
+});
+
+describe('game records', () => {
+  it('records time, winner and every role once the game is over', () => {
+    let s = createGame(seats(5), 3, NO_PICK);
+    expect(gameRecord(s, 'x', 'solo')).toBeNull();
+    stampClock(s, 1000);
+    const { s: done } = (() => {
+      let st = s;
+      for (let i = 0; i < 5000 && st.phase !== 'over'; i++) st = applyAction(st, currentActor(st)!, botAction(st, currentActor(st)!));
+      return { s: st };
+    })();
+    s = stampClock(done, 61000);
+    const r = gameRecord(s, 'g1', 'online')!;
+    expect(r).toMatchObject({ id: 'g1', mode: 'online', startedAt: 1000, endedAt: 61000, ms: 60000, winner: s.winner });
+    expect(r.players).toHaveLength(5);
+    expect(r.players.map((p) => p.role).sort()).toEqual(s.players.map((p) => p.role).sort());
+    const ruler = r.players.find((p) => p.role === 'ruler')!;
+    expect(ruler.won).toBe(s.winner === 'ruler');
+    expect(r.players.some((p) => p.won)).toBe(true);
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r);
   });
 });

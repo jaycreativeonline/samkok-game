@@ -18,8 +18,6 @@ export function setDrawOrigin(rect: DOMRect) {
 
 export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
   let lastHand: number[] | null = null;
-  let lastCounts = new Map<string, number>();
-  let lastDeck: number | null = null;
 
   /**
    * One card back flying from `from` to `to`. The card is laid out at its landing size and
@@ -83,13 +81,20 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
     return new DOMRect(r.left + r.width / 2 - w / 2, r.top + r.height / 2 - h / 2, w, h);
   }
 
+  /** Draws are told by the game itself ('draw' effects), so a card counts however it came off the deck. */
+  let lastFx: number | null = null;
+
   return {
     /** Call after each render with the new view. */
     update(v: PlayerView) {
+      const list = v.fx ?? [];
+      const top = list.length ? list[list.length - 1].n : 0;
+      const fresh = lastFx === null ? [] : list.filter((e) => e.kind === 'draw' && e.n > lastFx!);
+      lastFx = lastFx === null ? top : Math.max(lastFx, top);
+      const drawn = new Map<string, number>();
+      for (const e of fresh) drawn.set(e.to, (drawn.get(e.to) ?? 0) + (Number(e.label) || 1));
       const deck = root.querySelector('.deck-pile');
-      const hand = [...v.hand, ...v.plans].map((c) => c.id);
-      const drewFromDeck = lastDeck !== null && v.deckCount < lastDeck;
-      if (deck && lastHand && v.phase === 'play' && drewFromDeck) {
+      if (deck && lastHand && v.phase === 'play' && drawn.size) {
         const tapped = tapOrigin && Date.now() - tapOrigin.at < 4000 ? tapOrigin.rect : null;
         tapOrigin = null;
         const from = tapped ?? (deck.querySelector('.cb') ?? deck).getBoundingClientRect();
@@ -101,9 +106,10 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
         };
         const gap = 110;
         const delayFor = (pid: string, i: number) => (i * n + order(pid)) * gap;
-        // my own new cards
-        const fresh = v.hand.map((c) => c.id).filter((id) => !lastHand!.includes(id));
-        fresh.forEach((id, i) => {
+        // my own new cards: drawn cards go to the end of the hand
+        const mine = drawn.get(v.you) ?? 0;
+        const newIds = v.hand.map((c) => c.id).filter((id) => !lastHand!.includes(id));
+        newIds.slice(-mine || newIds.length).slice(0, mine).forEach((id, i) => {
           const target = root.querySelector<HTMLElement>(`.hand .card[data-id="${id}"]`);
           if (!target) return;
           arriving.add(id);
@@ -124,16 +130,14 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
         // everyone else: backs to their plaque
         for (const p of v.players) {
           if (p.id === v.you) continue;
-          const gained = p.handCount - (lastCounts.get(p.id) ?? p.handCount);
+          const gained = drawn.get(p.id) ?? 0;
           if (gained <= 0) continue;
           const plaque = root.querySelector<HTMLElement>(`.player[data-pid="${p.id}"] .hand-backs`) ?? root.querySelector<HTMLElement>(`.player[data-pid="${p.id}"]`);
           if (!plaque) continue;
           for (let i = 0; i < Math.min(gained, 4); i++) fly(from, smallBox(plaque), delayFor(p.id, i), true);
         }
       }
-      lastHand = hand;
-      lastDeck = v.deckCount;
-      lastCounts = new Map(v.players.map((p) => [p.id, p.handCount]));
+      lastHand = [...v.hand, ...v.plans].map((c) => c.id);
     },
   };
 }

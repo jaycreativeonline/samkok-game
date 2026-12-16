@@ -252,7 +252,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       }, 0);
       return;
     }
-    if (!TIMED_ASKS.has(p.kind)) return;
+    if (!TIMED_ASKS.has(p.kind) && !p.group) return; // questions put to several people at once always have a clock
     askDeadline = Date.now() + v.timers.ask * 1000;
     sfx('ask');
     askTimer = setTimeout(() => {
@@ -976,7 +976,11 @@ function statusHtml(
   }
   if (v.prompt) {
     const group = v.prompt.group ?? [];
-    if (group.length > 1) return `${tagNames(v.prompt.reason.replace(/ — .*$/, ''), v)} — รอ ${group.length} คนตัดสินใจว่าจะยับยั้งไหม…`;
+    if (group.length > 1 || (group.length && v.prompt.kind !== 'nullify')) {
+      const what = v.prompt.kind === 'nullify' ? 'ว่าจะยับยั้งไหม' : `ว่าจะใช้${PROMPT_NAME[v.prompt.kind] ?? 'การ์ด'}ไหม`;
+      const head = v.prompt.kind === 'nullify' ? v.prompt.reason.replace(/ — .*$/, '') : v.prompt.reason.replace(/! .*$/, '');
+      return `${tagNames(head, v)} — รอ ${group.length} คนตัดสินใจ${what} (ทุกคนตอบพร้อมกัน)…`;
+    }
     const p = v.players.find((x) => x.id === v.prompt!.player)!;
     return `รอ ${who(p, v)} ตัดสินใจ…`;
   }
@@ -1117,10 +1121,11 @@ function turnBanner(v: PlayerView) {
 
 const ROLE_ICON: Record<Role, string> = { ruler: '👑', loyal: '🛡️', rebel: '⚔️', spy: '🎭' };
 
-/** Before generals: the role cards lie face down and each player takes one, humans first. */
+/** Before generals: the role cards lie face down and everyone takes one at the same time, first tap first served. */
 function roleScreen(v: PlayerView): string {
-  const myTurn = v.prompt?.kind === 'role' && v.prompt.player === v.you;
-  const drawer = v.players.find((p) => p.id === v.prompt?.player);
+  const myTurn = !v.roleDrawn;
+  const humansLeft = v.players.filter((p) => !p.isBot && v.drawOrder.includes(p.id));
+  const taken = new Set(v.roleTaken ?? []);
   const counts = new Map<Role, number>();
   for (const r of v.roleSet) counts.set(r, (counts.get(r) ?? 0) + 1);
   const order = [...v.players.filter((p) => !p.isBot), ...v.players.filter((p) => p.isBot)];
@@ -1132,14 +1137,15 @@ function roleScreen(v: PlayerView): string {
     <div class="role-draw">
       <div class="status ${myTurn ? 'my-turn' : ''}">${
         myTurn
-          ? '<b>ถึงตาคุณ! เลือกหยิบการ์ดบทบาท 1 ใบ</b>'
-          : v.roleDrawn
-            ? `คุณหยิบแล้ว · รอ <b>${esc(drawer?.name ?? '')}</b> หยิบการ์ด…`
-            : `รอ <b>${esc(drawer?.name ?? '')}</b> หยิบการ์ด…`
+          ? '<b>หยิบการ์ดบทบาทได้เลย 1 ใบ — ทุกคนหยิบพร้อมกัน ใครกดก่อนได้ใบนั้น!</b>'
+          : humansLeft.length
+            ? `คุณหยิบแล้ว · รอ <b>${humansLeft.map((p) => esc(p.name)).join(', ')}</b> หยิบการ์ด…`
+            : 'คุณหยิบแล้ว · บอทกำลังหยิบใบที่เหลือ…'
       }</div>
       <div class="role-pile ${myTurn ? 'live' : ''}">${Array.from({ length: v.roleCards }, (_, i) => {
         const tilt = (i - (v.roleCards - 1) / 2) * 4;
-        return `<button class="role-back" style="--tilt:${tilt}deg" ${myTurn ? `data-act="drawRole" data-index="${i}"` : 'disabled'} aria-label="การ์ดบทบาทใบที่ ${i + 1}">
+        const gone = taken.has(i);
+        return `<button class="role-back ${gone ? 'gone' : ''}" style="--tilt:${tilt}deg" ${myTurn && !gone ? `data-act="drawRole" data-index="${i}"` : 'disabled'} aria-label="การ์ดบทบาทใบที่ ${i + 1}${gone ? ' (มีคนหยิบแล้ว)' : ''}">
         </button>`;
       }).join('')}</div>
       <div class="role-info">
@@ -1149,13 +1155,13 @@ function roleScreen(v: PlayerView): string {
         <ol class="draw-order">${order
           .map((p) => {
             const done = !v.drawOrder.includes(p.id);
-            const now = v.prompt?.player === p.id;
+            const now = !done && (!p.isBot || !humansLeft.length);
             const pub = p.role === 'ruler';
             return `<li class="${now ? 'now' : ''} ${done ? 'done' : ''}">${p.id === v.you ? 'คุณ' : pname(p)}
               <span>${pub ? '👑 จักรพรรดิ' : done ? '✓ หยิบแล้ว' : now ? 'กำลังหยิบ…' : 'รอ'}</span></li>`;
           })
           .join('')}</ol>
-        <p class="muted small-note">บทบาทของคนอื่นเป็นความลับ ยกเว้นจักรพรรดิที่ต้องเปิดให้ทุกคนเห็น ผู้เล่นจริงหยิบก่อน แล้วบอทหยิบใบที่เหลือ</p>
+        <p class="muted small-note">บทบาทของคนอื่นเป็นความลับ ยกเว้นจักรพรรดิที่ต้องเปิดให้ทุกคนเห็น ผู้เล่นจริงทุกคนหยิบพร้อมกัน ใครกดก่อนได้ใบนั้น แล้วบอทหยิบใบที่เหลือ</p>
       </div>
     </div>`;
 }

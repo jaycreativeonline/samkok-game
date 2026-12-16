@@ -1123,3 +1123,5 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 @media (max-width: 640px) { .card.gd-card { min-height: 0; font-size: 13px; } .card.gd-card .c-text { font-size: 0.86em; } }
 .gd-role b { color: #fff1cf !important; background: none !important; }
 
+/* a role card someone already took: its place stays empty so the others don't shift */
+.role-back.gone { visibility: hidden; pointer-events: none; }

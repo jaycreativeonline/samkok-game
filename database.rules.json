@@ -20,6 +20,10 @@
         }
       }
     },
+    "stats": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'",
+      ".indexOn": ["endedAt"]
+    },
     "chats": {
       "$roomId": {
         ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && root.child('rooms').child($roomId).child('lobby').child(auth.uid).exists()",

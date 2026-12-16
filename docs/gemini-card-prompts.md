@@ -88,7 +88,7 @@ Vertical image, aspect ratio 3:4, fill the whole image edge to edge.
 No people, no faces, no hands, no figures. No animals or creatures of any kind. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
 
-## 8. ห่าธนู → `cards/volley.jpg`
+## 8. ฝนธนู → `cards/volley.jpg`
 
 ```
 Original fantasy card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Arrow Volley".
