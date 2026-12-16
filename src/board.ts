@@ -95,6 +95,63 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   root.addEventListener('scroll', markSwipe, { passive: true, capture: true });
   root.addEventListener('wheel', markSwipe, { passive: true });
   let heldSince = 0;
+  /** Where the role card you tapped lay: your role turns over from there and comes to the middle. */
+  let roleFrom: DOMRect | null = null;
+  /**
+   * Your role card lives in a layer of its own above the board, so the board redrawing
+   * (bots drawing their roles) never cuts its turn short.
+   */
+  let revealHost: HTMLElement | null = null;
+  const syncReveal = (html: string) => {
+    if (!html) {
+      revealHost?.remove();
+      revealHost = null;
+      return;
+    }
+    if (revealHost) return; // already showing: keep it still
+    const host = document.createElement('div');
+    host.className = 'reveal-host';
+    host.innerHTML = html;
+    host.addEventListener('click', (ev) => {
+      if (!(ev.target as HTMLElement).closest('[data-act="roleOk"]')) return;
+      sfx('click');
+      roleRevealed = true;
+      syncReveal('');
+      render();
+    });
+    document.body.appendChild(host);
+    revealHost = host;
+    flipRoleCard();
+  };
+  const flipRoleCard = () => {
+    const card = revealHost?.querySelector<HTMLElement>('.role-card3d.anim');
+    if (!card) return;
+    card.classList.remove('anim');
+    const end = card.getBoundingClientRect();
+    const from = roleFrom;
+    roleFrom = null;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || end.width < 4) return;
+    let start = 'translate(0, 40px) scale(0.6) rotateY(180deg)';
+    let lift = 'translate(0, 20px) scale(0.7) rotateY(180deg)';
+    if (from && from.width > 4) {
+      const dx = from.left + from.width / 2 - (end.left + end.width / 2);
+      const dy = from.top + from.height / 2 - (end.top + end.height / 2);
+      const s = from.width / end.width;
+      start = `translate(${dx}px, ${dy}px) scale(${s}) rotateY(180deg)`;
+      lift = `translate(${dx}px, ${dy - 40}px) scale(${s * 1.12}) rotateY(180deg)`;
+    }
+    card.animate(
+      [
+        { transform: `perspective(1200px) ${start}`, offset: 0 },
+        { transform: `perspective(1200px) ${lift}`, offset: 0.25 },
+        { transform: 'perspective(1200px) translate(0, -10px) scale(1.04) rotateY(-10deg)', offset: 0.82 },
+        { transform: 'perspective(1200px) none', offset: 1 },
+      ],
+      { duration: 1150, easing: 'cubic-bezier(.3,.7,.3,1)' },
+    );
+    sfx('draw');
+  };
   let view: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
@@ -348,6 +405,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     if (act === 'drawRole') {
+      roleFrom = el.getBoundingClientRect();
       el.classList.add('taken');
       send({ type: 'drawRole', index: Number(el.dataset.index) });
       return;
@@ -399,6 +457,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (v.phase === 'over' || confirmLeave) {
         if (pump) clearTimeout(pump);
         effects.stop();
+        syncReveal('');
         chatCleanup();
         document.body.classList.remove('has-ask');
         client.close();
@@ -551,11 +610,13 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const leaveBox = confirmLeave && v.phase !== 'over' ? leaveDialog() : '';
     root.classList.remove('in-game');
     if (v.phase === 'role') {
-      root.innerHTML = roleScreen(v) + reveal + leaveBox;
+      root.innerHTML = roleScreen(v) + leaveBox;
+      syncReveal(reveal);
       return;
     }
     if (v.phase === 'pick') {
-      root.innerHTML = pickScreen(v) + reveal + leaveBox;
+      root.innerHTML = pickScreen(v) + leaveBox;
+      syncReveal(reveal);
       return;
     }
     root.classList.add('in-game');
@@ -1104,13 +1165,16 @@ function roleReveal(v: PlayerView, animate: boolean): string {
   const r = v.myRole;
   return `
     <div class="overlay role-reveal">
-      <div class="role-face role-${r} ${animate ? 'flip' : ''}">
+      <div class="role-card3d ${animate ? 'anim' : ''}">
+      <div class="role-backface" aria-hidden="true"></div>
+      <div class="role-face role-${r}">
         <div class="rf-art" style="background-image:url('${roleArt(r)}')">
           <div class="rf-banner"><div class="rf-label">ชะตาของคุณคือ</div><div class="rf-name">${ROLE_ICON[r]} ${ROLE_NAMES[r]}</div></div>
         </div>
         <div class="rf-goal">${esc(ROLE_GOAL[r])}</div>
         ${r === 'ruler' ? '<div class="rf-note">จักรพรรดิเปิดเผยตัวให้ทุกคนเห็น และได้เล่นเป็นคนแรก</div>' : '<div class="rf-note">เก็บเป็นความลับ คนอื่นไม่รู้ว่าคุณเป็นใคร</div>'}
         <button class="btn" data-act="roleOk">รับทราบ</button>
+      </div>
       </div>
     </div>`;
 }

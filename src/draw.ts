@@ -26,13 +26,21 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
    * scaled down to the deck card's size at the start, so it grows smoothly in flight and
    * lands at exactly the size of the card it becomes: no jump in size at either end.
    */
-  function fly(from: DOMRect, to: DOMRect, delay: number, small: boolean, done?: () => void) {
+  function fly(from: DOMRect, to: DOMRect, delay: number, small: boolean, done?: () => void, face?: HTMLElement) {
     const el = document.createElement('div');
-    el.className = `fly-card${small ? ' small' : ''}`;
+    el.className = `fly-card${small ? ' small' : ''}${face ? ' flip3d' : ''}`;
+    let inner: HTMLElement | null = null;
+    if (face) {
+      // two-sided: the back shows in flight, the face is waiting behind it
+      el.innerHTML = '<div class="fc-inner"><div class="fc-back"></div><div class="fc-front"><div class="in-game fc-scope"><div class="hand fc-hand"></div></div></div></div>';
+      el.querySelector('.fc-hand')!.appendChild(face);
+      inner = el.querySelector<HTMLElement>('.fc-inner');
+    }
     el.style.left = `${to.left}px`;
     el.style.top = `${to.top}px`;
     el.style.width = `${to.width}px`;
     el.style.height = `${to.height}px`;
+    // (outside the board, which is redrawn often; the face sits in a little in-game hand of its own so it looks the same)
     document.body.appendChild(el);
     setTimeout(() => sfx('draw'), delay);
     const dx = from.left + from.width / 2 - (to.left + to.width / 2);
@@ -50,6 +58,17 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
       { duration: small ? 560 : 720, delay, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' },
     );
     anim.onfinish = () => {
+      if (inner) {
+        // land face down, then turn face up; the real card is shown the moment the turn ends
+        inner.animate(
+          [{ transform: 'rotateY(0deg) translateY(0)' }, { transform: 'rotateY(-90deg) translateY(-8px)', offset: 0.5 }, { transform: 'rotateY(-180deg) translateY(0)' }],
+          { duration: 420, easing: 'ease-in-out', fill: 'forwards' },
+        ).onfinish = () => {
+          done?.();
+          el.remove();
+        };
+        return;
+      }
       done?.();
       // cross-fade into the real card instead of popping
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: small ? 160 : 260, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
@@ -88,6 +107,8 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
           const target = root.querySelector<HTMLElement>(`.hand .card[data-id="${id}"]`);
           if (!target) return;
           arriving.add(id);
+          const face = target.cloneNode(true) as HTMLElement;
+          face.classList.remove('arriving', 'selected', 'discarding');
           target.classList.add('arriving');
           fly(from, target.getBoundingClientRect(), delayFor(v.you, i), false, () => {
             arriving.delete(id);
@@ -98,7 +119,7 @@ export function createDrawPlayer(root: HTMLElement, rerender: () => void) {
               setTimeout(() => t.classList.remove('landed'), 400);
             }
             if (arriving.size === 0) rerender();
-          });
+          }, face);
         });
         // everyone else: backs to their plaque
         for (const p of v.players) {
