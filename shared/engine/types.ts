@@ -169,6 +169,25 @@ export interface Prompt {
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
 
+export interface Timers {
+  ask: number;
+  tap: number;
+}
+
+export const DEFAULT_TIMERS: Timers = { ask: 10, tap: 5 };
+export const TIMER_LIMITS = { ask: [5, 60], tap: [3, 30] } as const;
+
+/** Whole seconds within the allowed range, or the default. */
+export function cleanTimers(t: Partial<Record<keyof Timers, unknown>> | null | undefined): Timers {
+  const one = (k: keyof Timers) => {
+    const raw = t?.[k];
+    const n = raw === '' || raw == null ? NaN : Number(raw);
+    const [lo, hi] = TIMER_LIMITS[k];
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : DEFAULT_TIMERS[k];
+  };
+  return { ask: one('ask'), tap: one('tap') };
+}
+
 export interface GameState {
   version: 2;
   rng: number;
@@ -199,6 +218,8 @@ export interface GameState {
   /** Recent visual effects for clients to animate (numbered so each plays once). */
   fx?: Fx[];
   fxN?: number;
+  /** Seconds a player gets to answer a question (guard, nullify…) and to tap the deck. */
+  timers?: Timers;
   /** Wall-clock times (ms) stamped by whoever hosts the game, for the game clock. */
   startedAt?: number;
   endedAt?: number;

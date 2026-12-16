@@ -1,4 +1,5 @@
 import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
+import { setFxProbe } from './pace';
 import { cardFace } from './cardface';
 import { VIDEO_GENERALS } from './portraits';
 import { esc } from './dom';
@@ -180,9 +181,20 @@ export function createFxPlayer(root: HTMLElement) {
     done(el, el.animate([{ transform: 'translate(-50%,-50%) scale(0.5)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], { duration: ms }));
   };
 
+  /** Only one notice in the middle of the screen at a time: a new one clears the old. */
+  let centre: HTMLElement | null = null;
+  const takeCentre = (el: HTMLElement) => {
+    const old = centre;
+    if (old && old.isConnected) {
+      old.getAnimations().forEach((a) => a.cancel());
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).onfinish = () => old.remove();
+    }
+    centre = el;
+  };
   /** A notice across the middle of the screen that the whole table sees. */
   const announce = (html: string, cls: string, ms: number) => {
     const el = document.createElement('div');
+    takeCentre(el);
     el.className = `fx-announce ${cls}`;
     el.innerHTML = html;
     L.appendChild(el);
@@ -453,6 +465,7 @@ export function createFxPlayer(root: HTMLElement) {
           const name = panel(e.to)?.querySelector('.p-name')?.textContent?.trim() ?? '';
           const box = document.createElement('div');
           box.className = `judge-reveal ${e.good ? 'good' : 'bad'}`;
+          takeCentre(box);
           box.innerHTML = `
             <div class="jr-title">🎴 <b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
             <div class="jr-card-wrap">${cardFace(c, 'jr-card')}</div>
@@ -478,6 +491,8 @@ export function createFxPlayer(root: HTMLElement) {
     const wait = play(e);
     setTimeout(next, wait);
   };
+
+  setFxProbe(() => busy || queue.length > 0 || !!(centre && centre.isConnected));
 
   return {
     update(v: PlayerView) {

@@ -5,6 +5,8 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
   applyAction,
+  cleanTimers,
+  type Timers,
   botAction,
   createGame,
   stampClock,
@@ -41,7 +43,7 @@ interface LobbyEntry {
   joinedAt: number;
 }
 interface Room {
-  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number };
+  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number; timers?: Timers };
   lobby?: Record<string, LobbyEntry>;
   public?: { json: string; seq: number };
   private?: Record<string, { json: string }>;
@@ -139,10 +141,11 @@ function writeGame(room: Room, s: GameState): Room {
 export const createRoom = onCall(async (req) => {
   const uid = uidOf(req);
   const name = str((req.data as { name?: unknown })?.name, 'ชื่อ', 16);
+  const timers = cleanTimers((req.data as { timers?: Partial<Timers> })?.timers);
   for (let attempt = 0; attempt < 10; attempt++) {
     const roomId = Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     const room: Room = {
-      meta: { host: uid, status: 'lobby', createdAt: Date.now() },
+      meta: { host: uid, status: 'lobby', createdAt: Date.now(), timers },
       lobby: { [uid]: { name, isBot: false, joinedAt: Date.now() } },
     };
     const res = await db()
@@ -224,7 +227,7 @@ export const startGame = onCall(async (req) => {
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([id, e]) => ({ id, name: e.name, isBot: e.isBot }));
     if (seats.length < MIN_PLAYERS) throw new HttpsError('failed-precondition', `ต้องมีอย่างน้อย ${MIN_PLAYERS} คน`);
-    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true }));
+    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true, timers: room.meta.timers }));
     return writeGame(room, state);
   });
   return { ok: true };

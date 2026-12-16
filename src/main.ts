@@ -1,6 +1,6 @@
 import './style.css';
 import './theme.css';
-import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/engine';
+import { cleanTimers, DEFAULT_TIMERS, MAX_PLAYERS, MIN_PLAYERS, TIMER_LIMITS, type Timers } from '../shared/engine';
 import { mountBoard } from './board';
 import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
@@ -22,6 +22,15 @@ preloadPortraits();
 
 const app = document.getElementById('app')!;
 const NAME_KEY = 'samkok.name';
+const TIMERS_KEY = 'samkok.timers';
+
+function loadTimers(): Timers {
+  try {
+    return cleanTimers(JSON.parse(localStorage.getItem(TIMERS_KEY) ?? 'null'));
+  } catch {
+    return { ...DEFAULT_TIMERS };
+  }
+}
 
 /** Every screen gets a fresh container so old event listeners go away with it. */
 function screen(): HTMLElement {
@@ -51,6 +60,7 @@ function errorText(e: unknown) {
 function home() {
   const el = screen();
   const savedName = localStorage.getItem(NAME_KEY) || account?.name || '';
+  const savedTimers = loadTimers();
   const roomFromUrl = new URLSearchParams(location.search).get('room') ?? '';
   el.innerHTML = `
     ${skyHtml()}
@@ -84,6 +94,16 @@ function home() {
           <span class="ink-water" aria-hidden="true">盟</span>
           <h3>เล่นออนไลน์กับเพื่อน</h3>
           <p>ตั้งค่ายแล้วส่งรหัสให้เพื่อน หรือเข้าค่ายของเพื่อน</p>
+          <div class="ink-timers">
+            <label class="ink-field">เวลาตอบโต้ (วินาที)
+              <input id="t-ask" type="number" inputmode="numeric" min="${TIMER_LIMITS.ask[0]}" max="${TIMER_LIMITS.ask[1]}" value="${savedTimers.ask}">
+              <small>เช่น ตั้งรับ ยับยั้ง</small>
+            </label>
+            <label class="ink-field">เวลาจั่วการ์ด (วินาที)
+              <input id="t-tap" type="number" inputmode="numeric" min="${TIMER_LIMITS.tap[0]}" max="${TIMER_LIMITS.tap[1]}" value="${savedTimers.tap}">
+              <small>ไม่แตะ ระบบจั่วให้</small>
+            </label>
+          </div>
           <button class="ink-btn" id="create">สร้างห้อง</button>
           <div class="ink-join">
             <input id="code" placeholder="รหัสห้อง" maxlength="6" value="${esc(roomFromUrl)}">
@@ -132,7 +152,12 @@ function home() {
     'click',
     withBusy(createBtn, async () => {
       if (!name()) throw new Error('กรุณาใส่ชื่อก่อน');
-      const roomId = await createRoom(name());
+      const timers = cleanTimers({
+        ask: el.querySelector<HTMLInputElement>('#t-ask')!.value,
+        tap: el.querySelector<HTMLInputElement>('#t-tap')!.value,
+      });
+      localStorage.setItem(TIMERS_KEY, JSON.stringify(timers));
+      const roomId = await createRoom(name(), timers);
       lobby(roomId);
     }),
   );
@@ -193,6 +218,7 @@ async function lobby(roomId: string) {
         <p class="sub">ส่งลิงก์ให้เพื่อน: <a href="${esc(link)}">${esc(link)}</a></p>
         <div class="panel">
           <h3>ผู้เล่น (${list.length}/${MAX_PLAYERS})</h3>
+          <p class="sub lobby-timers">⏳ เวลาตอบโต้ <b>${(meta.timers ?? DEFAULT_TIMERS).ask}</b> วินาที · เวลาจั่วการ์ด <b>${(meta.timers ?? DEFAULT_TIMERS).tap}</b> วินาที</p>
           <ul class="lobby-list">${list
             .map(
               ([id, e]) => `<li>${e.isBot ? '🤖 ' : ''}${esc(e.name)}${id === meta.host ? ' 👑' : ''}${id === user.uid ? ' (คุณ)' : ''}

@@ -646,3 +646,31 @@ a { color: #f0b096; }
 /* the game's logo seal (public/brand/icon-512.png) beside the title */
 .ink-logo-seal { width: 118px; height: 118px; flex: none; transform: rotate(-3deg); filter: drop-shadow(0 2px 3px rgba(60, 30, 20, 0.25)); }
 @media (max-width: 640px) { .ink-logo-seal { width: 76px; height: 76px; } }
+
+/* skill-type badges */
+.sk-ic { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+.gd-ic .sk-ic { width: 30px; height: 30px; vertical-align: middle; }
+.gc-sk-head .sk-ic { margin-right: 1px; }
+
+/* room timers on the online card */
+.ink-timers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
+.ink-timers .ink-field { margin: 0; font-size: 13px; }
+.ink-timers input { width: 100%; }
+.ink-timers small { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; opacity: 0.72; }
+.lobby-timers b { color: var(--accent, #c0392b); }
+
+/* a new question: answer buttons wake up after a moment, so a click meant for the last one is not taken */
+.ask.fresh .btn, .ask.fresh .choices .btn { animation: askWake 0.6s steps(1, end); }
+@keyframes askWake { 0% { opacity: 0.45; pointer-events: none; } 100% { opacity: 1; pointer-events: auto; } }
+/* while you are being asked something, the table's notices sit higher and fainter so they never cover your buttons */
+body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
+
+/* wide screens: the hand stays on one row — with many cards they overlap like a fan instead of wrapping onto a second row */
+@media (min-width: 641px) {
+  .in-game .hand { flex-wrap: nowrap; gap: 0; min-width: 0; --cw: 118px; }
+  .in-game .hand .card { flex: none; position: relative; transition: transform 0.15s; }
+  .in-game .hand .card + .card { margin-left: min(12px, calc((100% - var(--n) * var(--cw)) / (var(--n) - 1))); }
+  .in-game .hand .card:hover, .in-game .hand .card.selected, .in-game .hand .card.discarding { z-index: 3; }
+  .in-game .hand .card:hover { transform: translateY(-8px); }
+}
+@media (min-width: 641px) and (max-height: 720px) { .in-game .hand { --cw: 104px; } }

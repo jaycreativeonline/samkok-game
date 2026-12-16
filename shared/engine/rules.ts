@@ -54,6 +54,7 @@ export const inRange = (players: TablePlayer[], from: TablePlayer, toId: string)
 export function strikeLimit(p: TablePlayer): number {
   let n = 1 + (p.bonusStrikes ?? 0);
   const w = p.equip.weapon;
+  if (w && CARD_DEFS[w.def].unlimitedStrikes) return Infinity;
   if (w) n += CARD_DEFS[w.def].extraStrikes ?? 0;
   return n;
 }

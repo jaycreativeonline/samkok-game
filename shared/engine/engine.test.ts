@@ -3,6 +3,7 @@ import { botAction } from './bot';
 import { applyAction, createGame, currentActor, GameError, getPlayer, stampClock } from './engine';
 import { distance } from './rules';
 import type { Card, GameState, SeatInfo } from './types';
+import { cleanTimers } from './types';
 import { playerView, publicView } from './view';
 
 const seats = (n: number): SeatInfo[] =>
@@ -309,7 +310,7 @@ describe('combat', () => {
     const sup = card('supply');
     a.hand = [s1, s2, sup];
     b.hand = [];
-    a.equip.weapon = card('repeater'); // one extra attack per turn
+    a.bonusStrikes = 1; // one extra attack this turn
     s = applyAction(s, a.id, { type: 'play', cardId: s1.id, target: b.id });
     s = pass(s);
     // still a's play phase: a second attack is allowed
@@ -320,6 +321,32 @@ describe('combat', () => {
     // that was the last allowed attack: the play phase is over, the supply card was never played
     expect(s.log.some((l) => l.includes('โจมตีแล้ว — จบช่วงเล่นการ์ด'))).toBe(true);
     expect(() => applyAction(s, a.id, { type: 'play', cardId: sup.id })).toThrow();
+  });
+
+  it('room timers are kept within limits and shown to players', () => {
+    expect(cleanTimers(undefined)).toEqual({ ask: 10, tap: 5 });
+    expect(cleanTimers({ ask: '', tap: '7' })).toEqual({ ask: 10, tap: 7 });
+    expect(cleanTimers({ ask: 999, tap: 0 })).toEqual({ ask: 60, tap: 3 });
+    const seats = Array.from({ length: 4 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, isBot: false }));
+    const s = createGame(seats, 1, { timers: { ask: 20, tap: 8 } });
+    expect(playerView(s, 'p0').timers).toEqual({ ask: 20, tap: 8 });
+    expect(playerView(createGame(seats, 1), 'p0').timers).toEqual({ ask: 10, tap: 5 });
+  });
+
+  it('the repeater crossbow allows any number of attacks', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const strikes = [card('strike'), card('strike'), card('strike')];
+    a.hand = [...strikes];
+    b.hand = [];
+    b.hp = b.maxHp = 10;
+    a.equip.weapon = card('repeater');
+    for (const st of strikes) {
+      s = applyAction(s, a.id, { type: 'play', cardId: st.id, target: b.id });
+      s = pass(s);
+      expect(s.players[s.current].id).toBe(a.id);
+    }
+    expect(s.players.find((p) => p.id === b.id)!.hp).toBe(7);
   });
 
   it("Lu Bu's strike needs two guards (one guard is not enough)", () => {

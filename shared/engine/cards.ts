@@ -8,6 +8,7 @@ export interface CardDef {
   slot?: EquipSlot;
   range?: number; // weapons
   extraStrikes?: number; // weapons
+  unlimitedStrikes?: boolean; // weapons: no attack limit
   needsTarget?: boolean;
   /** Weapon: attacks ignore the target's armor. */
   ignoreArmor?: boolean;
@@ -33,7 +34,7 @@ export const CARD_DEFS: Record<string, CardDef> = {
   confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามช่วงเล่นการ์ด (ยับยั้งได้เฉพาะตอนวาง)', needsTarget: true },
   ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
-  repeater: { kind: 'weapon', slot: 'weapon', range: 1, extraStrikes: 1, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้เพิ่ม 1 ครั้งต่อเทิร์น' },
+  repeater: { kind: 'weapon', slot: 'weapon', range: 1, unlimitedStrikes: true, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้ไม่จำกัดครั้งในเทิร์นของตน' },
   greatBow: { kind: 'weapon', slot: 'weapon', range: 5, name: 'คันธนูยักษ์', text: 'อาวุธ ระยะ 5 · ศรเพลิง: โจมตีโดนคนที่ห่าง 3 ขึ้นไป เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   piercer: { kind: 'weapon', slot: 'weapon', range: 2, ignoreArmor: true, name: 'ง้าวทะลวงเกราะ', text: 'อาวุธ: ระยะโจมตีเป็น 2 การโจมตีของคุณไม่สนเกราะของเป้าหมาย' },
   thunderSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบสายฟ้า', text: 'อาวุธ ระยะ 2 · ฟ้าผ่าตามดาบ: ถูกตั้งรับ เปิดตัดสิน ถ้าได้ ♠ เป้าหมายยังเสียพลังชีวิต 1 หน่วย' },
@@ -54,30 +55,30 @@ export const DECK_LIST: [string, number][] = [
   ['elixir', 8],
   ['poison', 4],
   ['sabotage', 4],
-  ['raid', 3],
-  ['duel', 2],
-  ['volley', 1],
-  ['barbarian', 2],
-  ['supply', 3],
-  ['feast', 1],
+  ['raid', 4],
+  ['duel', 4],
+  ['volley', 4],
+  ['barbarian', 4],
+  ['supply', 4],
+  ['feast', 4],
   ['nullify', 4],
-  ['alliance', 2],
-  ['lightning', 1],
-  ['confine', 2],
-  ['ironSword', 3],
-  ['longSpear', 3],
-  ['repeater', 3],
-  ['greatBow', 3],
-  ['piercer', 3],
-  ['thunderSword', 3],
-  ['bloodSword', 3],
-  ['veilBow', 3],
-  ['rhinoArmor', 1],
-  ['rattan', 1],
-  ['ironShield', 1],
+  ['alliance', 4],
+  ['lightning', 3],
+  ['confine', 3],
+  ['ironSword', 2],
+  ['longSpear', 2],
+  ['repeater', 2],
+  ['greatBow', 2],
+  ['piercer', 2],
+  ['thunderSword', 2],
+  ['bloodSword', 2],
+  ['veilBow', 2],
+  ['rhinoArmor', 2],
+  ['rattan', 2],
+  ['ironShield', 2],
   ['warHorse', 2],
   ['swiftHorse', 2],
-  ['thunderHorse', 1],
+  ['thunderHorse', 3],
 ];
 
 const SUITS: Suit[] = ['spade', 'heart', 'club', 'diamond'];

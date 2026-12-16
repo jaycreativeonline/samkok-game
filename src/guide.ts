@@ -1,4 +1,5 @@
 import { CARD_DEFS, DECK_LIST, GENERALS, isDelayedKind, isEquipKind, type CardKind } from '../shared/engine';
+import { skillIcon } from './skillicons';
 import { SKILL_TYPE, fitCards, generalCard, zoomCard } from './board';
 import { esc } from './dom';
 
@@ -91,7 +92,7 @@ function rulesHtml(): string {
         .filter(([k]) => !['💗', '🛡️', '🪙'].includes(k))
         .map(([icon, text]) => {
           const [name, ...rest] = text.split(' — ');
-          return `<div><span class="gd-ic">${icon}</span><b>${esc(name)}</b><span>${esc(rest.join(' — '))}</span></div>`;
+          return `<div><span class="gd-ic">${skillIcon(icon)}</span><b>${esc(name)}</b><span>${esc(rest.join(' — '))}</span></div>`;
         })
         .join('')}</div>
     </section>`;

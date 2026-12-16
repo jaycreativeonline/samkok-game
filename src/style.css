@@ -727,10 +727,10 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 .turn-order li.dead { opacity: 0.45; }
 
 /* ---------- opponents sit around the table in turn order ---------- */
-/* wide screens: one row bent into an arc (ends lower, next to you) */
+/* wide screens: an upside-down U — three across the top, the others hanging down both sides */
 @media (min-width: 641px) {
-  .in-game .opponents { flex-wrap: nowrap; align-items: flex-start; }
-  .in-game .opponents .player { flex: 0 1 240px; min-width: 0; margin-top: calc(var(--arc, 0) * 16px); }
+  .in-game .opponents { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 220px)); grid-auto-rows: auto; justify-content: center; align-content: start; align-items: start; }
+  .in-game .opponents .player { grid-row: var(--dr); grid-column: var(--dc); width: auto; min-width: 0; }
   .ring-hub { display: none; }
 }
 /* phones: a ring — up the left, across the top, down the right */
@@ -838,7 +838,6 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .in-game .opponents .player { padding: 7px 9px; }
   .in-game .opponents .p-portrait { width: 52px; height: 63px; }
   .in-game .opponents .p-skills { display: none; }
-  .in-game .opponents .player { margin-top: calc(var(--arc, 0) * 10px); }
   .in-game .opponents .p-equip.slots { display: flex; flex-wrap: wrap; gap: 3px; }
   .in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none; }
   .in-game .opponents .eq-slot:not(.on) { display: none; }
@@ -1123,3 +1122,4 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 .guide .card.gd-card .c-text { display: block !important; -webkit-line-clamp: unset; overflow: visible; max-height: none; }
 @media (max-width: 640px) { .card.gd-card { min-height: 0; font-size: 13px; } .card.gd-card .c-text { font-size: 0.86em; } }
 .gd-role b { color: #fff1cf !important; background: none !important; }
+

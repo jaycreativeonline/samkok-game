@@ -33,6 +33,7 @@ import { cardFace } from './cardface';
 import { createFxPlayer } from './fx';
 import { openGuide } from './guide';
 import { portraitHtml, roleArt } from './portraits';
+import { skillIcon } from './skillicons';
 import { setSoundOn, sfx, soundOn, unlock } from './sound';
 import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
 
@@ -78,6 +79,22 @@ function poolFor(v: PlayerView, me: PublicPlayer, zone: CardZone | undefined, li
 const filtered = (cards: Card[], f: CardFilter | undefined) => (f ? cards.filter((c) => matchFilter(c, f)) : cards);
 
 export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () => void) {
+  // The board is redrawn whenever anything happens; keep every scrolled row where the player left it,
+  // and hold the redraw while a finger is still swiping one (it would cut the swipe short).
+  const SCROLLERS = ['.hand', '.pick-options', '.tray', '.opponents', '.log', '.turn-order', '.gd-body'];
+  let swipingUntil = 0;
+  let heldRender: ReturnType<typeof setTimeout> | null = null;
+  let quietScrollUntil = 0; // our own scroll restore fires scroll events too: those are not the player
+  const markSwipe = (ev: Event) => {
+    if (ev.type === 'scroll' && Date.now() < quietScrollUntil) return;
+    const t = ev.target as HTMLElement | null;
+    if (t?.closest?.(SCROLLERS.join(','))) swipingUntil = Date.now() + 450;
+  };
+  root.addEventListener('touchstart', markSwipe, { passive: true });
+  root.addEventListener('touchmove', markSwipe, { passive: true });
+  root.addEventListener('scroll', markSwipe, { passive: true, capture: true });
+  root.addEventListener('wheel', markSwipe, { passive: true });
+  let heldSince = 0;
   let view: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
@@ -138,6 +155,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   // Online moves are confirmed before the new state arrives; ignore clicks until it does.
   let waitSeq: number | null = null;
   let lastPromptKey = '';
+  // when the current question appeared: a click in the first moment was meant for the one before
+  let promptAt = 0;
   let overSounded = false;
   // A short clock on guard and nullify questions: when it runs out, the answer is "no".
   let askTimer: ReturnType<typeof setTimeout> | null = null;
@@ -147,16 +166,17 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (askTick) clearInterval(askTick);
     askTimer = askTick = null;
     askDeadline = null;
+    autoSkip = false;
     const p = v.prompt;
     if (p && p.player === v.you && p.kind === 'choose' && p.tap) {
       // the floating deck draws by itself if you don't tap it in time
-      askDeadline = Date.now() + TAP_SECONDS * 1000;
+      askDeadline = Date.now() + v.timers.tap * 1000;
       askTimer = setTimeout(() => {
         if (lastPromptKey !== key || view?.prompt?.player !== view?.you || !view?.prompt?.tap) return;
         const btn = root.querySelector<HTMLElement>('.tap-deck:not(.tapped)');
         if (btn) btn.click();
         else send({ type: 'choose', id: 'go' });
-      }, TAP_SECONDS * 1000);
+      }, v.timers.tap * 1000);
       askTick = setInterval(() => {
         const el = root.querySelector<HTMLElement>('.td-clock b');
         if (!el || askDeadline === null) return;
@@ -164,12 +184,23 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       }, 200);
       return;
     }
-    if (!p || p.player !== v.you || !TIMED_ASKS.has(p.kind)) return;
-    askDeadline = Date.now() + ASK_SECONDS * 1000;
+    autoSkip = false;
+    if (!p || p.player !== v.you) return;
+    // Against bots there is nobody to hide your hand from: a question you cannot answer is skipped at once.
+    // (Online it stays up, so the others cannot tell who holds the card.)
+    if (client.solo && p.kind in PROMPT_NAME && !canAnswer(v)) {
+      autoSkip = true;
+      setTimeout(() => {
+        if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
+      }, 0);
+      return;
+    }
+    if (!TIMED_ASKS.has(p.kind)) return;
+    askDeadline = Date.now() + v.timers.ask * 1000;
     sfx('ask');
     askTimer = setTimeout(() => {
       if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
-    }, ASK_SECONDS * 1000);
+    }, v.timers.ask * 1000);
     askTick = setInterval(() => {
       const el = root.querySelector<HTMLElement>('.ask-clock b');
       if (!el || askDeadline === null) return;
@@ -270,6 +301,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const key = `${v.prompt?.ask ? `ask${v.prompt.ask}` : v.seq}:${v.prompt?.player}:${v.prompt?.kind}`;
     if (key !== lastPromptKey) {
       lastPromptKey = key;
+      promptAt = Date.now();
       startAskTimer(v, key);
       reset();
       askFresh = true;
@@ -304,6 +336,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || !view) return;
     const act = el.dataset.act!;
+    if (Date.now() - promptAt < GUARD_MS && ANSWER_ACTS.has(act)) return;
     if (act === 'zoomCard') {
       zoomCard(el, view);
       return;
@@ -478,8 +511,32 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   });
 
   function render() {
+    const wait = swipingUntil - Date.now();
+    if (wait > 0 && (!heldSince || Date.now() - heldSince < 1500)) {
+      heldSince ||= Date.now();
+      if (heldRender) clearTimeout(heldRender);
+      heldRender = setTimeout(render, wait + 30);
+      return;
+    }
+    if (heldRender) clearTimeout(heldRender);
+    heldRender = null;
+    heldSince = 0;
+    const kept = SCROLLERS.map((s) => {
+      const el = root.querySelector<HTMLElement>(s);
+      return el ? [el.scrollLeft, el.scrollTop] : null;
+    });
     renderInner();
     fitCards(root);
+    quietScrollUntil = Date.now() + 120;
+    SCROLLERS.forEach((s, i) => {
+      const k = kept[i];
+      const el = k && root.querySelector<HTMLElement>(s);
+      if (!el || !k) return;
+      el.style.scrollBehavior = 'auto';
+      el.scrollLeft = k[0];
+      el.scrollTop = k[1];
+      el.style.scrollBehavior = '';
+    });
   }
   function renderInner() {
     if (!view) {
@@ -538,13 +595,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         pickBadge = /ทิ้ง/.test(q) ? '🗑 ทิ้ง' : /มอบ|ให้/.test(q) ? '🎁 มอบให้' : '✓ เลือก';
         return '';
       })()}
-      <section class="opponents ring-${others.length}">
+      <section class="opponents ring-${others.length}" style="--cols:${wideLayout(others.length).cols}">
         ${others
           .map((p, i) => {
             const [r, c] = RING[others.length]?.[i] ?? [1 + Math.floor(i / 3), 1 + (i % 3)];
-            const mid = (others.length - 1) / 2;
-            const arc = Math.round(Math.abs(i - mid) * 10) / 10;
-            return playerPanel(v, p, me, targets.includes(p.id), `--r:${r};--c:${c};--arc:${arc}`);
+            const [dr, dc] = wideLayout(others.length).seats[i];
+            return playerPanel(v, p, me, targets.includes(p.id), `--r:${r};--c:${c};--dr:${dr};--dc:${dc}`);
           })
           .join('')}
         ${(() => {
@@ -570,7 +626,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       <section class="mine ${v.players[v.current]?.id === v.you && v.phase === 'play' ? 'my-turn' : ''}">
         ${myTurn && !myPrompt && !v.prompt && !skill && !selCard ? '<button class="btn end-turn" data-act="end">จบเทิร์น</button>' : ''}
         ${playerPanel(v, me, me, targets.includes(me.id))}
-        <div class="hand">
+        <div class="hand" style="--n:${Math.max(1, v.hand.length + v.plans.length)}">
           ${v.hand.length + v.plans.length === 0 ? '<div class="empty">ไม่มีการ์ดในมือ</div>' : ''}
           ${v.hand.map((c) => handCard(c, usableFor(c), c.id === selected, !sel?.tray && discardSel.has(c.id), 'card')).join('')}
           ${v.plans.map((c) => handCard(c, usableFor(c), c.id === selected, !sel?.tray && discardSel.has(c.id), 'card', true)).join('')}
@@ -579,7 +635,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
-      ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? TAP_SECONDS * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
+      ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? v.timers.tap * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
     `;
     renderLog();
@@ -607,7 +663,7 @@ function tapDeck(p: Prompt, v: PlayerView, left: number): string {
       <span class="td-cards"><span class="cb"></span><span class="cb"></span><span class="cb"></span><span class="cb"></span></span>
       <span class="td-title">${title}</span>
       <span class="td-sub">${sub} · เหลือในกอง ${v.deckCount} ใบ</span>
-      <span class="td-clock"><span>ถ้าไม่แตะ ระบบจะ${judge ? 'เปิด' : 'จั่ว'}ให้ใน <b>${Math.ceil(left / 1000)}</b> วินาที</span><i class="td-bar"><i style="animation-duration:${TAP_SECONDS * 1000}ms;animation-delay:-${TAP_SECONDS * 1000 - left}ms"></i></i></span>
+      <span class="td-clock"><span>ถ้าไม่แตะ ระบบจะ${judge ? 'เปิด' : 'จั่ว'}ให้ใน <b>${Math.ceil(left / 1000)}</b> วินาที</span><i class="td-bar"><i style="animation-duration:${v.timers.tap * 1000}ms;animation-delay:-${v.timers.tap * 1000 - left}ms"></i></i></span>
     </button>
   </div>`;
 }
@@ -713,7 +769,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       </div>
       <div class="p-general" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${esc(g.name)} <small>ⓘ</small></div>
       <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
-        .map((s) => `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.icon)} ${esc(s.name)}: ${esc(s.text)}">${esc(s.icon)} ${esc(s.name)}</span>`)
+        .map((s) => `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`)
         .join('')}</div>
       <div class="p-hp">${hearts(p)}</div>
       <div class="p-meta">
@@ -803,7 +859,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
     <div class="gc-skills">${g.skills
       .map(
         (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
-          <div class="gc-sk-head">${esc(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${esc(s.text)}</div></div>`,
+          <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${esc(s.text)}</div></div>`,
       )
       .join('')}${g.rank === 'leader' ? '<div class="gc-note">⭐ มีผลเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิต</div>' : ''}</div>
   </div>`;
@@ -843,8 +899,9 @@ function statusHtml(
     }
     const fits = [...v.hand, ...v.plans].filter((c) => answersPrompt(me, myPrompt.kind, c, myPrompt.about));
     const name = PROMPT_NAME[myPrompt.kind] ?? '';
+    if (autoSkip) return `<span class="muted">ไม่มีการ์ด${esc(name)} — ข้ามให้อัตโนมัติ</span>`;
     const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
-    const clock = askDeadline === null ? '' : `<div class="ask-clock" title="หมดเวลาแล้วจะถือว่าไม่ใช้">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${ASK_SECONDS * 1000}ms;animation-delay:-${ASK_SECONDS * 1000 - left}ms"></i></span></div>`;
+    const clock = askDeadline === null ? '' : `<div class="ask-clock" title="หมดเวลาแล้วจะถือว่าไม่ใช้">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${v.timers.ask * 1000}ms;animation-delay:-${v.timers.ask * 1000 - left}ms"></i></span></div>`;
     return `<div class="ask ${askFresh ? 'fresh' : ''}">
       <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
       ${clock}
@@ -886,7 +943,7 @@ function statusHtml(
     return `<div class="turn-bar">
       <div class="turn-main">
         <div><b>ตาของคุณ</b> แตะการ์ดเพื่อเล่น
-          <span class="strike-note" title="เล่นการ์ดอื่นให้ครบก่อน แล้วค่อยโจมตี">⚔️ ${left > 1 ? `โจมตีได้อีก ${left} ครั้ง — ครั้งสุดท้ายจะจบช่วงเล่นการ์ด` : 'การโจมตีจะจบช่วงเล่นการ์ดทันที'}</span></div>
+          <span class="strike-note" title="เล่นการ์ดอื่นให้ครบก่อน แล้วค่อยโจมตี">⚔️ ${left === Infinity ? 'หน้าไม้กล: โจมตีได้ไม่จำกัด ตราบใดที่ยังมีการ์ดโจมตี' : left > 1 ? `โจมตีได้อีก ${left} ครั้ง — ครั้งสุดท้ายจะจบช่วงเล่นการ์ด` : 'การโจมตีจะจบช่วงเล่นการ์ดทันที'}</span></div>
         ${skills.length ? `<div class="skill-row"><span class="skill-row-label">สกิล:</span>${skills.map((s) => `<button class="btn skill" data-act="skill" data-key="${esc(s.key)}">${esc(s.label)}</button>`).join('')}</div>` : ''}
       </div>
       <span class="end-hint">ปุ่ม <b>จบเทิร์น</b> อยู่มุมขวาเหนือกรอบขุนพลของคุณ ➘</span>
@@ -1107,6 +1164,22 @@ const RING: Record<number, [number, number][]> = {
   6: [[3, 1], [2, 1], [1, 1], [1, 3], [2, 3], [3, 3]],
   7: [[3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [2, 3], [3, 3]],
 };
+/**
+ * Wide screens: an upside-down U. Up to three seats run across the top in the middle;
+ * the rest hang down the left side (bottom to top, so turn order climbs it) and then the right side.
+ */
+function wideLayout(n: number): { cols: number; seats: [number, number][] } {
+  const top = Math.min(3, n);
+  const rest = n - top;
+  const left = Math.ceil(rest / 2);
+  const right = rest - left;
+  const c0 = left ? 2 : 1;
+  const seats: [number, number][] = [];
+  for (let k = 0; k < left; k++) seats.push([1 + left - k, 1]);
+  for (let k = 0; k < top; k++) seats.push([1, c0 + k]);
+  for (let k = 0; k < right; k++) seats.push([2 + k, c0 + top]);
+  return { cols: (left ? 1 : 0) + top + (right ? 1 : 0), seats };
+}
 /** The empty middle of the ring (rows), where the turn-direction marker goes. */
 const RING_HUB: Record<number, [number, number] | null> = { 1: null, 2: null, 3: [2, 2], 4: [1, 2], 5: [2, 2], 6: [1, 3], 7: [2, 3] };
 
@@ -1147,10 +1220,22 @@ function logLine(l: string, v: PlayerView | null, fresh: boolean) {
 /** Questions that run on a clock, and how long the clock is. */
 const TIMED_ASKS = new Set(['guard', 'nullify']);
 /** Seconds before the floating deck draws for you. */
-const TAP_SECONDS = 5;
-const ASK_SECONDS = 10;
 /** True for the first drawing of a new question only, so its box pops in once and not on every redraw. */
 let askFresh = false;
+/** The current question is being skipped for you (bot game, nothing to answer with). */
+let autoSkip = false;
+
+/** Whether you hold anything that answers the current guard / nullify question. */
+function canAnswer(v: PlayerView): boolean {
+  const p = v.prompt;
+  const me = v.players.find((x) => x.id === v.you);
+  if (!p || !me) return false;
+  if (p.alt) return true;
+  return [...v.hand, ...v.plans].some((c) => answersPrompt(me, p.kind, c, p.about));
+}
+/** Clicks on answer buttons this soon after a new question are ignored (they were aimed at the old one). */
+const GUARD_MS = 600;
+const ANSWER_ACTS = new Set(['pass', 'confirm', 'choose', 'respond', 'card', 'alt']);
 /** When the current timed question runs out (shared with the status renderer). */
 let askDeadline: number | null = null;
 
@@ -1206,7 +1291,7 @@ const WEAPON_TAG: Record<string, string> = {
   ironSword: 'ปลดอาวุธ',
   longSpear: 'แทงตกม้า',
   greatBow: 'ศรเพลิง',
-  repeater: 'โจมตี +1 ครั้ง',
+  repeater: 'โจมตีไม่จำกัด',
   piercer: 'ทะลวงเกราะ',
   thunderSword: 'ฟ้าผ่าตามดาบ',
   bloodSword: 'แลกเลือด',

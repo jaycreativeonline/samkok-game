@@ -4,7 +4,8 @@ import { randInt, shuffle } from './rng';
 import { activeSkills, answersPrompt, cannotPlayReason, distance, handLimit, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets } from './rules';
 import type {
   EquipSlot,
-  Fx, Action, Card, CardKind, EffectInfo, GameState, JudgeKind, Player, Prompt, Role, SeatInfo, Task, Winner } from './types';
+  Fx, Action, Card, CardKind, EffectInfo, GameState, JudgeKind, Player, Prompt, Role, SeatInfo, Task, Timers, Winner } from './types';
+import { cleanTimers } from './types';
 
 export const ROLE_NAMES: Record<Role, string> = {
   ruler: 'จักรพรรดิ',
@@ -41,6 +42,8 @@ export interface GameOptions {
   pickGenerals?: boolean;
   /** Players draw their own face-down role card (humans first, then bots) instead of being dealt one. */
   drawRoles?: boolean;
+  /** Answer and tap-the-deck clocks, in seconds. */
+  timers?: Timers;
 }
 
 /** Generals dealt to each player to choose from (fewer at a full table, so no two players share one). */
@@ -97,6 +100,7 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
     seq: 0,
     heat: {},
   };
+  if (opts.timers) s.timers = cleanTimers(opts.timers);
   s.deck = shuffle(s, buildDeck());
   const roles = shuffle(s, [...ROLE_SETS[seats.length]]);
   s.pool = shuffle(s, Object.keys(GENERALS));

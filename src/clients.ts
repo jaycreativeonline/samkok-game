@@ -13,9 +13,11 @@ import {
   type PlayerView,
   type PrivateView,
   type PublicView,
+  type Timers,
 } from '../shared/engine';
 import { callFn, db, ensureSignedIn } from './firebase';
 import { paced } from './speed';
+import { fxActive } from './pace';
 
 export interface GameClient {
   subscribe(cb: (v: PlayerView) => void): void;
@@ -23,6 +25,8 @@ export interface GameClient {
   close(): void;
   /** Table talk between the players, if this kind of game has it. */
   chat?: ChatChannel;
+  /** A game against bots only: nobody else reads the screen, so empty-handed questions can be skipped. */
+  solo?: boolean;
 }
 
 export interface ChatMsg {
@@ -64,6 +68,7 @@ export class LocalClient implements GameClient {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly me = 'you';
   readonly chat = localChat('you');
+  readonly solo = true;
   /** Whether the last bot move did something visible (a silent pass needs no pause). */
   private lastVisible = true;
 
@@ -99,16 +104,23 @@ export class LocalClient implements GameClient {
     if (this.timer) clearTimeout(this.timer);
     const actor = currentActor(this.state);
     if (!actor || !getPlayer(this.state, actor).isBot) return;
-    this.timer = setTimeout(() => {
+    const started = Date.now();
+    const go = () => {
       this.timer = null;
       const a = currentActor(this.state);
       if (!a || !getPlayer(this.state, a).isBot) return;
+      // wait for the last move to finish playing out on screen (but never forever)
+      if (fxActive() && Date.now() - started < 9000) {
+        this.timer = setTimeout(go, 150);
+        return;
+      }
       const before = this.state.log[this.state.log.length - 1];
       this.state = stampClock(applyAction(this.state, a, botAction(this.state, a)), Date.now());
       this.lastVisible = this.state.log[this.state.log.length - 1] !== before;
       this.emit();
       this.scheduleBots();
-    }, this.lastVisible ? paced(1300) : 150);
+    };
+    this.timer = setTimeout(go, this.lastVisible ? paced(1100) : 150);
   }
 }
 
@@ -183,11 +195,12 @@ export interface RoomMeta {
   host: string;
   status: 'lobby' | 'playing' | 'over';
   createdAt: number;
+  timers?: Timers;
 }
 
-export async function createRoom(name: string): Promise<string> {
+export async function createRoom(name: string, timers: Timers): Promise<string> {
   await ensureSignedIn();
-  const res = await callFn<{ roomId: string }>('createRoom', { name });
+  const res = await callFn<{ roomId: string }>('createRoom', { name, timers });
   return res.roomId;
 }
 

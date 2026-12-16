@@ -1,5 +1,6 @@
 import { ROLE_SETS, stillPicking } from './engine';
-import type { Card, Equipment, Fx, GameState, Prompt, Role, Winner } from './types';
+import type { Card, Equipment, Fx, GameState, Prompt, Role, Timers, Winner } from './types';
+import { DEFAULT_TIMERS } from './types';
 
 export interface PublicPlayer {
   id: string;
@@ -51,6 +52,8 @@ export interface PublicView {
   drawOrder: string[];
   /** While picking generals: who has not chosen yet. */
   picking: string[];
+  /** Answer and tap-the-deck clocks, in seconds. */
+  timers: Timers;
 }
 
 export interface PrivateView {
@@ -125,6 +128,7 @@ export function publicView(s: GameState): PublicView {
     endedAt: s.endedAt ?? null,
     drawOrder: s.drawOrder ?? [],
     picking: stillPicking(s),
+    timers: s.timers ?? DEFAULT_TIMERS,
   };
 }
 
