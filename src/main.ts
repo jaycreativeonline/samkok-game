@@ -36,12 +36,11 @@ function screen(): HTMLElement {
 function heroHtml(): string {
   return `
     <header class="ink-hero">
-      <div class="ink-cjk" aria-hidden="true"><span>三</span><span>國</span></div>
+      <img class="ink-logo-seal" src="${import.meta.env.BASE_URL}brand/icon-512.png" alt="" aria-hidden="true" draggable="false">
       <div class="ink-title">
         <h1>สามก๊ก</h1>
         <p class="ink-sub"><i class="cl l"></i><span>ศึกชิงแผ่นดิน</span><i class="cl r"></i></p>
       </div>
-      <span class="ink-seal" aria-hidden="true"><span>天</span><span>下</span></span>
     </header>`;
 }
 

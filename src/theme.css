@@ -643,3 +643,6 @@ a { color: #f0b096; }
 .gd-steps > div { border-radius: 2px; }
 /* text written straight on the map: dark ink with a soft paper halo */
 .role-draw .muted, .role-draw .role-mix > span:first-child, .role-info { color: #2a1f16 !important; font-weight: 600; text-shadow: 0 0 4px rgba(248, 237, 217, 0.95), 0 0 10px rgba(248, 237, 217, 0.8); }
+/* the game's logo seal (public/brand/icon-512.png) beside the title */
+.ink-logo-seal { width: 118px; height: 118px; flex: none; transform: rotate(-3deg); filter: drop-shadow(0 2px 3px rgba(60, 30, 20, 0.25)); }
+@media (max-width: 640px) { .ink-logo-seal { width: 76px; height: 76px; } }
