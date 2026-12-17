@@ -685,6 +685,75 @@ describe('combat', () => {
     expect([b, c, d].map((p) => getPlayer(s, p.id).hp)).toEqual([4, 3, 3]);
   });
 
+  it('a guard card shows as a guard, not as the armor worn', () => {
+    let s = setup();
+    const [a, b] = s.players;
+    const k = card('strike');
+    const g = card('guard');
+    a.hand = [k];
+    b.hand = [g];
+    b.equip.armor = card('rattan');
+    s = applyAction(s, a.id, { type: 'play', cardId: k.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'guard' });
+    s = applyAction(s, b.id, { type: 'respond', cardIds: [g.id] });
+    const guards = (s.fx ?? []).filter((f) => f.kind === 'guard');
+    expect(guards).toHaveLength(1);
+    expect(guards[0].gear).toBeUndefined();
+  });
+
+  it('each armor shows only when it works, and at that moment', () => {
+    // rhino armor: a black judgment fails, and says so before the guard question
+    let s = setup();
+    let [a, b] = s.players;
+    let k = card('strike');
+    a.hand = [k];
+    b.equip.armor = card('rhinoArmor');
+    s.deck.push(card('guard', 'spade'));
+    s = applyAction(s, a.id, { type: 'play', cardId: k.id, target: b.id });
+    s = pass(s, { player: b.id, kind: 'guard' });
+    expect(s.prompt).toMatchObject({ player: b.id, kind: 'guard' });
+    const rhinoFx = (s.fx ?? []).filter((f) => f.gear === 'rhinoArmor').map((f) => [f.kind, f.good]);
+    expect(rhinoFx).toEqual([['gear', false]]);
+
+    // a red judgment blocks: the armor shows as the guard
+    s = setup();
+    [a, b] = s.players;
+    k = card('strike');
+    a.hand = [k];
+    b.equip.armor = card('rhinoArmor');
+    s.deck.push(card('guard', 'heart'));
+    s = applyAction(s, a.id, { type: 'play', cardId: k.id, target: b.id });
+    s = pass(s);
+    expect((s.fx ?? []).filter((f) => f.kind === 'guard').map((f) => f.gear)).toEqual(['rhinoArmor']);
+    expect(getPlayer(s, b.id).hp).toBe(getPlayer(s, b.id).maxHp);
+
+    // iron shield shows right before the damage it lowers
+    s = setup();
+    [a, b] = s.players;
+    k = card('strike');
+    a.hand = [k];
+    a.poisoned = true; // a poisoned strike deals 2
+    b.equip.armor = card('ironShield');
+    s = applyAction(s, a.id, { type: 'play', cardId: k.id, target: b.id });
+    s = pass(s);
+    const kinds = (s.fx ?? []).map((f) => (f.gear ? `${f.kind}:${f.gear}` : f.kind));
+    const at = kinds.indexOf('gear:ironShield');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(kinds[at + 1]).toBe('damage');
+
+    // rattan against a volley, pierced by the piercing halberd
+    s = setup();
+    [a, b] = s.players;
+    const v = card('volley');
+    a.hand = [v];
+    a.equip.weapon = card('piercer');
+    b.equip.armor = card('rattan');
+    s = applyAction(s, a.id, { type: 'play', cardId: v.id });
+    s = pass(s);
+    expect((s.fx ?? []).some((f) => f.gear === 'piercer' && f.to === b.id)).toBe(true);
+    expect((s.fx ?? []).some((f) => f.gear === 'rattan')).toBe(false);
+  });
+
   it('end of turn forces discarding down to hp', () => {
     let s = setup();
     const a = s.players[0];

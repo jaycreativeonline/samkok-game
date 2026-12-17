@@ -789,7 +789,7 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
     if (armor?.def === 'rhinoArmor') {
       if (ignoresArmor(src)) {
         log(s, `${who(src)} ใช้ง้าวทะลวงเกราะ ไม่สนเกราะของ ${who(p)}`);
-        fx(s, { kind: 'gear', to: p.id, gear: 'piercer', label: 'ทะลวงเกราะ!', good: false });
+        fx(s, { kind: 'gear', to: p.id, gear: 'piercer', label: 'ทะลวงเกราะหนังแรด!', good: false });
       } else s.stack.push({ t: 'judge', who: p.id, kind: 'armor', card: null, asked: false });
     }
     return;
@@ -885,6 +885,9 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
       log(s, `🛡️ โล่เหล็กของ ${who(real)} ลดดาเมจเหลือ 1`);
       fx(s, { kind: 'gear', to: real.id, gear: 'ironShield', label: 'โล่เหล็ก: ดาเมจเหลือ 1', good: true });
       task.n = 1;
+    } else {
+      log(s, `${who(by)} ใช้ง้าวทะลวงเกราะ ไม่สนโล่เหล็กของ ${who(real)}`);
+      fx(s, { kind: 'gear', to: real.id, gear: 'piercer', label: 'ทะลวงโล่เหล็ก!', good: false });
     }
   }
   real.hp -= task.n;
@@ -1078,8 +1081,12 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
     case 'armor':
       if (good && below?.t === 'need') {
         log(s, `→ เกราะหนังแรดป้องกันได้!`);
-        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด' });
+        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ป้องกันได้!' });
         below.blocked = true;
+      } else if (below?.t === 'need') {
+        // the armor was tried and failed: say so before the guard question comes up
+        log(s, `→ เกราะหนังแรดป้องกันไม่ได้`);
+        fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ป้องกันไม่ได้', good: false });
       }
       return;
     case 'charm':
@@ -1320,10 +1327,14 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
         return;
       }
       if (!tgt.alive) return;
-      if (tgt.equip.armor?.def === 'rattan' && !ignoresArmor(src)) {
-        log(s, `${who(tgt)} มีโล่หวาย ไม่ได้รับผล`);
-        fx(s, { kind: 'guard', to: tgt.id, gear: 'rattan', label: 'โล่หวาย' });
-        return;
+      if (tgt.equip.armor?.def === 'rattan') {
+        if (!ignoresArmor(src)) {
+          log(s, `${who(tgt)} มีโล่หวาย ไม่ได้รับผล`);
+          fx(s, { kind: 'guard', to: tgt.id, gear: 'rattan', label: `โล่หวาย: ไม่โดน${CARD_DEFS[eff.kind].name}` });
+          return;
+        }
+        log(s, `${who(src)} ใช้ง้าวทะลวงเกราะ ไม่สนโล่หวายของ ${who(tgt)}`);
+        fx(s, { kind: 'gear', to: tgt.id, gear: 'piercer', label: 'ทะลวงโล่หวาย!', good: false });
       }
       const need = eff.kind === 'volley' ? 'guard' : 'strike';
       s.stack.push({
@@ -1916,7 +1927,8 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       } else {
         log(s, `${who(me)} ใช้${CARD_DEFS[card.def].name}${helper ? ` แทน ${who(getPlayer(s, task.who))} (ทัพเรือคุ้มกัน)` : ''}`);
       }
-      fx(s, { kind: 'guard', to: task.who, from: helper ? me.id : undefined, gear: getPlayer(s, task.who).equip.armor?.def });
+      // a guard card did the blocking, not the armor: no armor badge (it only shows when the armor itself works)
+      fx(s, { kind: 'guard', to: task.who, from: helper ? me.id : undefined });
       task.used = [...(task.used ?? []), ...cards.filter((c) => kindOf(c) === 'guard').map((c) => c.id)];
       task.left = (task.left ?? 1) - 1;
       if (task.left <= 0) task.blocked = true;
