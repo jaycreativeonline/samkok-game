@@ -731,3 +731,36 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .st-gen { margin-left: auto; color: #b9a37a; font-size: 0.88em; white-space: nowrap; }
 .st-empty { text-align: center; color: #cdbb9a; padding: 30px 0; }
 .st-note { color: #a8946f; font-size: 0.8em; margin: 8px 0; }
+
+/* ==========================================================================
+   TEST MODE (root only): set-up page and the in-game tool box
+   ========================================================================== */
+.home.sandbox { max-width: 900px; }
+.sb-sec { margin: 14px 0; }
+.sb-sec h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; color: #f0b096; font-size: 1.05em; }
+.sb-sec h3 small { color: #b9a37a; font-weight: 400; font-size: 0.8em; }
+.sb-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.sb-row .ink-field, .sb-me { min-width: 180px; }
+.sandbox .ink-field { display: flex; flex-direction: column; gap: 4px; color: #d8c8a8; font-size: 0.9em; }
+.sandbox select { padding: 6px 8px; background: rgba(250, 241, 225, 0.92); color: #24201b; border: 1px solid #8a7458; border-radius: 2px; font: inherit; }
+.sb-me { margin-top: 10px; }
+.sb-bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.ink-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9em; color: #d8c8a8; cursor: pointer; }
+.sb-group { margin: 6px 0 10px; }
+.sb-group > b { display: block; font-size: 0.85em; color: #cdbb9a; margin-bottom: 4px; }
+.sb-cards { display: flex; flex-wrap: wrap; gap: 5px; }
+.sb-card { display: inline-flex; }
+.sb-card button { font: inherit; font-size: 0.88em; padding: 4px 9px; background: rgba(250, 241, 225, 0.08); color: #eadcbc; border: 1px solid rgba(227, 154, 128, 0.35); border-radius: 2px; cursor: pointer; }
+.sb-card button:hover { border-color: #e39a80; color: #fff; }
+.sb-card.on button { background: #a83a26; border-color: #e39a80; color: #fff; font-weight: 700; }
+.sb-card .sb-minus { border-left: 0; padding: 4px 8px; }
+.sandbox #sb-go { margin-top: 10px; background: #a83a26; color: #fff; box-shadow: inset 0 0 0 2px #a83a26, inset 0 0 0 3px rgba(251, 239, 224, 0.5); }
+.sandbox #sb-go:hover { background: #c04a32; }
+.sb-tools { position: fixed; left: 12px; top: 170px; z-index: 950; }
+@media (max-width: 640px) { .sb-tools { top: 120px; left: 6px; } }
+.sb-fab { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #e39a80; background: #2a1d14; font-size: 24px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+.sb-panel { position: absolute; left: 0; top: 56px; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto; padding: 10px 12px; background: #1e1a16; border: 1px solid #8a7458; border-radius: 3px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6); color: #eadcbc; }
+.sb-panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: #f0b096; }
+.sb-panel header button { background: none; border: 0; color: #eadcbc; font-size: 18px; cursor: pointer; }
+.sb-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 6px; }
+.sb-panel .muted { margin: 4px 0; font-size: 0.82em; }

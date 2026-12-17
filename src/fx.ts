@@ -280,7 +280,52 @@ export function createFxPlayer(root: HTMLElement) {
     }
   }
 
-  /** Plays one effect; resolves when the next one may start. */
+  /**
+   * Attack clips are loaded fully into memory as soon as the board opens, with a player element
+   * already holding its first frame, so a strike starts the clip at once instead of waiting for it to load.
+   */
+  const warm = new Map<string, { url: string; idle: HTMLVideoElement | null }>();
+  const makeVideo = (url: string) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.src = url;
+    v.load();
+    return v;
+  };
+  if (!reduced) {
+    for (const g of Object.values(VIDEO_GENERALS)) {
+      const src = g.attack;
+      if (!src || warm.has(src)) continue;
+      warm.set(src, { url: src, idle: makeVideo(src) });
+      fetch(src)
+        .then((r) => (r.ok ? r.blob() : Promise.reject()))
+        .then((b) => {
+          const url = URL.createObjectURL(b);
+          warm.set(src, { url, idle: makeVideo(url) });
+        })
+        .catch(() => {});
+    }
+  }
+  /** A ready-to-play element for this clip (the warm one, or a fresh one from memory if it is busy). */
+  const clip = (src: string): HTMLVideoElement => {
+    const w = warm.get(src);
+    if (!w) return makeVideo(src);
+    const v = w.idle ?? makeVideo(w.url);
+    w.idle = null;
+    return v;
+  };
+  const putBack = (src: string, v: HTMLVideoElement) => {
+    const w = warm.get(src);
+    v.pause();
+    v.remove();
+    if (w && !w.idle && v.src === w.url) {
+      v.currentTime = 0;
+      w.idle = v;
+    }
+  };
+
   /** Strikes already shown with their special-attack clip (replayed without it). */
   const noCut = new WeakSet<Fx>();
   /** The attacker's special-attack clip, played in their own portrait slot, a little enlarged. Returns how long it runs. */
@@ -297,22 +342,26 @@ export function createFxPlayer(root: HTMLElement) {
     const box = document.createElement('div');
     box.className = 'cutin-slot';
     Object.assign(box.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px`, width: `${r.width}px`, height: `${r.height}px` });
-    box.innerHTML = `<video muted playsinline preload="auto" src="${src}"></video>`;
+    const v = clip(src);
+    v.currentTime = 0;
+    box.appendChild(v);
     document.body.appendChild(box);
-    const v = box.querySelector('video')!;
     v.playbackRate = Math.min(2, Math.max(0.5, 3000 / ms));
     v.play().catch(() => {});
     box
       .animate(
         [
-          { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
-          { transform: `translate(-50%,-50%) scale(${grow})`, opacity: 1, offset: 0.08 },
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+          { transform: `translate(-50%,-50%) scale(${grow})`, opacity: 1, offset: 0.05 },
           { transform: `translate(-50%,-50%) scale(${grow})`, opacity: 1, offset: 0.9 },
           { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
         ],
         { duration: ms + paced(250), easing: 'ease-out' },
       )
-      .finished.then(() => box.remove(), () => box.remove());
+      .finished.then(
+        () => (putBack(src, v), box.remove()),
+        () => (putBack(src, v), box.remove()),
+      );
     return ms + paced(150);
   };
 
@@ -350,8 +399,10 @@ export function createFxPlayer(root: HTMLElement) {
       if (cut) {
         const again = { ...e };
         noCut.add(again);
-        setTimeout(() => play(again), cut);
-        return cut + paced(1150);
+        // the strike flies the moment the clip starts, not after it,
+        // and what follows (the guard, the damage) goes on as usual while the clip finishes
+        play(again);
+        return paced(1150);
       }
     }
     const to = rectOf(e.to);

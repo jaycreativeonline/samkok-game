@@ -7,6 +7,7 @@ import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
 import { openStats } from './stats';
+import { mountSandboxTools, sandboxScreen } from './sandbox';
 import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
 import { makePassword, mockAdmin, serverAdmin, type AdminApi } from './admin';
@@ -70,7 +71,7 @@ function home() {
       <p class="ink-tag">เกมการ์ดบทบาทลับ · ปกป้องจักรพรรดิ ก่อกบฏ หรือแฝงตัวเป็นทรยศ</p>
       <div class="ink-account">
         <span>ขุนพล <b>${esc(account?.name ?? '')}</b>${account?.root ? ' <span class="root-tag">ผู้ดูแล</span>' : ''}</span>
-        ${account?.root ? '<button class="ink-link" id="admin">จัดการผู้เล่น</button>' : ''}
+        ${account?.root ? '<button class="ink-link" id="admin">จัดการผู้เล่น</button><button class="ink-link" id="sandbox">โหมดทดสอบ</button>' : ''}
         <button class="ink-link" id="logout">ออกจากระบบ</button>
       </div>
       <label class="ink-field">ชื่อในสนามรบ <input id="name" maxlength="16" value="${esc(savedName)}" placeholder="เช่น ขุนพลไร้นาม"></label>
@@ -139,6 +140,20 @@ function home() {
   };
 
   el.querySelector('#admin')?.addEventListener('click', () => adminScreen());
+  el.querySelector('#sandbox')?.addEventListener('click', () =>
+    sandboxScreen(
+      screen(),
+      (count, setup, passive) => {
+        const client = new LocalClient(count, name(), { setup, passive });
+        const removeTools = mountSandboxTools(client);
+        mountBoard(screen(), client, () => {
+          removeTools();
+          home();
+        });
+      },
+      home,
+    ),
+  );
   el.querySelector('#guide')!.addEventListener('click', () => openGuide());
   el.querySelector('#stats')!.addEventListener('click', () => openStats());
   el.querySelector('#logout')!.addEventListener('click', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { botAction } from './bot';
-import { applyAction, createGame, currentActor, GameError, getPlayer, stampClock } from './engine';
+import { applyAction, createGame, currentActor, GameError, getPlayer, sandboxGive, sandboxHeal, stampClock } from './engine';
 import { distance } from './rules';
 import type { Card, GameState, SeatInfo } from './types';
 import { cleanTimers } from './types';
@@ -1311,5 +1311,32 @@ describe('game records', () => {
     expect(ruler.won).toBe(s.winner === 'ruler');
     expect(r.players.some((p) => p.won)).toBe(true);
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);
+  });
+});
+
+describe('test mode', () => {
+  it('uses the chosen generals, role and hand, and can hand out cards', () => {
+    const st = seats(5).map((x, i) => ({ ...x, isBot: i !== 2 }));
+    let s = createGame(st, 7, {
+      sandbox: { generals: { p2: 'guanyu', p4: 'zhugeliang' }, roles: { p2: 'rebel' }, hands: { p2: ['strike', 'strike', 'piercer', 'nullify'] } },
+    });
+    expect(s.phase).toBe('play');
+    const me = getPlayer(s, 'p2');
+    expect(me.general).toBe('guanyu');
+    expect(me.role).toBe('rebel');
+    expect(getPlayer(s, 'p4').general).toBe('zhugeliang');
+    expect(s.players[0].role).toBe('ruler');
+    expect(new Set(s.players.map((p) => p.general)).size).toBe(5);
+    expect(me.hand.map((c) => c.def).sort()).toEqual(['nullify', 'piercer', 'strike', 'strike']);
+    const ids = s.players.flatMap((p) => p.hand.map((c) => c.id)).concat(s.deck.map((c) => c.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    const n = me.hand.length;
+    s = sandboxGive(s, 'p2', 'lightning');
+    expect(getPlayer(s, 'p2').hand).toHaveLength(n + 1);
+    expect(getPlayer(s, 'p2').hand.at(-1)!.def).toBe('lightning');
+    getPlayer(s, 'p2').hp = 1;
+    s = sandboxHeal(s, 'p2');
+    expect(getPlayer(s, 'p2').hp).toBe(getPlayer(s, 'p2').maxHp);
+    expect(() => sandboxGive(s, 'p2', 'nope')).toThrow(GameError);
   });
 });

@@ -44,6 +44,16 @@ export interface GameOptions {
   drawRoles?: boolean;
   /** Answer and tap-the-deck clocks, in seconds. */
   timers?: Timers;
+  /** Test mode: the generals, roles and starting hands are chosen instead of dealt. */
+  sandbox?: SandboxSetup;
+}
+
+/** A test game set up by hand (all by player id; anything missing is dealt as usual). */
+export interface SandboxSetup {
+  generals?: Record<string, string>;
+  roles?: Record<string, Role>;
+  /** The exact starting hand, as card kinds (replaces the random hand). */
+  hands?: Record<string, string[]>;
 }
 
 /** Generals dealt to each player to choose from (fewer at a full table, so no two players share one). */
@@ -118,6 +128,33 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
     s.pickGenerals = opts.pickGenerals !== false;
     log(s, `การ์ดบทบาท ${roles.length} ใบคว่ำอยู่บนโต๊ะ — ทุกคนจับชะตาของตัวเอง`);
     offerRole(s);
+    return s;
+  }
+
+  if (opts.sandbox?.roles) {
+    // roles asked for are given first; the others are dealt from what is left
+    const want = opts.sandbox.roles;
+    const left = [...roles];
+    const fixed = seats.map((info) => {
+      const r = want[info.id];
+      if (!r || !left.includes(r)) return null;
+      left.splice(left.indexOf(r), 1);
+      return r;
+    });
+    roles.splice(0, roles.length, ...fixed.map((r) => r ?? left.shift()!));
+  }
+  if (opts.sandbox) {
+    const rulerAt = roles.indexOf('ruler');
+    const order = seats.map((_, i) => (i + rulerAt) % seats.length);
+    s.players = order.map((seatIdx, seat) => newPlayer(seats[seatIdx], seat, roles[seatIdx]));
+    for (const p of s.players) s.heat[p.id] = 0;
+    s.phase = 'pick';
+    const chosen = opts.sandbox.generals ?? {};
+    const taken = new Set(Object.values(chosen).filter((g) => GENERALS[g]));
+    s.pool = s.pool.filter((g) => !taken.has(g));
+    for (const p of s.players) p.general = GENERALS[chosen[p.id]] ? chosen[p.id] : s.pool.shift()!;
+    finishSetup(s, opts.sandbox.hands);
+    run(s);
     return s;
   }
 
@@ -225,18 +262,56 @@ function pickGeneral(s: GameState, me: Player, general: string) {
 const START_HAND = 5;
 
 /** Everyone has a general: set life, deal starting hands and begin the first turn. */
-function finishSetup(s: GameState) {
+function finishSetup(s: GameState, hands?: Record<string, string[]>) {
   const n = s.players.length;
   for (const p of s.players) {
     p.maxHp = GENERALS[p.general].hp + (p.role === 'ruler' && n >= 5 ? 1 : 0);
     p.hp = p.maxHp;
-    draw(s, p, START_HAND);
+    const wanted = hands?.[p.id]?.filter((d) => CARD_DEFS[d]);
+    if (wanted?.length) p.hand = wanted.map((d) => takeCard(s, d));
+    else draw(s, p, START_HAND);
   }
   s.current = 0;
   s.pool = [];
   s.phase = 'play';
   log(s, `เริ่มเกม! ${s.players[0].name} (${GENERALS[s.players[0].general].name}) เป็นจักรพรรดิ`);
   startTurn(s);
+}
+
+// ---------------------------------------------------------------- test mode
+
+/** A card of this kind for the test mode: from the deck, else the discard pile, else a new one. */
+function takeCard(s: GameState, def: string): Card {
+  for (const pile of [s.deck, s.discard]) {
+    for (let i = pile.length - 1; i >= 0; i--) if (pile[i].def === def) return pile.splice(i, 1)[0];
+  }
+  const all = [...s.deck, ...s.discard, ...s.players.flatMap((p) => [...p.hand, ...p.plans, ...p.delayed, ...Object.values(p.equip)])];
+  const id = all.reduce((m, c) => Math.max(m, c!.id), 0) + 1;
+  return { id, def, suit: 'heart', rank: 7 };
+}
+
+/** Test mode: put a card of this kind into a player's hand. */
+export function sandboxGive(prev: GameState, playerId: string, def: string): GameState {
+  if (!CARD_DEFS[def]) throw new GameError('ไม่มีการ์ดชนิดนี้');
+  const s: GameState = structuredClone(prev);
+  const p = getPlayer(s, playerId);
+  p.hand.push(takeCard(s, def));
+  fx(s, { kind: 'draw', to: p.id, label: '1' });
+  log(s, `🧪 โหมดทดสอบ: ${who(p)} ได้การ์ด ${CARD_DEFS[def].name}`);
+  s.seq++;
+  return s;
+}
+
+/** Test mode: back to full health. */
+export function sandboxHeal(prev: GameState, playerId: string): GameState {
+  const s: GameState = structuredClone(prev);
+  const p = getPlayer(s, playerId);
+  if (!p.alive) throw new GameError('ผู้เล่นนี้สิ้นชีพแล้ว');
+  p.hp = p.maxHp;
+  fx(s, { kind: 'heal', to: p.id, label: 'เต็ม' });
+  log(s, `🧪 โหมดทดสอบ: ${who(p)} ฟื้นพลังชีวิตเต็ม`);
+  s.seq++;
+  return s;
 }
 
 // ---------------------------------------------------------------- helpers

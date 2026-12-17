@@ -4,7 +4,10 @@ import {
   botAction,
   combineView,
   createGame,
+  sandboxGive,
+  sandboxHeal,
   stampClock,
+  type SandboxSetup,
   currentActor,
   getPlayer,
   playerView,
@@ -72,10 +75,28 @@ export class LocalClient implements GameClient {
   /** Whether the last bot move did something visible (a silent pass needs no pause). */
   private lastVisible = true;
 
-  constructor(players: number, name: string) {
+  /** Test mode tools (only in a test game). Seats are 'you', 'bot1', 'bot2'… */
+  readonly sandbox: { give(def: string): void; heal(): void; passive: boolean } | null = null;
+
+  constructor(players: number, name: string, test?: { setup: SandboxSetup; passive: boolean }) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
     for (let i = 1; i < players; i++) seats.push({ id: `bot${i}`, name: BOT_NAMES[i - 1], isBot: true });
-    this.state = stampClock(createGame(seats, (Math.random() * 2 ** 31) | 0, { drawRoles: true }), Date.now());
+    const opts = test ? { sandbox: test.setup } : { drawRoles: true };
+    this.state = stampClock(createGame(seats, (Math.random() * 2 ** 31) | 0, opts), Date.now());
+    if (test) {
+      const self = this;
+      this.sandbox = {
+        passive: test.passive,
+        give(def: string) {
+          self.state = sandboxGive(self.state, self.me, def);
+          self.emit();
+        },
+        heal() {
+          self.state = sandboxHeal(self.state, self.me);
+          self.emit();
+        },
+      };
+    }
   }
 
   subscribe(cb: (v: PlayerView) => void) {
@@ -115,7 +136,11 @@ export class LocalClient implements GameClient {
         return;
       }
       const before = this.state.log[this.state.log.length - 1];
-      this.state = stampClock(applyAction(this.state, a, botAction(this.state, a)), Date.now());
+      // test mode with idle bots: they answer questions but play nothing on their own turn
+      const s = this.state;
+      const idle = this.sandbox?.passive && !s.prompt && s.stack.length === 0 && s.phase === 'play' && s.players[s.current].id === a;
+      const move = idle ? ({ type: 'endPlay' } as Action) : botAction(s, a);
+      this.state = stampClock(applyAction(s, a, move), Date.now());
       this.lastVisible = this.state.log[this.state.log.length - 1] !== before;
       this.emit();
       this.scheduleBots();
