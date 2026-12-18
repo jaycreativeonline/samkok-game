@@ -584,7 +584,11 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       return;
     }
     case 5: {
-      if (p.skipDraw) {
+      if (p.skipPlay) {
+        // confined: no drawing and no playing this turn
+        p.skipDraw = false;
+        log(s, `🔒 ${who(p)} ถูกกักบริเวณ ข้ามช่วงจั่ว`);
+      } else if (p.skipDraw) {
         p.skipDraw = false;
         log(s, `👑 ${who(p)} ข้ามช่วงจั่ว (ราชันไม่สิ้นชีพ)`);
       } else if (hasSkill(p, 'cottage')) {
@@ -2092,6 +2096,7 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
     case 'poison':
       me.poisoned = true;
       me.poisonUsed = true;
+      fx(s, { kind: 'tactic', from: me.id, to: me.id, label: 'ยาพิษ', tactic: 'poison' });
       log(s, `🧪 ${who(me)} ชโลมอาวุธด้วยยาพิษ การโจมตีครั้งถัดไป +1 ดาเมจ`);
       return;
     default:

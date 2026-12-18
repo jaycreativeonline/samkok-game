@@ -1,5 +1,6 @@
 /**
- * Sound effects, made in the browser with the Web Audio API: no sound files to download.
+ * Sound effects. Each one plays a recorded file from public/sounds when it has loaded; until then, or when a
+ * file is missing, the browser makes a stand-in sound with the Web Audio API.
  * The player can mute them; the choice is saved in this browser.
  */
 export type Sfx =
@@ -18,11 +19,159 @@ export type Sfx =
   | 'ask'
   | 'click'
   | 'win'
-  | 'lose';
+  | 'lose'
+  | 'poison'
+  | 'lightning'
+  | 'confine'
+  | 'flip'
+  | 'chat'
+  | 'sabotage'
+  | 'raid'
+  | 'duel'
+  | 'volley'
+  | 'barbarian'
+  | 'supply'
+  | 'feast'
+  | 'alliance';
+
+/** The file each sound plays (public/sounds/<name>.mp3), where it is not named the same as the sound. */
+const FILE: Partial<Record<Sfx, string>> = { judgeGood: 'judge-good', judgeBad: 'judge-bad', myTurn: 'my-turn' };
+/** Sounds with no stand-in of their own use this one's until their file has loaded. */
+const STAND_IN: Partial<Record<Sfx, Sfx>> = {
+  poison: 'tactic',
+  lightning: 'judgeBad',
+  confine: 'judgeBad',
+  flip: 'draw',
+  chat: 'click',
+  sabotage: 'tactic',
+  raid: 'tactic',
+  duel: 'tactic',
+  volley: 'tactic',
+  barbarian: 'tactic',
+  supply: 'tactic',
+  feast: 'tactic',
+  alliance: 'tactic',
+};
+/** Every recorded file there is. */
+const FILES = [
+  'strike', 'guard', 'damage', 'heal', 'die', 'tactic', 'nullify', 'judge-good', 'judge-bad', 'draw', 'my-turn', 'click',
+  'win', 'lose', 'poison', 'lightning', 'confine', 'flip', 'chat', 'sabotage', 'raid', 'duel', 'volley', 'barbarian',
+  'supply', 'feast', 'alliance', 'equip', 'horse', 'w-blade', 'w-thunder', 'w-blood', 'w-polearm', 'w-bow', 'w-repeater',
+  'a-leather', 'a-rattan', 'a-iron',
+];
+
+/** Sound groups, each with its own volume in the sound settings. */
+export type SoundGroup = 'battle' | 'tactic' | 'cards' | 'alert';
+export const GROUPS: { key: SoundGroup; name: string; hint: string; sample: Sfx }[] = [
+  { key: 'battle', name: 'การต่อสู้', hint: 'โจมตี ป้องกัน บาดเจ็บ อาวุธ เกราะ', sample: 'strike' },
+  { key: 'tactic', name: 'การ์ดกลยุทธ์', hint: 'กลยุทธ์ ยับยั้ง จั่วตัดสิน', sample: 'barbarian' },
+  { key: 'cards', name: 'การ์ดและปุ่ม', hint: 'จั่วการ์ด พลิกการ์ด สวมอุปกรณ์ กดปุ่ม', sample: 'draw' },
+  { key: 'alert', name: 'แจ้งเตือน', hint: 'ถึงตาคุณ คำถาม แชท แพ้ชนะ', sample: 'myTurn' },
+];
+const GROUP_OF: Partial<Record<Sfx, SoundGroup>> = {
+  strike: 'battle', guard: 'battle', damage: 'battle', heal: 'battle', die: 'battle',
+  draw: 'cards', flip: 'cards', click: 'cards',
+  myTurn: 'alert', turn: 'alert', ask: 'alert', chat: 'alert', win: 'alert', lose: 'alert',
+};
+const groupOf = (k: Sfx): SoundGroup => GROUP_OF[k] ?? 'tactic';
+
+export type SoundSettings = { on: boolean; master: number } & Record<SoundGroup, number>;
+const DEFAULTS: Omit<SoundSettings, 'on'> = { master: 0.8, battle: 1, tactic: 1, cards: 1, alert: 1 };
+const clamp01 = (n: unknown, d: number) => (typeof n === 'number' && isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
+export function soundSettings(): SoundSettings {
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem('soundLevels') ?? '{}') as Record<string, unknown>;
+  } catch {
+    /* keep defaults */
+  }
+  const s = { on: soundOn() } as SoundSettings;
+  for (const k of Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]) s[k] = clamp01(saved[k], DEFAULTS[k]);
+  return s;
+}
+export function setSoundLevel(key: keyof typeof DEFAULTS, value: number) {
+  const s = soundSettings();
+  const { on: _on, ...levels } = s;
+  void _on;
+  levels[key] = clamp01(value, DEFAULTS[key]);
+  localStorage.setItem('soundLevels', JSON.stringify(levels));
+  applyLevels();
+}
+export function resetSoundLevels() {
+  localStorage.removeItem('soundLevels');
+  applyLevels();
+}
+/** Plays a group's sample, for the settings screen. */
+export function testGroup(g: SoundGroup) {
+  sfx(GROUPS.find((x) => x.key === g)!.sample, true);
+}
+
+/** The sound of a tactic card being used. */
+export function tacticSfx(kind?: string): Sfx {
+  switch (kind) {
+    case 'sabotage':
+    case 'raid':
+    case 'duel':
+    case 'volley':
+    case 'barbarian':
+    case 'supply':
+    case 'feast':
+    case 'alliance':
+    case 'poison':
+    case 'confine':
+      return kind;
+    default:
+      return 'tactic';
+  }
+}
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+let fileBus: GainNode | null = null;
+/** Per-group volume: one gain for made-up sounds (into master) and one for recorded files (into fileBus). */
+const synthGain = new Map<SoundGroup, GainNode>();
+const fileGain = new Map<SoundGroup, GainNode>();
+/** Where tone() and noise() send their sound: the group of the sound being made. */
+let dest: AudioNode | null = null;
+
+function applyLevels() {
+  if (!ctx || !master || !fileBus) return;
+  const s = soundSettings();
+  master.gain.value = 0.55 * s.master;
+  fileBus.gain.value = s.master;
+  for (const g of GROUPS) {
+    synthGain.get(g.key)!.gain.value = s[g.key];
+    fileGain.get(g.key)!.gain.value = s[g.key];
+  }
+}
+const buffers = new Map<string, AudioBuffer>();
+let loading = false;
+
+/** Loads every recorded sound once, in the background. */
+function loadFiles() {
+  if (loading || !ctx) return;
+  loading = true;
+  const c = ctx;
+  for (const name of FILES) {
+    fetch(`${import.meta.env.BASE_URL}sounds/${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => c.decodeAudioData(data))
+      .then((buf) => void buffers.set(name, buf))
+      .catch(() => {}); // a missing file keeps its stand-in
+  }
+}
+
+/** Plays a recorded sound; false when it has not loaded. */
+function playFile(name: string, group: SoundGroup, at = 0): boolean {
+  const buf = buffers.get(name);
+  if (!buf || !ctx || !fileBus) return false;
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  s.connect(fileGain.get(group) ?? fileBus);
+  s.start(ctx.currentTime + at);
+  return true;
+}
 
 export function soundOn(): boolean {
   return localStorage.getItem('sound') !== 'off';
@@ -44,11 +193,25 @@ export function unlock() {
       master.gain.value = 0.55;
       const comp = ctx.createDynamicsCompressor();
       master.connect(comp).connect(ctx.destination);
+      // recorded files are levelled already: they skip the compressor, which would make them louder
+      fileBus = ctx.createGain();
+      fileBus.gain.value = 1;
+      fileBus.connect(ctx.destination);
+      for (const g of GROUPS) {
+        const a = ctx.createGain();
+        a.connect(master);
+        synthGain.set(g.key, a);
+        const b = ctx.createGain();
+        b.connect(fileBus);
+        fileGain.set(g.key, b);
+      }
+      applyLevels();
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ctx.state === 'suspended') void ctx.resume();
+    loadFiles();
   } catch {
     ctx = null;
   }
@@ -65,7 +228,7 @@ function tone(t: number, f0: number, f1: number, dur: number, vol: number, type:
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master!);
+  o.connect(g).connect(dest ?? master!);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
@@ -84,24 +247,27 @@ function noise(t: number, dur: number, vol: number, type: BiquadFilterType, f0: 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 3));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(master!);
+  s.connect(f).connect(g).connect(dest ?? master!);
   s.start(t, Math.random() * 0.5);
   s.stop(t + dur + 0.02);
 }
 
 const lastAt: Partial<Record<Sfx, number>> = {};
 
-export function sfx(kind: Sfx) {
+export function sfx(kind: Sfx, test = false) {
   if (!soundOn()) return;
   unlock();
   if (!ctx || !master || ctx.state !== 'running') return;
   const now = ctx.currentTime;
   // the same sound many times at once (a burst of draws) is just noise: space them out
-  const gap = kind === 'draw' ? 0.07 : 0.03;
+  const gap = test ? 0.25 : kind === 'draw' ? 0.07 : 0.03;
   if ((lastAt[kind] ?? -1) > now - gap) return;
   lastAt[kind] = now;
+  const group = groupOf(kind);
+  if (playFile(FILE[kind] ?? kind, group)) return;
+  dest = synthGain.get(group) ?? master;
   const t = now + 0.005;
-  switch (kind) {
+  switch (STAND_IN[kind] ?? kind) {
     case 'strike':
       noise(t, 0.22, 0.5, 'bandpass', 900, 3500, 2); // swoosh
       tone(t + 0.16, 1400, 700, 0.18, 0.18, 'triangle'); // steel
@@ -215,6 +381,10 @@ export function gearSfx(def: string | undefined, mode: 'strike' | 'guard' | 'equ
   if (!style || !soundOn()) return false;
   unlock();
   if (!ctx || !master || ctx.state !== 'running') return true;
+  const file = mode === 'equip' ? (style === 'horse' ? 'horse' : 'equip') : mode === 'guard' || ['leather', 'rattan', 'iron'].includes(style) ? `a-${style}` : `w-${style}`;
+  const group: SoundGroup = mode === 'equip' ? 'cards' : 'battle';
+  if (playFile(file, group)) return true;
+  dest = synthGain.get(group) ?? master;
   const t = ctx.currentTime + 0.005;
   if (mode === 'equip') {
     // a buckle and a short shine
@@ -277,3 +447,6 @@ export function gearSfx(def: string | undefined, mode: 'strike' | 'guard' | 'equ
   }
   return true;
 }
+
+// any tap, from the menu on, opens the sound and starts loading the files, so they are ready when a game starts
+window.addEventListener('pointerdown', () => unlock(), { passive: true });

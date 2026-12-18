@@ -223,6 +223,7 @@ describe('drawing by hand', () => {
     s = applyAction(s, me, { type: 'endPlay' });
     botsUntil((x) => !!x.prompt?.tap);
     expect(s.prompt).toMatchObject({ player: me, tap: 'judge' });
+    s.deck.push(card('strike', 'heart')); // a heart: the confine fails, so the draw phase follows
     const deck = s.deck.length;
     s = applyAction(s, me, { type: 'choose', id: 'go' });
     expect(s.deck.length).toBe(deck - 1);
@@ -1046,7 +1047,7 @@ describe('base set skills and cards', () => {
     expect(getPlayer(s, wu.id).hand.map((c) => c.id)).not.toContain(gd.id);
   });
 
-  it('confine: a failed judgment skips the play phase', () => {
+  it('confine: a failed judgment skips both the draw and the play phase', () => {
     let s = setup();
     const [a, b] = s.players;
     const cf = card('confine');
@@ -1055,9 +1056,13 @@ describe('base set skills and cards', () => {
     s = passUntil(s, '-');
     expect(getPlayer(s, b.id).delayed.map((c) => c.def)).toEqual(['confine']);
     s.deck.push(card('strike', 'club')); // the judgment card
+    const handBefore = getPlayer(s, b.id).hand.length;
     s = applyAction(s, a.id, { type: 'endPlay' });
     s = passUntil(s, '-');
     while (s.prompt && s.players[s.current].id === a.id) s = applyAction(s, s.prompt.player, botAction(s, s.prompt.player));
+    // b drew nothing
+    expect(getPlayer(s, b.id).hand.length).toBe(handBefore);
+    expect(s.log.some((l) => l.includes('ข้ามช่วงจั่ว'))).toBe(true);
     // b's play phase was skipped: the turn has moved past b
     expect(s.players[s.current].id).not.toBe(b.id);
     expect(getPlayer(s, b.id).delayed).toHaveLength(0);

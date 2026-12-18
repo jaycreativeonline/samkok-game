@@ -320,9 +320,24 @@ export function portraitSvg(general: string): string {
 }
 
 /** Generals with moving clips (public/art/video/<key>-idle.mp4 and <key>-attack.mp4, 9:16). */
+const clips = (key: string) => ({
+  idle: `${import.meta.env.BASE_URL}art/video/${key}-idle.mp4`,
+  attack: `${import.meta.env.BASE_URL}art/video/${key}-attack.mp4`,
+});
 export const VIDEO_GENERALS: Record<string, { idle?: string; attack?: string }> = {
-  guanyu: {
-    idle: `${import.meta.env.BASE_URL}art/video/guanyu-idle.mp4`,
-    attack: `${import.meta.env.BASE_URL}art/video/guanyu-attack.mp4`,
-  },
+  caocao: clips('caocao'),
+  ganning: clips('ganning'),
+  guanyu: clips('guanyu'),
+  guojia: clips('guojia'),
+  liubei: clips('liubei'),
+  lubu: clips('lubu'),
+  luxun: clips('luxun'),
+  simayi: clips('simayi'),
+  sunquan: clips('sunquan'),
+  xiahoudun: clips('xiahoudun'),
+  zhangfei: clips('zhangfei'),
+  zhangliao: clips('zhangliao'),
+  zhaoyun: clips('zhaoyun'),
+  zhouyu: clips('zhouyu'),
+  zhugeliang: clips('zhugeliang'),
 };

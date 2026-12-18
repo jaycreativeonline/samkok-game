@@ -30,11 +30,13 @@ import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { arriving, createDrawPlayer, setDrawOrigin } from './draw';
 import { cardFace } from './cardface';
+import { bindsHtml, deathHtml } from './binds';
 import { createFxPlayer } from './fx';
 import { openGuide } from './guide';
 import { portraitHtml, roleArt } from './portraits';
 import { skillIcon } from './skillicons';
-import { setSoundOn, sfx, soundOn, unlock } from './sound';
+import { sfx, soundOn, unlock } from './sound';
+import { openSoundSettings } from './soundpanel';
 import { SPEED_LABEL, getSpeed, paced, setSpeed, type Speed } from './speed';
 
 const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -126,6 +128,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   const flipRoleCard = () => {
     const card = revealHost?.querySelector<HTMLElement>('.role-card3d.anim');
     if (!card) return;
+    sfx('flip');
     card.classList.remove('anim');
     const end = card.getBoundingClientRect();
     const from = roleFrom;
@@ -431,9 +434,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     if (act === 'sound') {
-      setSoundOn(!soundOn());
-      if (soundOn()) sfx('click');
-      render();
+      openSoundSettings(render);
       return;
     }
     if (act === 'log') {
@@ -642,7 +643,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="role-badge role-${v.myRole}"><span class="lbl">บทบาทของคุณ: </span>${ROLE_NAMES[v.myRole]}</div>
         <div class="top-right">
           <button class="btn small ghost guide-toggle" data-act="guide" title="คู่มือการเล่น">📖</button>
-          <button class="btn small ghost sound-toggle" data-act="sound" title="${soundOn() ? 'ปิดเสียง' : 'เปิดเสียง'}">${soundOn() ? '🔊' : '🔇'}</button>
+          <button class="btn small ghost sound-toggle" data-act="sound" title="ตั้งค่าเสียง">${soundOn() ? '🔊' : '🔇'}</button>
           <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜 บันทึก</button>
           <label class="speed"><span class="lbl">ความเร็ว </span><select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
             .map((k) => `<option value="${k}" ${k === getSpeed() ? 'selected' : ''}>${SPEED_LABEL[k]}</option>`)
@@ -804,8 +805,7 @@ function hearts(p: PublicPlayer) {
 }
 
 /** Delayed tactics sitting in front of a player: what they look like on the plaque. */
-const DELAY_ICON: Record<string, string> = { lightning: '⚡', confine: '🔒' };
-const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลังชีวิต 2 หน่วย · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ข้ามช่วงเล่นการ์ด' };
+const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลังชีวิต 2 หน่วย · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ไม่ได้จั่วและไม่ได้เล่นการ์ด' };
 
 function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean, place = '') {
   const g = GENERALS[p.general];
@@ -819,9 +819,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
-      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}${p.delayed
-        .map((c, i) => `<span class="delay-mark d-${kindOf(c)}" style="--i:${i}">${DELAY_ICON[kindOf(c)] ?? '⏳'}</span>`)
-        .join('')}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}</div>
 
       <div class="p-body">
       <div class="p-head">
@@ -841,16 +839,10 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${p.gold ? `<span class="tag" title="ทองคำ">💰 ${p.gold}</span>` : ''}
         ${isPrompted && !v.prompt?.group ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
-      ${
-        p.delayed.length
-          ? `<div class="delay-row">${p.delayed
-              .map((c) => `<span class="delay-badge d-${kindOf(c)} ${targetable ? '' : 'tap'}" ${targetable ? '' : `data-act="gear" data-pid="${esc(p.id)}" data-slot="delay:${c.id}"`} title="${esc(CARD_DEFS[c.def].text)}">${DELAY_ICON[kindOf(c)] ?? '⏳'} ${esc(CARD_DEFS[c.def].name)}<small>${DELAY_HINT[kindOf(c)] ?? 'ตัดสินตอนเริ่มเทิร์น'}</small></span>`)
-              .join('')}</div>`
-          : ''
-      }
       </div>
       ${equipSlots(p, !targetable)}
-      ${p.alive ? '' : '<div class="dead-mark">สิ้นชีพ</div>'}
+      ${p.alive ? bindsHtml(p.delayed.map((c) => ({ kind: kindOf(c), id: c.id }))) : ''}
+      ${p.alive ? '' : deathHtml(p.id)}
     </div>`;
 }
 

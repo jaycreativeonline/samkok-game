@@ -6,6 +6,7 @@ import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, 
 import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
+import { openSoundSettings } from './soundpanel';
 import { openStats } from './stats';
 import { mountSandboxTools, sandboxScreen } from './sandbox';
 import { startLiving } from './living';
@@ -117,6 +118,7 @@ function home() {
       <div class="ink-more">
         <button class="ink-btn line wide" id="guide">คู่มือการเล่น</button>
         <button class="ink-btn line wide" id="stats">สถิติการเล่น</button>
+        <button class="ink-btn line wide" id="sound">ตั้งค่าเสียง</button>
       </div>
       <footer class="ink-foot">
         ${versionHtml()}
@@ -156,6 +158,7 @@ function home() {
   );
   el.querySelector('#guide')!.addEventListener('click', () => openGuide());
   el.querySelector('#stats')!.addEventListener('click', () => openStats());
+  el.querySelector('#sound')!.addEventListener('click', () => openSoundSettings());
   el.querySelector('#logout')!.addEventListener('click', async () => {
     if (!PREVIEW) await logout();
     account = null;

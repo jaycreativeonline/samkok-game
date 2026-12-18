@@ -127,7 +127,7 @@ export function createChat(channel: ChatChannel, who: (uid: string) => ChatWho |
     draw();
     if (!fresh.length) return;
     fresh.forEach(bubble);
-    sfx('click');
+    sfx('chat');
     if (!isOpen()) setUnread(unread + fresh.length);
   });
 

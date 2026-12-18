@@ -2,9 +2,12 @@ import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
 import { setFxProbe } from './pace';
 import { cardFace } from './cardface';
 import { VIDEO_GENERALS } from './portraits';
+import { cracksSvg } from './binds';
 import { esc } from './dom';
-import { gearSfx, gearStyle, sfx, type Sfx } from './sound';
+import { gearSfx, gearStyle, sfx, tacticSfx, type Sfx } from './sound';
 import { paced } from './speed';
+import { bloodBurst, chipBurst, dustBurst, fireBurst, grainRain, motes, petalRain, sparkBurst } from './particles';
+import { axeSvg, boltSvg, chainSvg, crackSvg, daoSvg, raidHandSvg, shieldSvg, sigilSvg, handshakeSvg, jianSvg, shakeHandSvg, spearSvg } from './fxart';
 
 const gearName = (def: string) => CARD_DEFS[def as keyof typeof CARD_DEFS]?.name ?? '';
 
@@ -88,45 +91,26 @@ export function createFxPlayer(root: HTMLElement) {
       );
     }
   };
-  /** Emoji that pop out of a plaque and scatter. */
-  const burst = (r: DOMRect, icons: string[], n: number, delay = 0, spread = 70) => {
-    for (let i = 0; i < n; i++) {
-      const el = spawn('fx-icon fx-small', icons[i % icons.length], r);
-      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.6;
-      const dx = Math.cos(ang) * spread * (0.6 + Math.random() * 0.6);
-      const dy = Math.sin(ang) * spread * (0.6 + Math.random() * 0.6) - 20;
-      done(
-        el,
-        el.animate(
-          [
-            { transform: 'translate(-50%,-50%) scale(0.3)', opacity: 0 },
-            { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% + ${dy * 0.6}px)) scale(1.2)`, opacity: 1, offset: 0.3 },
-            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 0 },
-          ],
-          { duration: paced(1000), delay: delay + i * paced(40), easing: 'ease-out', fill: 'backwards' },
-        ),
-      );
-    }
-  };
-  /** One big icon that lands on a plaque. */
-  const stamp = (r: DOMRect, icon: string, delay = 0, ms = 900) => {
-    const el = spawn('fx-icon fx-big', icon, r);
-    done(
-      el,
-      el.animate(
-        [
-          { transform: 'translate(-50%,-50%) scale(2.4)', opacity: 0 },
-          { transform: 'translate(-50%,-50%) scale(0.9)', opacity: 1, offset: 0.3 },
-          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.75 },
-          { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 },
-        ],
-        { duration: paced(ms), delay, fill: 'backwards' },
-      ),
-    );
-  };
   /** A jagged lightning bolt striking down onto a plaque, with a white flash. */
-  const bolt = (r: DOMRect, delay = 0) => {
-    const el = spawn('fx-bolt', '<svg viewBox="0 0 60 200" width="60" height="200"><polygon points="34,0 8,96 28,96 14,200 54,78 32,78 48,0" /></svg>', r, 0, -70);
+  /** Sparks where a blow lands, flying away from the attacker when `angle` is given. */
+  const hitSparks = (r: DOMRect, n: number, delay = 0, angle?: number, _scale = 1) => sparkBurst(L, r, n, delay, angle);
+  const bolt = (r: DOMRect, delay = 0, cls = '') => {
+    // A fresh jagged bolt each time: a main stroke zig-zagging down, with two forked twigs.
+    const jag = (x: number, y: number, x2: number, y2: number, steps: number, wob: number) => {
+      let d = `M${x.toFixed(1)},${y.toFixed(1)}`;
+      for (let i = 1; i <= steps; i++) {
+        const f = i / steps;
+        const px = x + (x2 - x) * f + (i < steps ? (Math.random() * 2 - 1) * wob : 0);
+        d += ` L${px.toFixed(1)},${(y + (y2 - y) * f).toFixed(1)}`;
+      }
+      return d;
+    };
+    const main = jag(60, 0, 60 + (Math.random() * 20 - 10), 220, 9, 16);
+    const t1 = jag(58, 70, 18, 140, 4, 8);
+    const t2 = jag(62, 120, 104, 180, 4, 8);
+    const paths = [main, t1, t2];
+    const svg = `<svg viewBox="0 0 120 220" width="120" height="220">${paths.map((d, i) => `<path class="halo" d="${d}"${i ? ' opacity=".5"' : ''}/>`).join('')}<path class="core" d="${main}"/><path class="twig" d="${t1}"/><path class="twig" d="${t2}"/></svg>`;
+    const el = spawn(`fx-bolt ${cls}`, svg, r, 0, -70);
     done(el, el.animate([{ opacity: 0, transform: 'translate(-50%,-80%) scaleY(0.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scaleY(1)', offset: 0.15 }, { opacity: 0.4, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: paced(900), delay, fill: 'backwards' }));
     const fl = spawn('fx-flash white', '', r);
     fl.style.width = `${r.width}px`;
@@ -137,11 +121,16 @@ export function createFxPlayer(root: HTMLElement) {
   const gearArt = (def: string, cls = '') =>
     `<span class="fx-gear-art ${cls}" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${def}.jpg')"></span>`;
   /** One arrow (or crossbow bolt) flying from one plaque to another, pointing the way it goes. */
-  const shoot = (from: DOMRect, to: DOMRect, ms: number, delay = 0, cls = 'fx-arrow', jitter = 0) => {
+  const shoot = (from: DOMRect, to: DOMRect, ms: number, delay = 0, cls = 'fx-arrow', jitter = 0, spread = 0) => {
     const ox = from.left + from.width / 2;
     const oy = from.top + from.height / 2;
-    const dx = to.left + to.width / 2 - ox + (Math.random() - 0.5) * jitter;
-    const dy = to.top + to.height / 2 - oy + (Math.random() - 0.5) * jitter;
+    let dx = to.left + to.width / 2 - ox + (Math.random() - 0.5) * jitter;
+    let dy = to.top + to.height / 2 - oy + (Math.random() - 0.5) * jitter;
+    // `spread` moves the landing point sideways, across the line of flight, so arrows can fly in a fan
+    const len = Math.hypot(dx, dy) || 1;
+    const [px, py] = [-dy / len, dx / len];
+    dx += px * spread;
+    dy += py * spread;
     const ang = (Math.atan2(dy, dx) * 180) / Math.PI - 90; // arrows are drawn pointing down
     const a = spawn(cls, '', from);
     done(
@@ -156,6 +145,71 @@ export function createFxPlayer(root: HTMLElement) {
         { duration: ms, delay, easing: 'cubic-bezier(.3,.1,.8,.6)', fill: 'backwards' },
       ),
     );
+  };
+  /**
+   * The great bow's arrow: one heavy arrow spinning on its own length as it flies straight and fast,
+   * leaving a white wake and rings of torn air along its path.
+   */
+  const greatShot = (from: DOMRect, to: DOMRect, ms: number) => {
+    const ox = from.left + from.width / 2;
+    const oy = from.top + from.height / 2;
+    const dx = to.left + to.width / 2 - ox;
+    const dy = to.top + to.height / 2 - oy;
+    const dist = Math.hypot(dx, dy);
+    const ang = (Math.atan2(dy, dx) * 180) / Math.PI - 90;
+    // the wake: a streak that grows behind the arrow
+    const wake = spawn('fx-airtrail', '', from);
+    wake.style.height = `${dist}px`;
+    done(
+      wake,
+      wake.animate(
+        [
+          { transform: `translate(-50%,0) rotate(${ang}deg) scaleY(0)`, opacity: 0.9 },
+          { transform: `translate(-50%,0) rotate(${ang}deg) scaleY(1)`, opacity: 0.9, offset: 0.85 },
+          { transform: `translate(-50%,0) rotate(${ang}deg) scaleY(1)`, opacity: 0 },
+        ],
+        { duration: ms + paced(260), easing: 'linear', fill: 'backwards' },
+      ),
+    );
+    // the arrow: the outer box flies, the inner one flips side to side fast so it reads as spinning
+    const a = spawn('fx-great', '<div class="fx-arrow big"></div>', from);
+    const inner = a.firstElementChild as HTMLElement;
+    inner.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(-1)' }], { duration: 70, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+    done(
+      a,
+      a.animate(
+        [
+          { transform: `translate(-50%,-50%) rotate(${ang}deg)`, opacity: 0 },
+          { transform: `translate(-50%,-50%) rotate(${ang}deg)`, opacity: 1, offset: 0.06 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${ang}deg)`, opacity: 1, offset: 0.9 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${ang}deg)`, opacity: 0 },
+        ],
+        { duration: ms / 0.9, easing: 'linear', fill: 'backwards' },
+      ),
+    );
+    // rings of torn air, left behind as the arrow passes
+    const rings = Math.max(3, Math.round(dist / 90));
+    for (let i = 1; i <= rings; i++) {
+      const f = i / (rings + 1);
+      const ring = spawn('fx-airring', '', from, dx * f, dy * f);
+      ring.style.rotate = `${ang}deg`;
+      done(
+        ring,
+        ring.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(.25)', opacity: 0.95 },
+            { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 0 },
+          ],
+          { duration: paced(420), delay: ms * f, easing: 'ease-out', fill: 'backwards' },
+        ),
+      );
+    }
+  };
+  /** Where an arrow lands: a sharp ring and a few chips. */
+  const arrowHit = (r: DOMRect, delay: number, big = false) => {
+    const ring = spawn(`fx-ring hit${big ? ' big' : ''}`, '', r);
+    done(ring, ring.animate([{ transform: 'translate(-50%,-50%) scale(0.3)', opacity: 1 }, { transform: `translate(-50%,-50%) scale(${big ? 2.2 : 1.6})`, opacity: 0 }], { duration: paced(450), delay, easing: 'ease-out', fill: 'backwards' }));
+    if (!reduced) chipBurst(L, r, delay, '210,190,150', big ? 16 : 6);
   };
   /** Blade strokes across a plaque; `kind` colours them. */
   const slashes = (r: DOMRect, angles: number[], kind: string, gap: number, widthScale = 1.1) =>
@@ -175,6 +229,424 @@ export function createFxPlayer(root: HTMLElement) {
         ),
       );
     });
+  /**
+   * A curved sword stroke drawn across a plaque: a soft wide glow with a thin white-hot edge, swept on
+   * from one end to the other. `tint` colours the glow.
+   */
+  let arcN = 0;
+  /**
+   * One straight sword cut across a plaque, drawn from end to end, held, then faded.
+   * `hold` is how long it stays after it starts, so two cuts can stand together as an X.
+   */
+  const cut = (r: DOMRect, d: string, delay: number, hold: number, tint: string, deg = 0, scale = 1.2) => {
+    const size = Math.max(r.width, r.height) * scale;
+    const id = `cut${++arcN}`;
+    const el = spawn(
+      'fx-arc fx-cut',
+      `<svg viewBox="0 0 200 200" width="${size}" height="${size}" style="transform:rotate(${deg}deg)">
+        <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${d.split(/[ ,MQ]+/)[1]}" y1="${d.split(/[ ,MQ]+/)[2]}" x2="${d.split(/[ ,MQ]+/)[5]}" y2="${d.split(/[ ,MQ]+/)[6]}"><stop offset="0" stop-color="rgba(${tint},0)"/><stop offset=".45" stop-color="rgba(${tint},.95)"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+        <path class="glow" d="${d}" stroke="rgba(${tint},.55)" />
+        <path class="edge" d="${d}" stroke="url(#${id})" />
+        <path class="core" d="${d}" />
+      </svg>`,
+      r,
+    );
+    const len = 240;
+    const draw = paced(170);
+    el.querySelectorAll<SVGPathElement>('path').forEach((p) => {
+      p.style.strokeDasharray = `${len}`;
+      p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: draw, delay, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'both' });
+    });
+    const total = hold + paced(260);
+    done(el, el.animate([{ opacity: 1 }, { opacity: 1, offset: hold / total }, { opacity: 0 }], { duration: total, delay, fill: 'both' }));
+  };
+  /**
+   * Two cuts that make an X: the first from top left, then the second from top right once the first is done.
+   * Each cut throws sparks, or blood for the blood sword.
+   */
+  const crossCut = (r: DOMRect, tint: string, away?: number, spray: 'sparks' | 'blood' = 'sparks') => {
+    const gap = paced(240);
+    const hit = (n: number, delay: number) => (spray === 'blood' ? bloodBurst(L, r, n + 8, delay, away) : sparkBurst(L, r, n, delay, away));
+    cut(r, 'M34,30 Q96,92 168,172', 0, gap + paced(320), tint);
+    hit(14, paced(150));
+    cut(r, 'M166,30 Q104,92 32,172', gap, paced(320), tint);
+    hit(18, gap + paced(150));
+    return gap;
+  };
+  /** A spear's thrust: one white line running straight through the plaque along the line of attack. */
+  const thrustLine = (r: DOMRect, deg: number) => cut(r, 'M0,100 Q100,100 200,100', 0, paced(380), '255,255,255', deg, 1.5);
+  /**
+   * The target's guard breaks: a shield pops up, cracks down the middle, and its two halves fly apart
+   * while metal chips scatter.
+   */
+  const shieldBreak = (r: DOMRect, delay: number) => {
+    const s = Math.min(r.width * 0.62, 120);
+    const halves = [
+      ['polygon(0 0, 52% 0, 44% 22%, 56% 40%, 46% 60%, 55% 80%, 48% 100%, 0 100%)', -1],
+      ['polygon(52% 0, 100% 0, 100% 100%, 48% 100%, 55% 80%, 46% 60%, 56% 40%, 44% 22%)', 1],
+    ] as const;
+    const pop = paced(240);
+    const hold = paced(200);
+    halves.forEach(([clip, side]) => {
+      const el = spawn('fx-emblem shield fx-shatter', shieldSvg(), r);
+      el.style.width = `${s}px`;
+      el.style.height = `${s}px`;
+      el.style.clipPath = clip;
+      const total = pop + hold + paced(620);
+      done(
+        el,
+        el.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 },
+            { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: pop / total },
+            { transform: `translate(calc(-50% + ${side * 3}px),-50%) scale(1)`, opacity: 1, offset: (pop + hold) / total, easing: 'cubic-bezier(.3,.6,.6,1)' },
+            { transform: `translate(calc(-50% + ${side * s * 0.9}px),calc(-50% + ${s * 0.7}px)) rotate(${side * 38}deg) scale(.9)`, opacity: 0 },
+          ],
+          { duration: total, delay, fill: 'backwards' },
+        ),
+      );
+    });
+    // the crack itself flashing white just before it splits
+    const crack = spawn('fx-crack-line', '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="52,0 44,22 56,40 46,60 55,80 48,100" /></svg>', r);
+    crack.style.width = `${s}px`;
+    crack.style.height = `${s}px`;
+    done(crack, crack.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: pop + hold + paced(200), delay, fill: 'backwards' }));
+    if (!reduced) {
+      chipBurst(L, r, delay + pop + hold, '200,205,215', 16);
+      sparkBurst(L, r, 14, delay + pop + hold);
+    }
+  };
+  /**
+   * A band of raiders hurls its weapons: axes, a broadsword and a spear come spinning in from all sides
+   * trailing ghost images, bite into the plaque with sparks and a crack, quiver, then tumble off.
+   */
+  const thrownWeapons = (r: DOMRect, delay: number) => {
+    const kinds: [() => string, number, number][] = [
+      [axeSvg, 0.62, 90 / 170],
+      [daoSvg, 0.7, 44 / 170],
+      [axeSvg, 0.62, 90 / 170],
+      [spearSvg, 0.78, 30 / 180],
+    ];
+    const base = Math.max(150, Math.min(r.height, 250)) * 0.5; // half size: they read as thrown weapons, not giant ones
+    kinds.forEach(([art, size, aspect], i) => {
+      const from = (i / kinds.length) * Math.PI * 2 + Math.random() * 0.8 - 2.2;
+      const dist = 280 + Math.random() * 80;
+      const sx = Math.cos(from) * dist;
+      const sy = Math.sin(from) * dist;
+      // where it lands: spread over the plaque; the head bites in, so the centre sits back along the flight
+      const ex = (Math.random() - 0.5) * r.width * 0.5;
+      const ey = (Math.random() - 0.5) * r.height * 0.4;
+      const h = Math.round(size * base);
+      const w = Math.round(h * aspect);
+      const spins = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.floor(Math.random() * 2) * 180);
+      const dir = Math.atan2(-sy, -sx);
+      const land = (dir * 180) / Math.PI + 90; // head first, pointing along its flight
+      const back = h * 0.32;
+      const lx = ex - Math.cos(dir) * back;
+      const ly = ey - Math.sin(dir) * back;
+      const t = delay + i * paced(120);
+      const fly = paced(560);
+      const at = (x: number, y: number, deg: number, s = 1) => `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${deg}deg) scale(${s})`;
+      const flight = [
+        { transform: at(sx, sy, land - spins, 0.85), opacity: 0 },
+        { transform: at(sx * 0.82, sy * 0.82, land - spins * 0.82, 0.9), opacity: 1, offset: 0.15 },
+        { transform: at(lx, ly, land, 1), opacity: 1 },
+      ];
+      // two fading ghosts follow the weapon in, a trail of its spin
+      [0.4, 0.2].forEach((alpha, g) => {
+        const ghost = spawn('fx-thrown ghost', art(), r);
+        Object.assign(ghost.style, { width: `${w}px`, height: `${h}px` });
+        done(ghost, ghost.animate(flight.map((k, j) => ({ ...k, opacity: j ? alpha : 0 })), { duration: fly, delay: t + (g + 1) * paced(28), easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'backwards' }));
+      });
+      const el = spawn('fx-thrown', art(), r);
+      Object.assign(el.style, { width: `${w}px`, height: `${h}px` });
+      const hold = paced(900);
+      done(
+        el,
+        el.animate(
+          [
+            ...flight.map((k) => ({ ...k, offset: k.offset === undefined ? undefined : (k.offset * fly) / (fly + hold) })).slice(0, 2),
+            { transform: at(lx, ly, land, 1), opacity: 1, offset: fly / (fly + hold) },
+            // the weapon quivers where it stuck
+            { transform: at(lx, ly, land + 7, 1), opacity: 1, offset: (fly + hold * 0.08) / (fly + hold) },
+            { transform: at(lx, ly, land - 5, 1), opacity: 1, offset: (fly + hold * 0.16) / (fly + hold) },
+            { transform: at(lx, ly, land + 3, 1), opacity: 1, offset: (fly + hold * 0.24) / (fly + hold) },
+            { transform: at(lx, ly, land, 1), opacity: 1, offset: (fly + hold * 0.6) / (fly + hold) },
+            // then works loose and tumbles down
+            { transform: at(lx - Math.cos(dir) * 12, ly + 70, land + (spins > 0 ? 50 : -50), 0.95), opacity: 0 },
+          ],
+          { duration: fly + hold, delay: t, easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'backwards' },
+        ),
+      );
+      // a crack where the head bit in, and sparks thrown back the way it came
+      const crack = spawn('fx-crack', crackSvg(), r, ex, ey);
+      crack.style.transform = `translate(-50%,-50%) rotate(${Math.random() * 360}deg)`;
+      done(crack, crack.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: hold, delay: t + fly, fill: 'backwards' }));
+      const hit = new DOMRect(r.left + r.width / 2 + ex - 20, r.top + r.height / 2 + ey - 20, 40, 40);
+      sparkBurst(L, hit, 14, t + fly, dir + Math.PI);
+    });
+  };
+  /** A painted shape that drops onto a plaque, holds, and fades. */
+  const emblem = (r: DOMRect, html: string, cls: string, delay = 0, ms = 900) => {
+    const el = spawn(`fx-emblem ${cls}`, html, r);
+    done(
+      el,
+      el.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(1.9)', opacity: 0, easing: 'cubic-bezier(.3,1.3,.5,1)' },
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.3 },
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.75 },
+          { transform: 'translate(-50%,-50%) scale(1.06)', opacity: 0 },
+        ],
+        { duration: paced(ms), delay, fill: 'backwards' },
+      ),
+    );
+    return el;
+  };
+  /** Two swords swinging in to cross over a plaque, striking sparks where they meet. */
+  const crossSwords = (r: DOMRect, delay: number) => {
+    // two Chinese broadswords swing in from either side and lock blade on blade, a third of the way down from
+    // the tips; each turns about that point, which sits a little above the plaque's middle
+    const h = Math.min(r.height * 0.95, 210);
+    const pivot = 30; // % from the top of the sword: on the blade, well above the guard (at 70%)
+    for (const side of [-1, 1]) {
+      const el = spawn('fx-sword', jianSvg(), r, 0, -r.height * 0.06);
+      el.style.height = `${h}px`;
+      el.style.width = `${(h * 20) / 200}px`;
+      // the tassel keeps swinging as the sword moves, and settles while the blades are locked
+      el.querySelector<SVGGElement>('.jian-tassel')?.animate(
+        [
+          { transform: `rotate(${side * 34}deg)` },
+          { transform: `rotate(${side * -22}deg)`, offset: 0.35 },
+          { transform: `rotate(${side * 14}deg)`, offset: 0.55 },
+          { transform: `rotate(${side * -8}deg)`, offset: 0.75 },
+          { transform: `rotate(${side * 5}deg)` },
+        ],
+        { duration: paced(1100), delay, easing: 'ease-in-out', fill: 'both' },
+      );
+      el.style.transformOrigin = `50% ${pivot}%`;
+      // mirror one so both edges face the middle
+      const m = side < 0 ? ' scaleX(-1)' : '';
+      const at = (x: number, deg: number) => `translate(calc(-50% + ${x}px), -${pivot}%) rotate(${deg}deg)${m}`;
+      done(
+        el,
+        el.animate(
+          [
+            { transform: at(side * 110, side * 85), opacity: 0 },
+            { transform: at(0, side * 34), opacity: 1, offset: 0.3, easing: 'ease-out' },
+            { transform: at(side * -5, side * 30), opacity: 1, offset: 0.4 },
+            { transform: at(0, side * 32), opacity: 1, offset: 0.8 },
+            { transform: at(0, side * 32), opacity: 0 },
+          ],
+          { duration: paced(1100), delay, easing: 'ease-in', fill: 'backwards' },
+        ),
+      );
+    }
+    // sparks where the blades meet
+    const meet = new DOMRect(r.x, r.y - r.height * 0.06, r.width, r.height);
+    hitSparks(meet, 30, delay + paced(320), undefined, 0.8);
+    setTimeout(() => glow0(meet), delay + paced(320));
+  };
+  const glow0 = (r: DOMRect) => {
+    const fl = spawn('fx-flash white', '', r, 0, -r.height * 0.12);
+    fl.style.width = `${r.width * 0.7}px`;
+    fl.style.height = `${r.width * 0.7}px`;
+    done(fl, fl.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.15 }, { opacity: 0 }], { duration: paced(420) }));
+  };
+  /** Gold chains wrapping a plaque in a cross. */
+  const chains = (r: DOMRect, delay: number) => {
+    const len = Math.hypot(r.width, r.height) * 1.02;
+    [-1, 1].forEach((side, i) => {
+      const deg = (Math.atan2(r.height, r.width) * 180) / Math.PI * side;
+      const el = spawn('fx-chain', chainSvg(Math.round(len / 15)), r);
+      el.style.width = `${len}px`;
+      done(
+        el,
+        el.animate(
+          [
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(0)`, opacity: 1 },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.25, easing: 'ease-out' },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.85 },
+            { transform: `translate(-50%,-50%) rotate(${deg}deg) scaleX(1)`, opacity: 0 },
+          ],
+          { duration: paced(1300), delay: delay + i * paced(120), fill: 'backwards' },
+        ),
+      );
+    });
+  };
+  /**
+   * An alliance: a red hand flies from the one who offers it to the target, where the target's own hand is
+   * already held out waiting; they meet, grip in a real handshake and shake twice.
+   * Without an offering player the target's plaque just shows the handshake.
+   */
+  const clasp = (to: DOMRect, from: DOMRect | null, delay: number) => {
+    // sized from the plaque's height as well as its width: plaques on the board are short and wide
+    const w = Math.min(to.height * 0.55, to.width * 0.42, 90);
+    const h = (w * 90) / 120;
+    const fly = from ? paced(700) : 0;
+    // the offered hand arrives on the side it comes from, so it faces the waiting hand
+    const fromRight = !!from && from.left + from.width / 2 > to.left + to.width / 2;
+    const s = fromRight ? -1 : 1; // which way the offered hand points
+    const gapX = w * 0.42;
+    const dy = to.height * 0.04;
+    const size = (el: HTMLElement, ww: number, hh: number) => {
+      el.style.width = `${ww}px`;
+      el.style.height = `${hh}px`;
+    };
+    const flip = (k: number) => (k < 0 ? ' scaleX(-1)' : '');
+    // the target's hand, held out and waiting
+    const wait = spawn('fx-emblem shake', shakeHandSvg('palm'), to, s * gapX, dy);
+    size(wait, w, h);
+    const waitEnd = fly + paced(60);
+    done(
+      wait,
+      wait.animate(
+        [
+          { transform: `translate(-50%,-50%) scale(.6)${flip(-s)}`, opacity: 0 },
+          { transform: `translate(-50%,-50%) scale(1)${flip(-s)}`, opacity: 1, offset: 0.25 },
+          { transform: `translate(-50%,calc(-50% - 3px)) scale(1)${flip(-s)}`, opacity: 1, offset: 0.6 },
+          { transform: `translate(-50%,-50%) scale(1)${flip(-s)}`, opacity: 1, offset: 0.9 },
+          { transform: `translate(calc(-50% - ${s * gapX * 0.55}px),-50%) scale(1)${flip(-s)}`, opacity: 1 },
+        ],
+        { duration: Math.max(waitEnd, paced(300)), delay, fill: 'backwards' },
+      ),
+    );
+    // the offered hand flying over from the other player
+    if (from) {
+      const hand = spawn('fx-emblem shake', shakeHandSvg('back'), from);
+      size(hand, w, h);
+      const ex = to.left + to.width / 2 + s * -gapX - (from.left + from.width / 2);
+      const ey = to.top + to.height / 2 + dy - (from.top + from.height / 2);
+      done(
+        hand,
+        hand.animate(
+          [
+            { transform: `translate(-50%,-50%) scale(.7)${flip(s)}`, opacity: 0 },
+            { transform: `translate(-50%,-50%) scale(1)${flip(s)}`, opacity: 1, offset: 0.15 },
+            { transform: `translate(calc(-50% + ${ex * 0.55}px), calc(-50% + ${ey * 0.55 - 26}px)) scale(1.05)${flip(s)}`, opacity: 1, offset: 0.6 },
+            { transform: `translate(calc(-50% + ${ex}px), calc(-50% + ${ey}px)) scale(1)${flip(s)}`, opacity: 1, offset: 0.9 },
+            { transform: `translate(calc(-50% + ${ex + s * gapX * 0.55}px), calc(-50% + ${ey}px)) scale(1)${flip(s)}`, opacity: 1 },
+          ],
+          { duration: waitEnd, delay, easing: 'ease-in-out', fill: 'backwards' },
+        ),
+      );
+    }
+    // the grip: one handshake picture takes the place of both hands, then shakes twice
+    const cw = w * 1.9;
+    const grip = spawn('fx-emblem shake', handshakeSvg(), to, 0, dy);
+    size(grip, cw, (cw * 140) / 240);
+    const g = (y: number, k = 1) => `translate(-50%,calc(-50% + ${y}px)) scale(${k})${flip(s)}`;
+    const ms = paced(1100);
+    done(
+      grip,
+      grip.animate(
+        [
+          { transform: g(0, 0.92), opacity: 0 },
+          { transform: g(0, 1.04), opacity: 1, offset: 0.08 },
+          { transform: g(0), opacity: 1, offset: 0.12 },
+          { transform: g(-9), opacity: 1, offset: 0.2 },
+          { transform: g(7), opacity: 1, offset: 0.34 },
+          { transform: g(-7), opacity: 1, offset: 0.48 },
+          { transform: g(5), opacity: 1, offset: 0.62 },
+          { transform: g(0), opacity: 1, offset: 0.85 },
+          { transform: g(0), opacity: 0 },
+        ],
+        { duration: ms, delay: delay + waitEnd - paced(110), easing: 'ease-in-out', fill: 'backwards' },
+      ),
+    );
+    setTimeout(() => glow0(to), delay + waitEnd);
+    return waitEnd + ms;
+  };
+  /** The red seal pressed onto a fallen general's plaque. */
+  /**
+   * A general falls: cracks run out across the box from one point with chips flying off, a pale ghost of
+   * the portrait rises out of it trailing wisps, and a red "สิ้นชีพ" seal slams down. Until the seal lands
+   * the box keeps its colour (the board has already drawn it as fallen): at that moment it turns grey with
+   * the same cracks and seal left on it. Returns how long it runs.
+   */
+  const fall = (pid: string, r: DOMRect): number => {
+    const hold = document.createElement('style');
+    hold.textContent = `.player[data-pid="${CSS.escape(pid)}"] .death { visibility: hidden; }`;
+    document.head.appendChild(hold);
+    const crackT = paced(520);
+    const soulT = paced(380);
+    const sealAt = paced(1350);
+    // the cracks, drawn over the box in step
+    const ck = spawn('fx-cracks', cracksSvg(pid), r);
+    Object.assign(ck.style, { width: `${r.width}px`, height: `${r.height}px` });
+    ck.style.setProperty('--grow', `${crackT}ms`);
+    done(ck, ck.animate([{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: sealAt + paced(120) }));
+    const svg = ck.querySelector<SVGElement>('svg')!;
+    const ix = r.left + (Number(svg.dataset.cx) / 100) * r.width;
+    const iy = r.top + (Number(svg.dataset.cy) / 100) * r.height;
+    const impact = new DOMRect(ix - 20, iy - 20, 40, 40);
+    shake(pid, 10);
+    chipBurst(L, impact, paced(60), '205,175,115', 22);
+    dustBurst(L, impact, paced(60), '120,110,100', 12);
+    // the soul: a pale copy of the portrait drifts up out of the frame, swaying, and fades
+    const img = panel(pid)?.querySelector<HTMLImageElement>('.p-portrait img');
+    const pr = panel(pid)?.querySelector('.p-portrait')?.getBoundingClientRect();
+    if (img && pr) {
+      const ghost = spawn('fx-ghost', `<img src="${esc(img.currentSrc || img.src)}" alt="">`, pr);
+      Object.assign(ghost.style, { width: `${pr.width}px`, height: `${pr.height}px` });
+      const up = Math.max(60, r.height * 0.8);
+      done(
+        ghost,
+        ghost.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+            { transform: 'translate(-50%,-56%) scale(1.02)', opacity: 0.7, offset: 0.18 },
+            { transform: `translate(calc(-50% - 6px), calc(-50% - ${up * 0.5}px)) scale(1.06)`, opacity: 0.5, offset: 0.55 },
+            { transform: `translate(calc(-50% + 5px), calc(-50% - ${up}px)) scale(1.1)`, opacity: 0 },
+          ],
+          { duration: paced(1700), delay: soulT, easing: 'ease-out', fill: 'backwards' },
+        ),
+      );
+      // wisps curling up beside it
+      for (let i = 0; i < 7; i++) {
+        const w = spawn('fx-wisp', '', pr, (Math.random() - 0.5) * pr.width * 0.8, pr.height * (0.1 + Math.random() * 0.3));
+        const s = 8 + Math.random() * 10;
+        Object.assign(w.style, { width: `${s}px`, height: `${s * 1.6}px` });
+        const sway = (Math.random() - 0.5) * 40;
+        done(
+          w,
+          w.animate(
+            [
+              { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
+              { transform: `translate(calc(-50% + ${sway * 0.4}px), calc(-50% - 20px)) scale(1)`, opacity: 0.85, offset: 0.25 },
+              { transform: `translate(calc(-50% + ${sway}px), calc(-50% - ${up * 0.9 + Math.random() * 30}px)) scale(.4)`, opacity: 0 },
+            ],
+            { duration: paced(1200 + Math.random() * 600), delay: soulT + paced(i * 110), easing: 'ease-out', fill: 'backwards' },
+          ),
+        );
+      }
+    }
+    // the seal slams down; the box drains to grey as it lands
+    // the same size and place as the seal the box keeps, so the stamp turns into it
+    const keep = panel(pid)?.querySelector<HTMLElement>('.dead-seal');
+    const kr = keep?.getBoundingClientRect();
+    const st = spawn('fx-dead-seal', '<b>สิ้นชีพ</b>', kr && kr.width ? kr : r);
+    if (keep) st.style.setProperty('--fs', getComputedStyle(keep).fontSize);
+    done(
+      st,
+      st.animate(
+        [
+          { transform: 'translate(-50%,-50%) rotate(-16deg) scale(2.8)', opacity: 0, easing: 'cubic-bezier(.5,0,.75,0)' },
+          { transform: 'translate(-50%,-50%) rotate(-10deg) scale(0.94)', opacity: 1, offset: 0.55 },
+          { transform: 'translate(-50%,-50%) rotate(-10deg) scale(1)', opacity: 1, offset: 0.7 },
+          { transform: 'translate(-50%,-50%) rotate(-10deg) scale(1)', opacity: 0 },
+        ],
+        { duration: paced(560), delay: sealAt - paced(300), fill: 'backwards' },
+      ),
+    );
+    window.setTimeout(() => {
+      hold.remove();
+      shake(pid, 5);
+      dustBurst(L, r, 0, '140,130,120', 14);
+    }, sealAt);
+    window.setTimeout(() => hold.remove(), sealAt + 4000); // never leave the box hidden
+    return sealAt + paced(400);
+  };
   /** A badge with the gear's picture and a few words, over a plaque. */
   const gearTag = (r: DOMRect, def: string, label: string, cls: string, ms: number) => {
     const el = spawn(`fx-pill fx-gear-tag ${cls}`, `${gearArt(def)}<span>${esc(label)}</span>`, r, 0, -r.height / 2);
@@ -212,32 +684,42 @@ export function createFxPlayer(root: HTMLElement) {
       case 'barbarian': {
         livingPanels(e.from).forEach((p, i) => {
           const r = p.getBoundingClientRect();
-          burst(r, ['🪓', '🗡️', '💢'], 5, at + i * paced(80), 60);
-          setTimeout(() => shake(p.dataset.pid!, 7), at + i * paced(80) + paced(200));
+          if (reduced) shake(p.dataset.pid!, 5);
+          else {
+            thrownWeapons(r, at + i * paced(80));
+            dustBurst(L, r, at + i * paced(80) + paced(560), '150,120,85', 10);
+          }
+          setTimeout(() => shake(p.dataset.pid!, 7), at + i * paced(80) + paced(560));
         });
-        return at + paced(1200);
+        return at + paced(1500);
       }
       case 'feast':
         livingPanels().forEach((p, i) => {
-          burst(p.getBoundingClientRect(), ['🍖', '🍶', '🥟', '✨'], 6, at + i * paced(60), 55);
+          if (!reduced) petalRain(L, p.getBoundingClientRect(), paced(900), at + i * paced(60));
           setTimeout(() => glow(p.dataset.pid!, 'rgba(90,200,120,0.8)'), at + i * paced(60));
         });
         return at + paced(1100);
       case 'supply':
-        burst(to, ['🌾', '📦', '🌾'], 6, at, 60);
-        return at + paced(900);
-      case 'sabotage':
-        burst(to, ['🔥', '🔥', '💨'], 8, at, 50);
-        stamp(to, '🔥', at);
-        setTimeout(() => shake(e.to, 6), at + paced(200));
+        if (!reduced) grainRain(L, to, paced(800), at);
+        glow(e.to, 'rgba(240,205,110,0.8)');
         return at + paced(1000);
+      case 'sabotage':
+        if (reduced) glow(e.to, 'rgba(255,110,20,.8)');
+        else {
+fireBurst(L, to, paced(1100), at);
+          setTimeout(() => panel(e.to)?.animate([{ boxShadow: '0 0 0 0 rgba(255,120,30,0)' }, { boxShadow: 'inset 0 -30px 40px -10px rgba(255,110,20,.75), 0 0 26px 6px rgba(255,90,20,.6)', offset: 0.25 }, { boxShadow: 'inset 0 -24px 34px -10px rgba(255,140,40,.55), 0 0 18px 4px rgba(255,90,20,.45)', offset: 0.7 }, { boxShadow: '0 0 0 0 rgba(255,120,30,0)' }], { duration: paced(1400) }), at);
+        }
+        setTimeout(() => shake(e.to, 6), at + paced(200));
+        return at + paced(1200);
       case 'raid': {
         // an empty hand reaches out from the raider to the target (the card comes back with it as a 'steal' effect)
         if (!from) {
-          stamp(to, '✋', at, 700);
+          emblem(to, raidHandSvg('grip'), 'hand raid', at, 700);
           return at + paced(800);
         }
-        const el = spawn('fx-steal reach', '<span class="fs-hand">✋</span>', from);
+        const el = spawn('fx-steal reach', raidHand, from);
+        // open while it reaches, snaps shut on the target
+        handPoses(el, [[0, 'open'], [0.74, 'open'], [0.78, 'grip'], [1, 'grip']], paced(850), at);
         const dx = to.left + to.width / 2 - (from.left + from.width / 2);
         const dy = to.top + to.height / 2 - (from.top + from.height / 2);
         done(
@@ -246,8 +728,9 @@ export function createFxPlayer(root: HTMLElement) {
             [
               { transform: 'translate(-50%,-50%) scale(0.6)', opacity: 0 },
               { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.15 },
-              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1)`, opacity: 1, offset: 0.75 },
-              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.85)`, opacity: 1, offset: 0.9 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.15)`, opacity: 1, offset: 0.74 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.88)`, opacity: 1, offset: 0.82 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.95)`, opacity: 1, offset: 0.9 },
               { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.85)`, opacity: 0 },
             ],
             { duration: paced(850), delay: at, easing: 'ease-in-out', fill: 'backwards' },
@@ -257,24 +740,35 @@ export function createFxPlayer(root: HTMLElement) {
         return at + paced(900);
       }
       case 'duel': {
-        stamp(to, '⚔️', at);
-        if (from) stamp(from, '⚔️', at);
-        burst(to, ['💥', '✨'], 6, at + paced(250), 45);
-        return at + paced(1000);
+        if (reduced) {
+          glow(e.to, 'rgba(255,214,140,.8)');
+          if (e.from) glow(e.from, 'rgba(255,214,140,.8)');
+          return at + paced(600);
+        }
+        crossSwords(to, at);
+        if (from) crossSwords(from, at + paced(150));
+        return at + paced(1150);
       }
       case 'alliance':
-        stamp(to, '🤝', at);
-        glow(e.to, 'rgba(111,182,255,0.8)');
-        if (e.from) glow(e.from, 'rgba(111,182,255,0.8)');
-        return at + paced(900);
+        if (reduced) {
+          glow(e.to, 'rgba(255,200,110,0.8)');
+          return at + paced(600);
+        } else {
+          const len = clasp(to, from, at);
+          const meet = at + len - paced(1100);
+          motes(L, to, paced(800), meet, '255,214,140');
+          setTimeout(() => glow(e.to, 'rgba(255,200,110,0.8)'), meet);
+          return at + len;
+        }
       case 'lightning':
-        stamp(to, '⛈️', at, 1100);
+        dustBurst(L, to, at, '70,72,96', 10);
         bolt(to, at + paced(250));
         return at + paced(1100);
       case 'confine':
-        stamp(to, '🔒', at, 1000);
-        burst(to, ['⛓️', '⛓️'], 4, at + paced(150), 45);
-        return at + paced(1000);
+        if (reduced) glow(e.to, 'rgba(217,180,74,.8)');
+        else chains(to, at);
+        setTimeout(() => shake(e.to, 4), at + paced(330));
+        return at + paced(1100);
       default:
         return at;
     }
@@ -294,9 +788,11 @@ export function createFxPlayer(root: HTMLElement) {
     v.load();
     return v;
   };
-  if (!reduced) {
-    for (const g of Object.values(VIDEO_GENERALS)) {
-      const src = g.attack;
+  /** Loads the special-attack clips of the generals in this game (only those), so they start at once. */
+  const warmUp = (generals: (string | undefined)[]) => {
+    if (reduced) return;
+    for (const key of generals) {
+      const src = key ? VIDEO_GENERALS[key]?.attack : undefined;
       if (!src || warm.has(src)) continue;
       warm.set(src, { url: src, idle: makeVideo(src) });
       fetch(src)
@@ -307,7 +803,7 @@ export function createFxPlayer(root: HTMLElement) {
         })
         .catch(() => {});
     }
-  }
+  };
   /** A ready-to-play element for this clip (the warm one, or a fresh one from memory if it is busy). */
   const clip = (src: string): HTMLVideoElement => {
     const w = warm.get(src);
@@ -365,16 +861,35 @@ export function createFxPlayer(root: HTMLElement) {
     return ms + paced(150);
   };
 
+  /** Steps of the raider's hand: which pose shows at each point (opacity of the open and gripping hands). */
+  const handPoses = (el: HTMLElement, steps: [number, 'open' | 'grip'][], ms: number, delay = 0) => {
+    const open = el.querySelector<HTMLElement>('.rh-open');
+    const grip = el.querySelector<HTMLElement>('.rh-grip');
+    const frames = (want: 'open' | 'grip') => steps.map(([offset, pose]) => ({ offset, opacity: pose === want ? 1 : 0 }));
+    open?.animate(frames('open'), { duration: ms, delay, fill: 'both', easing: 'steps(1, end)' });
+    grip?.animate(frames('grip'), { duration: ms, delay, fill: 'both', easing: 'steps(1, end)' });
+  };
+  const raidHand = `<span class="fs-hand"><i class="rh-open">${raidHandSvg('open')}</i><i class="rh-grip">${raidHandSvg('grip')}</i></span>`;
   /** Raid: the hand grips a face-down card at the target and carries it back to the raider. */
   function steal(e: Fx): number {
     const from = rectOf(e.from);
     const to = rectOf(e.to);
     sfx('draw');
     if (!from || !to) return 0;
-    const el = spawn('fx-steal', '<span class="fs-card"></span><span class="fs-hand">✋</span>', from);
+    const el = spawn('fx-steal', `<span class="fs-card"></span>${raidHand}`, from);
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
     const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const ms = paced(1150);
+    const ms = paced(1250);
+    // the fist holds the card all the way back, then opens over the raider and lets it drop
+    handPoses(el, [[0, 'grip'], [0.8, 'grip'], [0.82, 'open'], [1, 'open']], ms);
+    el.querySelector<HTMLElement>('.fs-card')?.animate(
+      [
+        { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+        { transform: 'translateY(0) rotate(0deg)', opacity: 1, offset: 0.82 },
+        { transform: 'translateY(34px) rotate(8deg)', opacity: 0 },
+      ],
+      { duration: ms, easing: 'ease-in', fill: 'both' },
+    );
     done(
       el,
       el.animate(
@@ -383,8 +898,9 @@ export function createFxPlayer(root: HTMLElement) {
           { transform: 'translate(-50%,-40%) scale(1.05) rotate(-4deg)', opacity: 1, offset: 0.18 },
           { transform: 'translate(-50%,-60%) scale(1.1) rotate(3deg)', opacity: 1, offset: 0.32 },
           { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 30}px)) scale(1.1) rotate(-6deg)`, opacity: 1, offset: 0.62 },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.9) rotate(0deg)`, opacity: 1, offset: 0.9 },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7) rotate(0deg)`, opacity: 0 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.95) rotate(0deg)`, opacity: 1, offset: 0.8 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% - 10px + ${dy}px)) scale(1) rotate(0deg)`, opacity: 1, offset: 0.9 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% - 16px + ${dy}px)) scale(0.9) rotate(0deg)`, opacity: 0 },
         ],
         { duration: ms, easing: 'ease-in-out' },
       ),
@@ -409,7 +925,10 @@ export function createFxPlayer(root: HTMLElement) {
     const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify', move: 'ask' };
     // a weapon or armor at work has its own sound; everything else the usual one
     const gearMode = e.kind === 'strike' ? 'strike' : e.kind === 'guard' ? 'guard' : e.kind === 'gear' ? (e.label?.startsWith('สวม') ? 'equip' : ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '') ? 'guard' : 'strike') : null;
-    if (!(gearMode && e.gear && gearSfx(e.gear, gearMode))) sfx(e.kind === 'judge' ? (e.good ? 'judgeGood' : 'judgeBad') : e.kind === 'gear' ? 'click' : sound[e.kind]);
+    // a judgment that goes wrong sounds like what it brings: the lightning strikes, the chains close
+    const judged: Sfx = e.good ? 'judgeGood' : e.label === 'ฟ้าผ่า' ? 'lightning' : e.label === 'กักบริเวณ' ? 'confine' : 'judgeBad';
+    if (!(gearMode && e.gear && gearSfx(e.gear, gearMode)))
+      sfx(e.kind === 'judge' ? judged : e.kind === 'gear' ? 'click' : e.kind === 'tactic' ? tacticSfx(e.tactic) : sound[e.kind]);
     if (!to) return 0;
     const from = e.from && e.from !== e.to ? rectOf(e.from) : null;
     const travel = (html: string, cls: string, ms: number) => {
@@ -432,35 +951,56 @@ export function createFxPlayer(root: HTMLElement) {
       case 'strike': {
         const style = gearStyle(e.gear);
         const fly = paced(style === 'bow' ? 520 : 380);
-        if (from && style === 'bow') shoot(from, to, fly, 0, 'fx-arrow fx-shot');
-        else if (from && style === 'repeater') [0, 1, 2].forEach((i) => shoot(from, to, paced(300), i * paced(90), 'fx-arrow fx-bolt-small', 40));
-        else if (from) travel(e.gear ? gearArt(e.gear, 'flying') : '⚔️', 'fx-icon', fly);
-        const land = from ? (style === 'repeater' ? paced(480) : fly) : 0;
+        // bows: the repeater looses two bolts one after the other, the great bow one spinning arrow,
+        // the veil bow three arrows at once in a fan
+        const gap = paced(260);
+        const great = e.gear === 'greatBow';
+        if (from && style === 'repeater') [0, 1].forEach((i) => shoot(from, to, paced(300), i * gap, 'fx-arrow fx-bolt-small', 14));
+        else if (from && style === 'bow' && great) greatShot(from, to, paced(380));
+        else if (from && style === 'bow') [-1, 0, 1].forEach((k) => shoot(from, to, fly, 0, 'fx-arrow fx-shot', 0, k * 60));
+        else if (from && e.gear) travel(gearArt(e.gear, 'flying'), 'fx-icon', fly);
+        else if (from) shoot(from, to, fly, 0, 'fx-qi');
+        const land = from ? (style === 'repeater' ? paced(300) : style === 'bow' && great ? paced(380) : fly) : 0;
         setTimeout(() => {
+          const away = from ? Math.atan2(to.top - from.top, to.left - from.left) : undefined;
           switch (style) {
-            case 'bow':
-            case 'repeater': {
-              // the arrow sticks: a sharp ring of dust, no blade strokes
-              const ring = spawn('fx-ring hit', '', to);
-              done(ring, ring.animate([{ transform: 'translate(-50%,-50%) scale(0.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }], { duration: paced(450), easing: 'ease-out' }));
+            case 'repeater':
+              // each bolt sticks in turn
+              arrowHit(to, 0);
+              arrowHit(to, gap);
               break;
-            }
+            case 'bow':
+              if (great) {
+                arrowHit(to, 0, true);
+                if (!reduced) sparkBurst(L, to, 20, 0, away);
+              } else arrowHit(to, 0);
+              break;
             case 'polearm': {
-              // one long thrust along the line of attack
+              // one white line straight through, along the line of attack; the armour-piercer also breaks the guard
               const deg = from ? (Math.atan2(to.top - from.top, to.left - from.left) * 180) / Math.PI : 0;
-              slashes(to, [deg], 'thrust', 0, 1.5);
+              if (reduced) slashes(to, [deg], 'thrust', 0, 1.5);
+              else {
+                thrustLine(to, deg);
+                sparkBurst(L, to, 16, paced(120), away);
+              }
+              if (e.gear === 'piercer') shieldBreak(to, paced(60));
               break;
             }
             case 'thunder':
-              slashes(to, [-28, 24], 'thunder', paced(140));
-              if (!reduced) bolt(to, paced(120));
+              if (reduced) slashes(to, [-28, 24], 'thunder', paced(140));
+              else {
+                crossCut(to, '255,214,60', away);
+                bolt(to, paced(300), 'gold');
+              }
               break;
             case 'blood':
-              slashes(to, [-28, 24, 0], 'blood', paced(110));
+              if (reduced) slashes(to, [-28, 24, 0], 'blood', paced(110));
+              else crossCut(to, '225,30,40', away, 'blood');
               glow(e.to, 'rgba(200,30,40,0.85)');
               break;
             default:
-              slashes(to, [-28, 24], style === 'blade' ? 'steel' : '', paced(140));
+              if (reduced) slashes(to, [-28, 24], 'steel', paced(140));
+              else crossCut(to, '255,255,255', away);
           }
           if (e.gear) gearTag(to, e.gear, gearName(e.gear), 'weapon', paced(900));
           shake(e.to, style === 'polearm' ? 13 : 10);
@@ -469,7 +1009,7 @@ export function createFxPlayer(root: HTMLElement) {
       }
       case 'guard': {
         const style = gearStyle(e.gear);
-        const el = spawn('fx-icon fx-big', e.gear ? gearArt(e.gear, `big ${style ?? ''}`) : '🛡️', to);
+        const el = spawn(e.gear ? 'fx-icon fx-big' : 'fx-emblem shield', e.gear ? gearArt(e.gear, `big ${style ?? ''}`) : shieldSvg(), to);
         done(
           el,
           el.animate(
@@ -484,7 +1024,12 @@ export function createFxPlayer(root: HTMLElement) {
         );
         const ring = spawn(`fx-ring ${style ?? ''}`, '', to);
         done(ring, ring.animate([{ transform: 'translate(-50%,-50%) scale(0.4)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }], { duration: paced(700), easing: 'ease-out' }));
-        if (style === 'iron' || style === 'leather' || style === 'rattan') burst(to, [style === 'iron' ? '✨' : style === 'rattan' ? '🍂' : '💨'], 6, paced(150), 60);
+        if (!reduced) {
+          if (style === 'iron') hitSparks(to, 22, paced(150), undefined, 0.8);
+          else if (style === 'rattan') chipBurst(L, to, paced(150));
+          else if (style === 'leather') dustBurst(L, to, paced(150), '140,100,70', 12);
+          else sparkBurst(L, to, 14, paced(150));
+        }
         if (e.gear) gearTag(to, e.gear, e.label ?? `${gearName(e.gear)} ช่วยรับ`, 'armor', paced(1000));
         glow(e.to, style === 'iron' ? 'rgba(200,215,235,0.9)' : style === 'leather' ? 'rgba(170,110,60,0.85)' : style === 'rattan' ? 'rgba(170,190,90,0.85)' : 'rgba(217,180,74,0.8)');
         return paced(e.gear ? 950 : 800);
@@ -512,12 +1057,11 @@ export function createFxPlayer(root: HTMLElement) {
         glow(e.to, 'rgba(90,200,120,0.8)');
         return paced(500);
       case 'die': {
-        const el = spawn('fx-icon fx-big', '💀', to);
-        done(el, el.animate([{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: paced(1200) }));
-        return paced(900);
+        if (reduced) return 0; // the box simply shows its cracks and seal
+        return fall(e.to!, to);
       }
       case 'tactic': {
-        const label = `🎴 ${e.label ?? ''}`;
+        const label = esc(e.label ?? '');
         if (reduced) {
           const el = spawn('fx-pill', label, to, 0, -to.height / 2);
           done(el, el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: paced(1000) }));
@@ -533,23 +1077,36 @@ export function createFxPlayer(root: HTMLElement) {
       }
       case 'move': {
         // a delayed card (lightning) leaves one player for the next: the whole table is told
-        if (from) travel('⚡', 'fx-icon fx-big', paced(900));
-        announce(`⚡ <b>${esc(e.label ?? '')}</b> ย้ายจาก ${nameOf(e.from)} ไปหา ${nameOf(e.to)}`, 'warn', paced(2400));
+        if (from) travel(boltSvg('fx-bolt-fly'), 'fx-icon', paced(900));
+        announce(`${boltSvg()} <b>${esc(e.label ?? '')}</b> ย้ายจาก ${nameOf(e.from)} ไปหา ${nameOf(e.to)}`, 'warn', paced(2400));
         setTimeout(() => {
-          stamp(to, '⛈️', 0, 1000);
+          if (!reduced) bolt(to);
           glow(e.to, 'rgba(255,214,59,0.85)');
         }, from ? paced(900) : 0);
         return paced(1900);
       }
       case 'nullify': {
-        const el = spawn('fx-icon fx-big', '🚫', to);
-        done(el, el.animate([{ transform: 'translate(-50%,-50%) scale(2.2) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: paced(900) }));
-        return paced(600);
+        const el = spawn('fx-emblem sigil', sigilSvg(), to);
+        done(
+          el,
+          el.animate(
+            [
+              { transform: 'translate(-50%,-50%) scale(2) rotate(-90deg)', opacity: 0 },
+              { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, offset: 0.3, easing: 'ease-out' },
+              { transform: 'translate(-50%,-50%) scale(1) rotate(20deg)', opacity: 1, offset: 0.72 },
+              { transform: 'translate(-50%,-50%) scale(1.35) rotate(24deg)', opacity: 0 },
+            ],
+            { duration: paced(1000) },
+          ),
+        );
+        // the sigil shatters into gold
+        if (!reduced) hitSparks(to, 26, paced(720), undefined, 0.9);
+        return paced(800);
       }
       case 'judge': {
         if (e.label === 'ฟ้าผ่า' && !e.good && !reduced) bolt(to, paced(900));
         // a small tag over the judged player…
-        const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, `🎴 ${e.good ? '✓' : '✗'}`, to, 0, -to.height / 2);
+        const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, e.good ? '✓' : '✗', to, 0, -to.height / 2);
         done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: paced(2600) }));
         glow(e.to, e.good ? 'rgba(111,224,143,.8)' : 'rgba(255,90,74,.8)');
         // …and the card itself, big in the middle, so the whole table sees what came up
@@ -560,7 +1117,7 @@ export function createFxPlayer(root: HTMLElement) {
           box.className = `judge-reveal ${e.good ? 'good' : 'bad'}`;
           takeCentre(box);
           box.innerHTML = `
-            <div class="jr-title">🎴 <b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
+            <div class="jr-title"><b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
             <div class="jr-card-wrap">${cardFace(c, 'jr-card')}</div>
             <div class="jr-result">${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}</div>`;
           L.appendChild(box);
@@ -589,6 +1146,7 @@ export function createFxPlayer(root: HTMLElement) {
 
   return {
     update(v: PlayerView) {
+      warmUp((v.players ?? []).map((p) => p.general));
       const list = v.fx ?? [];
       const top = list.length ? list[list.length - 1].n : 0;
       if (last === null || reduced) {
