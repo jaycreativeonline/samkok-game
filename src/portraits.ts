@@ -337,6 +337,7 @@ export const VIDEO_GENERALS: Record<string, { idle?: string; attack?: string }> 
   xiahoudun: clips('xiahoudun'),
   zhangfei: clips('zhangfei'),
   zhangliao: clips('zhangliao'),
+  tin: clips('tin'),
   zhaoyun: clips('zhaoyun'),
   zhouyu: clips('zhouyu'),
   zhugeliang: clips('zhugeliang'),

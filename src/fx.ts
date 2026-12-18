@@ -44,7 +44,16 @@ export function createFxPlayer(root: HTMLElement) {
     L.appendChild(el);
     return el;
   };
-  const done = (el: HTMLElement, a: Animation) => a.finished.then(() => el.remove(), () => el.remove());
+  /** Remove an effect when its animation ends, and in any case soon after it should have (a stalled animation must never leave it on screen). */
+  const done = (el: HTMLElement, a: Animation) => {
+    const t = a.effect?.getComputedTiming();
+    const end = Number(t?.endTime) || 4000;
+    const kill = setTimeout(() => el.remove(), end + 1500);
+    return a.finished.then(
+      () => (clearTimeout(kill), el.remove()),
+      () => (clearTimeout(kill), el.remove()),
+    );
+  };
   const shake = (id: string, strength = 8) =>
     panel(id)?.animate(
       [0, -strength, strength, -strength / 2, strength / 2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
@@ -783,6 +792,9 @@ fireBurst(L, to, paced(1100), at);
     const v = document.createElement('video');
     v.muted = true;
     v.playsInline = true;
+    // never let a phone take the clip full screen (iOS does that to a video without these)
+    for (const a of ['playsinline', 'webkit-playsinline', 'muted', 'disablepictureinpicture', 'disableremoteplayback']) v.setAttribute(a, '');
+    v.setAttribute('controlslist', 'nofullscreen nodownload noremoteplayback');
     v.preload = 'auto';
     v.src = url;
     v.load();
@@ -844,6 +856,14 @@ fireBurst(L, to, paced(1100), at);
     document.body.appendChild(box);
     v.playbackRate = Math.min(2, Math.max(0.5, 3000 / ms));
     v.play().catch(() => {});
+    let gone = false;
+    const finish = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(kill);
+      putBack(src, v);
+      box.remove();
+    };
     box
       .animate(
         [
@@ -854,10 +874,9 @@ fireBurst(L, to, paced(1100), at);
         ],
         { duration: ms + paced(250), easing: 'ease-out' },
       )
-      .finished.then(
-        () => (putBack(src, v), box.remove()),
-        () => (putBack(src, v), box.remove()),
-      );
+      .finished.then(finish, finish);
+    // never leave the enlarged portrait on screen, even if the animation stalls
+    const kill = setTimeout(finish, ms + paced(250) + 1500);
     return ms + paced(150);
   };
 

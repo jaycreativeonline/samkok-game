@@ -1160,12 +1160,12 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
     case 'armor':
       if (good && below?.t === 'need') {
         log(s, `→ เกราะหนังแรดป้องกันได้!`);
-        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ป้องกันได้!' });
+        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ตัดสินได้สีแดง ป้องกันได้!' });
         below.blocked = true;
       } else if (below?.t === 'need') {
         // the armor was tried and failed: say so before the guard question comes up
         log(s, `→ เกราะหนังแรดป้องกันไม่ได้`);
-        fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ป้องกันไม่ได้', good: false });
+        fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ตัดสินได้สีดำ ป้องกันไม่ได้', good: false });
       }
       return;
     case 'charm':
@@ -1401,6 +1401,8 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
         const targets = hit
           .filter((p) => !(p.equip.armor?.def === 'rattan' && !ignoresArmor(src)))
           .filter((p) => eff.kind !== 'volley' || !thickSkinAlt(p))
+          // rhino armor judges before its wearer is asked for a guard, so they are asked in their own turn
+          .filter((p) => eff.kind !== 'volley' || p.equip.armor?.def !== 'rhinoArmor' || ignoresArmor(src))
           .map((p) => p.id);
         if (targets.length) s.stack.push({ t: 'aoeAsk', kind: eff.kind, src: src.id, targets, answers: {} });
         return;

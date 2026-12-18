@@ -18,6 +18,9 @@ export function startLiving(root: HTMLElement) {
     v.muted = true;
     v.loop = true;
     v.playsInline = true;
+    // never let a phone take the clip full screen (iOS does that to a video without these)
+    for (const a of ['playsinline', 'webkit-playsinline', 'muted', 'disablepictureinpicture', 'disableremoteplayback']) v.setAttribute(a, '');
+    v.setAttribute('controlslist', 'nofullscreen nodownload noremoteplayback');
     v.preload = 'auto';
     v.setAttribute('aria-hidden', 'true');
     v.src = src;

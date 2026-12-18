@@ -814,6 +814,8 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const dist = p.id !== me.id && p.alive && me.alive ? distance(v.players, me.id, p.id) : null;
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
+  // on your own box, a skill you can use right now is a button too (not only in the bar above)
+  const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me).map((s) => s.key) : [];
   return `
     <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
@@ -828,7 +830,11 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       </div>
       <div class="p-general" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${esc(g.name)} <small>ⓘ</small></div>
       <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
-        .map((s) => `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`)
+        .map((s) =>
+          usable.includes(s.key)
+            ? `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(s.key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}<b>ใช้</b></button>`
+            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`,
+        )
         .join('')}</div>
       <div class="p-hp">${hearts(p)}</div>
       <div class="p-meta">
@@ -995,13 +1001,11 @@ function statusHtml(
       return `${kindOf(selCard) === 'elixir' ? 'แตะกรอบของ<b>ตัวเอง</b>หรือ<b>ผู้เล่นที่บาดเจ็บ</b> เพื่อใช้ <b>ยาวิเศษ</b> (กรอบสีทอง)' : `เลือกเป้าหมายสำหรับ <b>${esc(CARD_DEFS[selCard.def].name)}</b> (กรอบสีทอง)`}
         <button class="btn ghost" data-act="cancel">ยกเลิก</button>`;
     }
-    const skills = activeSkills(me);
     const left = strikeLimit(me) - me.strikesUsed;
     return `<div class="turn-bar">
       <div class="turn-main">
         <div><b>ตาของคุณ</b> แตะการ์ดเพื่อเล่น
-          <span class="strike-note" title="เล่นการ์ดอื่นให้ครบก่อน แล้วค่อยโจมตี">⚔️ ${left === Infinity ? 'หน้าไม้กล: โจมตีได้ไม่จำกัด ตราบใดที่ยังมีการ์ดโจมตี' : left > 1 ? `โจมตีได้อีก ${left} ครั้ง — ครั้งสุดท้ายจะจบช่วงเล่นการ์ด` : 'การโจมตีจะจบช่วงเล่นการ์ดทันที'}</span></div>
-        ${skills.length ? `<div class="skill-row"><span class="skill-row-label">สกิล:</span>${skills.map((s) => `<button class="btn skill" data-act="skill" data-key="${esc(s.key)}">${esc(s.label)}</button>`).join('')}</div>` : ''}
+          <span class="strike-note" title="เล่นการ์ดอื่นให้ครบก่อน แล้วค่อยโจมตี">⚔️ ${left === Infinity ? 'โจมตีได้ไม่จำกัด' : left > 1 ? `โจมตีได้อีก ${left} ครั้ง` : 'โจมตีแล้วจบช่วงเล่น'}</span></div>
       </div>
       <span class="end-hint">ปุ่ม <b>จบเทิร์น</b> อยู่มุมขวาเหนือกรอบขุนพลของคุณ ➘</span>
     </div>`;

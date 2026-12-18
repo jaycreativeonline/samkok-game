@@ -981,3 +981,44 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   background: rgba(246,232,205,.12); color: #d02b20;
   font-family: 'Mitr', sans-serif; font-weight: 700; font-size: var(--fs, 20px); letter-spacing: 1px; line-height: 1.1;
 }
+
+/* a skill on your own box that you can use now: a glowing button */
+.p-skills .sk.sk-use {
+  font: inherit; font-size: 11px; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+  background: linear-gradient(#7a5cc8, #563a9e); border: 1.5px solid #c9b6ff; box-shadow: 0 0 0 0 rgba(201,182,255,.6);
+  animation: skReady 1.6s ease-in-out infinite;
+}
+.p-skills .sk.sk-use b { margin-left: 2px; padding: 0 5px; border-radius: 6px; background: #f0e4cc; color: #3b2a6e; font-size: .9em; }
+.p-skills .sk.sk-use:hover { filter: brightness(1.15); }
+@keyframes skReady {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 120, 0); filter: brightness(1); border-color: #c9b6ff; }
+  50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, 0.9), 0 0 16px 4px rgba(255, 200, 90, 0.85); filter: brightness(1.45); border-color: #ffe08a; }
+}
+.p-skills .sk.sk-use { position: relative; overflow: hidden; animation-duration: 1.1s; animation-delay: var(--skd, 0ms); }
+/* a light sweeps across the button */
+.p-skills .sk.sk-use::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: skShine 2.2s ease-in-out infinite; animation-delay: var(--sks, 0ms);
+}
+@keyframes skShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+.p-skills .sk.sk-use b { animation: skBadge 1.1s ease-in-out infinite; animation-delay: var(--skd, 0ms); }
+@keyframes skBadge { 50% { background: #ffe08a; color: #5a1a0a; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .p-skills .sk.sk-use, .p-skills .sk.sk-use b, .p-skills .sk.sk-use::after { animation: none; } }
+
+/* your own gear: just the lit slot and its name, on every screen (the details are a tap away) */
+.in-game .mine .p-equip.slots .eq-slot { flex-direction: row; gap: 5px; min-height: 0; padding: 3px 8px; }
+.in-game .mine .p-equip.slots .eq-slot small { display: none !important; }
+.in-game .mine .p-equip.slots .eq-slot b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* your-turn bar: one slim line, so it does not hide the players around the table */
+.in-game .status.my-turn { min-height: 0; padding: 6px 14px; }
+.in-game .status.my-turn .turn-main { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 10px; }
+.in-game .status.my-turn .strike-note { flex-basis: auto; display: inline; margin-left: 8px; }
+@media (max-width: 700px) {
+  .in-game .status.my-turn { padding: 4px 10px; font-size: 12px; line-height: 1.3; }
+}
+.in-game .status.my-turn .strike-note, .in-game .status.my-turn .end-hint { white-space: nowrap; }
+.in-game .status.my-turn .turn-main > div { white-space: nowrap; }
+/* not enough room for both on one line: drop the end-turn hint (the button is right there) */
+@media (max-width: 1200px) { .in-game .status.my-turn .end-hint { display: none; } }
