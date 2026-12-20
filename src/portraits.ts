@@ -310,7 +310,20 @@ const ART_KEYS = [
   'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun',
   'caocao', 'simayi', 'xiahoudun', 'zhangliao', 'guojia',
   'sunquan', 'zhouyu', 'sunshangxiang', 'ganning', 'luxun',
-  'lubu', 'diaochan', 'dongzhuo', 'yuanshao', 'huatuo', 'tin',
+  'lubu', 'diaochan', 'dongzhuo', 'yuanshao', 'huatuo',
+  'tin', 'caiwenji', 'caopi', 'caoren', 'chendao',
+  'daqiao', 'dengai', 'dianwei', 'dingfeng', 'gongsunzan',
+  'guanqiujian', 'haozhao', 'huanggai', 'huangyueying', 'huangzhong',
+  'huaxiong', 'jiangwei', 'jiaxu', 'jiling', 'kongrong',
+  'kuai', 'ladygan', 'ladyzou', 'liushan', 'luji',
+  'lukang', 'lusu', 'luzhi', 'lvmeng', 'machao',
+  'mateng', 'menghuo', 'panfeng', 'pangde', 'pangtong',
+  'sunce', 'sunjian', 'sunliang', 'taishici', 'tianfeng',
+  'wangji', 'wangping', 'weiyan', 'xiahouyuan', 'xiaoqiao',
+  'xuchu', 'xuhuang', 'xunyu', 'xuyou', 'yanliang',
+  'yanyan', 'yuanshu', 'yuejin', 'yuji', 'zhanghe',
+  'zhangjiao', 'zhangxiu', 'zhangzhao', 'zhenji', 'zhoufei',
+  'zhoutai', 'zhugezhan', 'zhurong', 'zuoci',
 ];
 /** Our own painted portraits (public/art/<key>.jpg, 3:4). */
 export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(
