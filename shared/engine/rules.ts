@@ -1,5 +1,5 @@
 import { CARD_DEFS, isRed, kindOf, type CardFilter } from './cards';
-import { hasSkill, isFemale } from './generals';
+import { hasSkill, isFemale, kingdomOf } from './generals';
 import type { Card, CardKind, Equipment, Role } from './types';
 
 /** The public facts rules need. Both Player (full state) and PublicPlayer (view) fit this shape. */
@@ -39,10 +39,12 @@ export function distance(players: TablePlayer[], fromId: string, toId: string): 
   const to = alive[j];
   // "Whoever attacks you: attack range −1" is the same as being one step further away.
   // ม้าเฉียว: other people's war horses do nothing against him
-  if (to.equip.horsePlus && !hasSkill(from, 'xiliang')) d += 1;
+  // กองซุนจ้าน: any horse he rides works both ways
+  if ((to.equip.horsePlus || (to.equip.horseMinus && hasSkill(to, 'whiteHorse'))) && !hasSkill(from, 'xiliang')) d += 1;
   if (hasSkill(to, 'retreat') && to.hp <= 2) d += 1;
   // "Attack range +1" is the same as everyone being one step closer.
   if (from.equip.horseMinus) d -= CARD_DEFS[from.equip.horseMinus.def].reach ?? 1;
+  else if (from.equip.horsePlus && hasSkill(from, 'whiteHorse')) d -= 1;
   if (hasSkill(from, 'xiliang')) d -= 1;
   d -= from.rangeBonus ?? 0;
   return Math.max(1, d);
@@ -62,11 +64,17 @@ export function strikeLimit(p: TablePlayer): number {
   const w = p.equip.weapon;
   if (w && CARD_DEFS[w.def].unlimitedStrikes) return Infinity;
   if (w) n += CARD_DEFS[w.def].extraStrikes ?? 0;
+  if (hasSkill(p, 'unbowed') && p.hp <= 2) n++; // บังเต๊ก
   return n;
 }
 
-export function handLimit(p: TablePlayer): number {
-  return Math.max(0, p.hp);
+/** Cards you may keep at the end of your turn. Pass the table so leader skills can see their kingdom. */
+export function handLimit(p: TablePlayer, players: TablePlayer[] = []): number {
+  let n = p.hp;
+  if (hasSkill(p, 'weiDynasty')) n += 2;
+  if (hasSkill(p, 'shuPillars') && players.some((o) => o.alive && o.id !== p.id && kingdomOf(o) === kingdomOf(p))) n += 2;
+  if (hasSkill(p, 'fakeEmperor') && !hasSkill(p, 'jadeInHand')) n -= 1;
+  return Math.max(0, n);
 }
 
 /** Who a card (or something used as that card) may target. */
@@ -126,10 +134,11 @@ export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
 }
 
 /** Can this card answer the prompt? (guard / strike / elixir / nullify prompts) */
-export function answersPrompt(me: { id: string; general: string }, kind: string, card: Card, about?: string, redGuard?: boolean): boolean {
+export function answersPrompt(me: { id: string; general: string }, kind: string, card: Card, about?: string, guardAlso?: 'red' | 'club'): boolean {
   const k = kindOf(card);
   if (k === kind) return true;
-  if (kind === 'guard' && redGuard && isRed(card)) return true;
+  if (kind === 'guard' && guardAlso === 'red' && isRed(card)) return true;
+  if (kind === 'guard' && guardAlso === 'club' && card.suit === 'club') return true;
   if (kind === 'elixir') {
     if (k === 'poison' && about === me.id) return true;
     if (hasSkill(me, 'fiveBeasts') && isRed(card)) return true;
@@ -139,7 +148,7 @@ export function answersPrompt(me: { id: string; general: string }, kind: string,
 
 // ---------------------------------------------------------------- active skills
 
-export type SkillTarget = 'strike' | 'sabotage' | 'raid' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | null;
+export type SkillTarget = 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | null;
 
 export interface SkillSpec {
   key: string;
@@ -171,6 +180,16 @@ const SPECS: SkillSpec[] = [
   { key: 'teaComfort', label: 'ชงชาคลายทุกข์ (มอบ ♥ ให้ขุนพลชาย)', count: 1, filter: 'heart', zone: 'usable', target: 'male' },
   { key: 'taiping', label: 'ไท่ผิงเต้า (ทิ้ง ♠ แล้วเปิดตัดสิน)', count: 1, filter: 'spade', zone: 'usable', target: 'other' },
   { key: 'transform', label: 'เวทแปลงกาย (ทิ้ง 2 ใบ = เสบียงหลวง / ปล้นค่าย)', count: 2, filter: 'any', zone: 'usable', target: null },
+  { key: 'breakSiege', label: 'ตีฝ่าวงล้อมฟ่านเฉิง (♣ = ปล้นค่าย ระยะไม่เกิน 2)', count: 1, filter: 'club', zone: 'usable', target: 'raidNear' },
+  { key: 'yinping', label: 'ลอบข้ามอิมเป๋ง (ทิ้งม้า / ♣ 2 ใบ = โจมตีครั้งถัดไปไม่สนระยะ)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'sevenSteps', label: 'กลอนเจ็ดก้าว (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'handOther' },
+  { key: 'careForHeir', label: 'ห่วงใยราชบุตร (มอบ 2 ใบ ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'relyGrace', label: 'อาศัยบารมี (ขอการ์ด 1 ใบ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
+  { key: 'mianzhu', label: 'สละชีพที่เมียนก๊ก (เสียพลังชีวิตจนเหลือ 1 แล้วโจมตี)', count: 0, filter: 'any', zone: 'usable', target: 'strikeFar' },
+  { key: 'joinAlliance', label: 'ร่วมเป็นพันธมิตร (♥ = สร้างพันธมิตร)', count: 1, filter: 'heart', zone: 'usable', target: 'other' },
+  { key: 'shentingDuel', label: 'ท้าดวลที่เสินถิง (โจมตี = ท้าประลอง)', count: 1, filter: 'strike', zone: 'usable', target: 'duel' },
+  { key: 'coffin', label: 'แบกโลงศพออกรบ (เทิร์นนี้โจมตี +1 ดาเมจ)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'eighteenSongs', label: 'เพลงพิณสิบแปดท่อน (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'anyone' },
   { key: 'spadeHeal', label: 'ราชันไม่สิ้นชีพ (♠ 2 ใบ = ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'spade', zone: 'usable', target: null },
 ];
 
@@ -201,6 +220,12 @@ export function activeSkills(me: TablePlayer): SkillSpec[] {
         return !me.turnUsed.includes('flyingKnives') && me.strikesUsed < strikeLimit(me);
       case 'bitterFlesh':
         return !me.turnUsed.includes('bitterFlesh') && me.hp >= 2;
+      case 'yinping':
+        return !me.turnUsed.includes('yinping') && !me.freeReach && me.strikesUsed < strikeLimit(me);
+      case 'mianzhu':
+        return !me.gameUsed.includes('mianzhu') && me.hp >= 2;
+      case 'coffin':
+        return !me.gameUsed.includes('coffin');
       default:
         return !me.turnUsed.includes(spec.key);
     }
@@ -214,7 +239,14 @@ export function skillTargets(players: Seated[], meId: string, spec: SkillSpec): 
     case 'strike':
     case 'sabotage':
     case 'raid':
+    case 'duel':
       return targetsFor(players, meId, spec.target);
+    case 'raidNear':
+      return others.filter((p) => p.cardCount > 0 && distance(players, meId, p.id) <= 2).map((p) => p.id);
+    case 'handOther':
+      return others.filter((p) => p.handCount > 0).map((p) => p.id);
+    case 'anyone':
+      return players.filter((p) => p.alive).map((p) => p.id);
     case 'other':
       return others.map((p) => p.id);
     case 'female':

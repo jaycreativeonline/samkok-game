@@ -497,7 +497,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (!card) return;
       if (myPrompt) {
         if (myPrompt.kind === 'choose') return toast('เลือกจากปุ่มด้านบน');
-        if (answersPrompt(me, myPrompt.kind, card, myPrompt.about, myPrompt.redGuard)) send({ type: 'respond', cardIds: [id], ask: myPrompt.ask });
+        if (answersPrompt(me, myPrompt.kind, card, myPrompt.about, myPrompt.guardAlso)) send({ type: 'respond', cardIds: [id], ask: myPrompt.ask });
         else toast(`ต้องใช้การ์ด${PROMPT_NAME[myPrompt.kind] ?? ''}`);
         return;
       }
@@ -633,7 +633,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const usableFor = (c: Card): boolean => {
       if (sel && !sel.tray) return sel.pool.some((x) => x.id === c.id);
       if (sel) return false;
-      if (myPrompt) return myPrompt.kind !== 'choose' && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.redGuard);
+      if (myPrompt) return myPrompt.kind !== 'choose' && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso);
       return myTurn && !cannotPlayReason(me, c);
     };
 
@@ -957,7 +957,7 @@ function statusHtml(
         ${sel.optional ? '<button class="btn ghost" data-act="pass">ไม่เลือก</button>' : ''}
         ${altMode ? '<button class="btn ghost" data-act="alt">กลับ</button>' : ''}`;
     }
-    const fits = [...v.hand, ...v.plans].filter((c) => answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.redGuard));
+    const fits = [...v.hand, ...v.plans].filter((c) => answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso));
     const name = PROMPT_NAME[myPrompt.kind] ?? '';
     if (autoSkip) return `<span class="muted">ไม่มีการ์ด${esc(name)} — ข้ามให้อัตโนมัติ</span>`;
     const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
@@ -1298,7 +1298,7 @@ function canAnswer(v: PlayerView): boolean {
   const me = v.players.find((x) => x.id === v.you);
   if (!p || !me) return false;
   if (p.alt) return true;
-  return [...v.hand, ...v.plans].some((c) => answersPrompt(me, p.kind, c, p.about, p.redGuard));
+  return [...v.hand, ...v.plans].some((c) => answersPrompt(me, p.kind, c, p.about, p.guardAlso));
 }
 /** Clicks on answer buttons this soon after a new question are ignored (they were aimed at the old one). */
 const GUARD_MS = 600;

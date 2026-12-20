@@ -97,6 +97,22 @@ const PICK_RANK: Record<string, number> = {
   zhangjiao: 16,
   zhurong: 17,
   daqiao: 18,
+  sunjian: 5,
+  pangde: 6,
+  taishici: 7,
+  sunce: 8,
+  caopi: 9,
+  gongsunzan: 10,
+  dengai: 11,
+  xuhuang: 12,
+  yuanshu: 13,
+  wangping: 14,
+  zhenji: 15,
+  lusu: 16,
+  caiwenji: 17,
+  ladygan: 18,
+  liushan: 19,
+  zhugezhan: 19,
 };
 function choosePick(options: string[], salt: number): string {
   // Prefer strong generals, with deterministic jitter from the game seed so bots vary from game to game.
@@ -175,7 +191,7 @@ function answerPrompt(s: GameState, me: Player): Action {
 
   const matching = cheapest(
     me,
-    usable(me).filter((c) => answersPrompt(me, prompt.kind, c, prompt.about, prompt.redGuard)),
+    usable(me).filter((c) => answersPrompt(me, prompt.kind, c, prompt.about, prompt.guardAlso)),
   );
 
   if (prompt.kind === 'nullify') {
@@ -281,6 +297,11 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const foe = [...players].sort((a, b) => attitude(s, me, b) - attitude(s, me, a))[0];
       return foe?.id ?? opts[0].id;
     }
+    case 'yinping':
+      return has('horse') && !has('clubs') ? 'horse' : has('clubs') ? 'clubs' : opts[0].id;
+    case 'sevenStepsType':
+      // equipment is rarest in a hand: most likely to end with a card taken
+      return 'equip';
     case 'transform': {
       const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => attitude(s, me, b) - attitude(s, me, a))[0];
       return t?.id ?? 'supply';
@@ -322,6 +343,24 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
     }
     case 'trap':
       return pool.length ? take(cheapest(me, pool)) : pass;
+    case 'redScarf': {
+      const need = s.stack[s.stack.length - 1];
+      const guards = usable(me).filter((c) => kindOf(c) === 'guard').length;
+      const left = need?.t === 'need' ? (need.left ?? 1) : 1;
+      if (!pool.length || guards >= left) return pass;
+      const order = ['horseMinus', 'horsePlus', 'weapon', 'armor'];
+      return take([...pool].sort((a, b) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b))));
+    }
+    case 'sevenStepsDrop': {
+      const c = cheapest(me, pool)[0];
+      return c && cardValue(me, c) < 8 ? take([c]) : pass;
+    }
+    case 'sevenStepsTake':
+      return take(dearest(me, pool));
+    case 'relyGraceGive': {
+      const to = getPlayer(s, d.to);
+      return pool.length && !isEnemy(s, me, to) ? take(cheapest(me, pool)) : pass;
+    }
     case 'spyTake':
     case 'gatherTalent':
       return pool.length ? take(dearest(me, pool)) : pass;
@@ -446,6 +485,37 @@ function playTurn(s: GameState, me: Player): Action {
     const a = enemies(skillTargets(table, me.id, tiger))[0];
     if (a) return { type: 'skill', key: 'tigerWolf', cardIds: [], target: a.id };
   }
+  const care = skill('careForHeir');
+  if (care && me.hp < me.maxHp && usable(me).length >= 3) {
+    const f = friends(skillTargets(table, me.id, care))[0];
+    if (f) return { type: 'skill', key: 'careForHeir', cardIds: cheapest(me, usable(me)).slice(0, 2).map((c) => c.id), target: f.id };
+  }
+  const grace = skill('relyGrace');
+  if (grace) {
+    const opts = skillTargets(table, me.id, grace).map((id) => getPlayer(s, id));
+    const t = opts.find((p) => isFriend(s, me, p)) ?? opts.find((p) => !isEnemy(s, me, p)) ?? opts[0];
+    if (t) return { type: 'skill', key: 'relyGrace', cardIds: [], target: t.id };
+  }
+  const songs = skill('eighteenSongs');
+  if (songs) {
+    const heart = cheapest(me, usable(me).filter((c) => c.suit === 'heart' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
+    const hurt = skillTargets(table, me.id, songs)
+      .map((id) => getPlayer(s, id))
+      .filter((p) => (p.id === me.id || isFriend(s, me, p)) && p.hp < p.maxHp)
+      .sort((a, b) => a.hp - b.hp)[0];
+    if (heart && hurt) return { type: 'skill', key: 'eighteenSongs', cardIds: [heart.id], target: hurt.id };
+  }
+  const seven = skill('sevenSteps');
+  if (seven && usable(me).length >= 3) {
+    const t = enemies(skillTargets(table, me.id, seven))[0];
+    if (t) return { type: 'skill', key: 'sevenSteps', cardIds: [cheapest(me, usable(me))[0].id], target: t.id };
+  }
+  const join = skill('joinAlliance');
+  if (join) {
+    const heart = cheapest(me, usable(me).filter((c) => c.suit === 'heart' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
+    const f = friends(skillTargets(table, me.id, join))[0];
+    if (heart && f) return { type: 'skill', key: 'joinAlliance', cardIds: [heart.id], target: f.id };
+  }
   if (skill('transform') && usable(me).length >= 4) {
     const two = cheapest(me, usable(me)).slice(0, 2);
     if (two.every((c) => cardValue(me, c) <= 5)) return { type: 'skill', key: 'transform', cardIds: two.map((c) => c.id) };
@@ -463,6 +533,18 @@ function playTurn(s: GameState, me: Player): Action {
     const strikes = usable(me).filter((c) => kindOf(c) === 'strike');
     const t = enemies(skillTargets(table, me.id, raid100))[0];
     if (t && strikes.length >= 2) return { type: 'skill', key: 'raid100', cardIds: [strikes[0].id], target: t.id };
+  }
+  const siege = skill('breakSiege');
+  if (siege) {
+    const club = cheapest(me, usable(me).filter((c) => c.suit === 'club' && cardValue(me, c) < 8))[0];
+    const t = enemies(skillTargets(table, me.id, siege))[0];
+    if (club && t) return { type: 'skill', key: 'breakSiege', cardIds: [club.id], target: t.id };
+  }
+  const duelSkill = skill('shentingDuel');
+  if (duelSkill) {
+    const strikes = usable(me).filter((c) => kindOf(c) === 'strike');
+    const t = enemies(skillTargets(table, me.id, duelSkill))[0];
+    if (t && strikes.length >= 2) return { type: 'skill', key: 'shentingDuel', cardIds: [strikes[0].id], target: t.id };
   }
   const red = skill('redCliff');
   if (red) {
@@ -493,11 +575,23 @@ function playTurn(s: GameState, me: Player): Action {
       const spare = usable(me).find((c) => CARD_DEFS[c.def].slot);
       if (spare) return { type: 'skill', key: 'stripArmor', cardIds: [spare.id] };
     }
+    const inReach = enemies(validTargets(table, me.id, strikeCard));
+    if (skill('coffin') && inReach.some((p) => p.hp <= 2)) return { type: 'skill', key: 'coffin', cardIds: [] };
+    if (skill('yinping') && anyFoe && !inReach.length) {
+      const horse = me.equip.horsePlus || me.equip.horseMinus;
+      const clubs = usable(me).filter((c) => c.suit === 'club' && kindOf(c) !== 'strike').length;
+      if (horse || clubs >= 2) return { type: 'skill', key: 'yinping', cardIds: [] };
+    }
     if (skill('ziwuValley') && me.hp >= 3 && anyFoe && !me.freeReach) {
       const far = s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !inRange(table, me, p.id));
       const weak = enemies(validTargets(table, me.id, strikeCard)).some((p) => p.hp <= 2);
       if (far.length || weak) return { type: 'skill', key: 'ziwuValley', cardIds: [] };
     }
+  }
+  const mz = skill('mianzhu');
+  if (mz && me.hp >= 3) {
+    const t = enemies(skillTargets(table, me.id, mz)).find((p) => p.hp <= me.hp - 1);
+    if (t) return { type: 'skill', key: 'mianzhu', cardIds: [], target: t.id };
   }
   const knives = skill('flyingKnives');
   if (knives) {

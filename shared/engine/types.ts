@@ -88,7 +88,7 @@ export interface Player {
 /** Where a damage came from. */
 export type Via = 'strike' | 'tactic' | 'loss';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish' | 'jadeSeal';
 
 export interface EffectInfo {
   kind: CardKind;
@@ -114,6 +114,8 @@ export type Task =
       armorChecked: boolean;
       charmChecked?: boolean;
       trapAsked?: boolean;
+      /** ซุนเกี๋ยน has been asked about ผ้าโพกหัวแดง. */
+      scarfAsked?: boolean;
       /** Sun Quan's ruler skill: which helper we are asking. */
       helperIdx?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
@@ -132,8 +134,9 @@ export type Task =
       /** Answered ahead of time, when everyone hit by a volley/barbarian was asked at once ([] = no card). */
       pre?: number[];
     }
-  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean }
-  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number }
+  /** duel: the loss of a duel (ไทสูจู้'s วีรชนกตัญญู). */
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean; duel?: boolean }
+  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean }
   | { t: 'dying'; who: string; src: string | null; idx: number; stage: number }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
   | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number }
@@ -178,8 +181,8 @@ export interface Prompt {
   tap?: 'draw' | 'judge';
   /** guard: may instead answer with this many cards of any kind (Zhang Fei). */
   alt?: { count: number; label: string };
-  /** guard: any red card will do as well (ไต้เกี้ยว's สะพานต้นหลิว). */
-  redGuard?: boolean;
+  /** guard: any red card (ไต้เกี้ยว's สะพานต้นหลิว) or any ♣ card (เจินจี's ระบำริมน้ำ) will do as well. */
+  guardAlso?: 'red' | 'club';
 }
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
