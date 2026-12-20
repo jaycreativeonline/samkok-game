@@ -1234,3 +1234,496 @@ describe('อ้วนสุด', () => {
     expect(me(s, 2).hand).toHaveLength(1);
   });
 });
+
+// ================================================================== expansion 3
+const roles4: Role[] = ['rebel', 'loyal', 'ruler', 'spy'];
+
+describe('งักจิ้น', () => {
+  it('ขึ้นกำแพงก่อนใคร: the first strike ignores war horse and armor', () => {
+    let s = table(['yuejin', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 1).equip.horsePlus = card('warHorse');
+    me(s, 1).equip.armor = card('rhinoArmor');
+    expect(canStrike(s, 0, 1)).toBe(true);
+    stack(s, card('supply', 'heart')); // would be a red armor judgment
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).hp).toBe(3);
+    expect(canStrike(s, 0, 1)).toBe(false);
+  });
+});
+
+describe('โจหยิน', () => {
+  it('ตั้งมั่นฟ่านเฉิง: no strike → a camp; a camp stands in for a guard', () => {
+    let s = table(['caoren', 'zhangliao', 'luxun', 'caocao']);
+    const c = card('feast');
+    me(s, 0).hand = [c];
+    s = drive(applyAction(s, 'p0', { type: 'endPlay' }), give('p0', [c.id], 'cards'));
+    expect(me(s, 0).plans.map((x) => x.id)).toEqual([c.id]);
+    expect(s.current).toBe(1);
+    s = drive(strike(s, 1, 0), give('p0', [c.id], 'cards'));
+    expect(me(s, 0).hp).toBe(4);
+    expect(me(s, 0).plans).toHaveLength(0);
+  });
+
+  it('ไม่ทิ้งเมือง: with two camps, tactic damage −1', () => {
+    let s = table(['caoren', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 0).plans = [card('feast'), card('supply')];
+    s.current = 1;
+    const d = card('duel');
+    me(s, 1).hand = [d];
+    s = drive(applyAction(s, 'p1', { type: 'play', cardId: d.id, target: 'p0' }));
+    expect(me(s, 0).hp).toBe(4);
+  });
+});
+
+describe('เตียวคับ', () => {
+  it('รู้จักเปลี่ยนนาย: throw a card to pass a delayed tactic on', () => {
+    let s = table(['luxun', 'zhanghe', 'zhangliao', 'caocao']);
+    const cf = card('confine');
+    const pay = card('feast');
+    me(s, 0).hand = [cf];
+    me(s, 1).hand = [pay];
+    s = drive(applyAction(s, 'p0', { type: 'play', cardId: cf.id, target: 'p1' }), any(choose('p1', 'p2'), give('p1', [pay.id], 'cards')));
+    expect(me(s, 1).delayed).toHaveLength(0);
+    expect(me(s, 2).delayed.map((c) => c.id)).toEqual([cf.id]);
+  });
+});
+
+describe('อองกี๋', () => {
+  it('รักษาเมือง: targeted by a tactic → draw one, once a round', () => {
+    let s = table(['luxun', 'wangji', 'zhangliao', 'caocao']);
+    me(s, 1).hand = [card('feast')];
+    for (let i = 0; i < 2; i++) {
+      const r = card('raid');
+      me(s, 0).hand.push(r);
+      s = drive(applyAction(s, 'p0', { type: 'play', cardId: r.id, target: 'p1' }));
+    }
+    expect(me(s, 1).hand).toHaveLength(0); // 1 + 1 drawn − 2 raided
+    expect(me(s, 0).hand).toHaveLength(2);
+  });
+
+  it('อ่านใจข้าศึก: before someone’s judgment, the top card may go to the bottom', () => {
+    let s = table(['caocao', 'zhangliao', 'wangji', 'luxun']);
+    me(s, 1).delayed = [card('lightning', 'spade')];
+    const under = card('supply', 'heart');
+    const top = card('strike', 'spade');
+    stack(s, under, top);
+    s = nextTurnOf(s, 1, give('p2', [top.id], 'cards'));
+    expect(s.deck[0].id).toBe(top.id);
+    expect(me(s, 1).hp).toBe(4); // judged the ♥ instead of the ♠
+  });
+});
+
+describe('ไขว่เหลียงและไขว่โอ๊ด', () => {
+  it('แผนสองพี่น้อง (red = supply) + เกลี้ยกล่อมเกงจิ๋ว', () => {
+    let s = table(['kuai', 'zhangliao', 'luxun', 'caocao']);
+    const two = [card('feast', 'heart'), card('alliance', 'diamond')];
+    me(s, 0).hand = [...two];
+    s = drive(useSkill(s, 0, 'twinPlans', two.map((c) => c.id)));
+    expect(me(s, 0).hand).toHaveLength(2);
+    let t = table(['zhangliao', 'luxun', 'kuai', 'caocao'], roles4);
+    me(t, 1).hp = 1;
+    t = drive(strike(t, 0, 1));
+    expect(me(t, 1).alive).toBe(false);
+    expect(me(t, 2).hand).toHaveLength(2);
+  });
+});
+
+describe('เฮ็กเจียว', () => {
+  it('ป้อมตันฉาง: a strike from two away needs one more card', () => {
+    let s = table(['zhangliao', 'luxun', 'haozhao', 'caocao', 'guojia', 'simayi']);
+    me(s, 0).equip.weapon = card('ironSword');
+    me(s, 0).hand = [card('feast')];
+    s = drive(strike(s, 0, 2));
+    expect(me(s, 2).hp).toBe(4);
+    const pay = card('supply');
+    me(s, 0).hand = [pay];
+    s = drive(strike(s, 0, 2), give('p0', [pay.id], 'cards'));
+    expect(me(s, 2).hp).toBe(3);
+  });
+});
+
+describe('บู๊ขิวเขียม', () => {
+  it('ภักดีต่อตระกูลโจ: the ruler hurt → draw 1 (2 when he did it)', () => {
+    let s = table(['zhangliao', 'luxun', 'guanqiujian', 'caocao'], ['rebel', 'ruler', 'loyal', 'spy']);
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 2).hand).toHaveLength(1);
+    s.current = 2;
+    s = drive(strike(s, 2, 1));
+    expect(me(s, 2).hand).toHaveLength(3);
+  });
+});
+
+describe('หวงเยว่อิง', () => {
+  it('ช่างประดิษฐ์ + ภรรยาผู้ปราดเปรื่อง', () => {
+    let s = table(['huangyueying', 'zhangliao', 'luxun', 'caocao', 'guojia', 'simayi']);
+    const sword = card('ironSword');
+    s.discard.push(sword, card('strike'));
+    const pay = card('feast');
+    me(s, 0).hand = [pay];
+    s = useSkill(s, 0, 'inventor', [pay.id]);
+    expect(me(s, 0).hand.map((c) => c.id)).toEqual([sword.id]);
+    me(s, 3).hand = [card('feast')];
+    expect(targetsFor(seatsOf(s), 'p0', 'raid')).toContain('p3');
+  });
+});
+
+describe('เบ้งเฮ็ก', () => {
+  it('เจ็ดจับเจ็ดปล่อย: back to 1 HP, the attacker takes two cards', () => {
+    let s = table(['zhangliao', 'menghuo', 'luxun', 'caocao']);
+    me(s, 1).hp = 1;
+    me(s, 1).hand = [card('feast'), card('supply'), card('duel')];
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 1).hand).toHaveLength(1);
+    expect(me(s, 0).hand).toHaveLength(2);
+  });
+});
+
+describe('บังทอง', () => {
+  it('แผนห่วงโซ่: hurt one, the other loses 1 HP too', () => {
+    let s = table(['pangtong', 'zhangliao', 'luxun', 'caocao']);
+    const club = card('feast', 'club');
+    me(s, 0).hand = [club];
+    s = drive(useSkill(s, 0, 'chainPlan', [club.id], 1), choose('p0', 'p2'));
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).hp).toBe(3);
+    expect(me(s, 2).hp).toBe(2);
+    expect(me(s, 0).chain).toBeUndefined();
+  });
+
+  it('หงส์ร่วงเนินลกฮองโห: his cards go to the chosen player', () => {
+    let s = table(['zhangliao', 'pangtong', 'caocao', 'luxun'], roles4);
+    me(s, 1).hp = 1;
+    me(s, 1).hand = [card('feast'), card('supply')];
+    me(s, 1).equip.armor = card('rattan');
+    s = drive(strike(s, 0, 1), choose('p1', 'p3'));
+    expect(me(s, 1).alive).toBe(false);
+    expect(me(s, 3).hand).toHaveLength(3);
+  });
+});
+
+describe('เกียงอุย', () => {
+  it('ศิษย์ขงเบ้ง: look at 3, keep 2, put 1 back; ยกทัพบุกเหนือ at 2 HP draws more', () => {
+    let s = table(['jiangwei', 'zhangliao', 'luxun', 'caocao']);
+    const look = s.deck.slice(-3).reverse();
+    s = nextTurnOf(s, 0);
+    expect(me(s, 0).hand).toHaveLength(2);
+    expect(s.deck[s.deck.length - 1].id).toBe(look[0].id);
+    let t = table(['jiangwei', 'zhangliao', 'luxun', 'caocao']);
+    me(t, 0).hp = 2;
+    t = nextTurnOf(t, 0);
+    expect(me(t, 0).hand).toHaveLength(3);
+  });
+});
+
+describe('เงียมหงัน', () => {
+  it('แม่ทัพหัวขาดไม่จำนน: dying, he strikes back first', () => {
+    let s = table(['zhangliao', 'yanyan', 'luxun', 'caocao'], roles4);
+    me(s, 1).hp = 1;
+    const st = card('strike');
+    me(s, 1).hand = [st];
+    s = drive(strike(s, 0, 1), give('p1', [st.id], 'cards'));
+    expect(me(s, 0).hp).toBe(3);
+    expect(me(s, 1).alive).toBe(false);
+  });
+});
+
+describe('ตันโต๋', () => {
+  it('องครักษ์ม้าขาว: whoever attacks his neighbor is one step further', () => {
+    const s = table(['zhangliao', 'luxun', 'chendao', 'caocao']);
+    expect(distance(s.players, 'p0', 'p1')).toBe(2);
+    expect(distance(s.players, 'p2', 'p1')).toBe(1);
+  });
+});
+
+describe('เสียวเกี้ยว', () => {
+  it('เพลงพิณยั่วใจ: strike the chosen one or throw two cards', () => {
+    let s = table(['xiaoqiao', 'zhangliao', 'luxun', 'caocao']);
+    const h = card('feast', 'heart');
+    me(s, 0).hand = [h];
+    me(s, 1).hand = [card('supply'), card('duel')];
+    s = drive(useSkill(s, 0, 'lureZither', [h.id], 1), choose('p0', 'p2'));
+    expect(me(s, 1).hand).toHaveLength(0);
+    expect(me(s, 2).hp).toBe(3);
+  });
+
+  it('จันทร์ในสายน้ำ: someone else’s ♠ judgment draws one', () => {
+    let s = table(['xiaoqiao', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 1).delayed = [card('lightning', 'spade')];
+    stack(s, card('strike', 'spade'));
+    s = nextTurnOf(s, 1);
+    expect(me(s, 0).hand).toHaveLength(1);
+    expect(me(s, 1).hp).toBe(2);
+  });
+});
+
+describe('เตียวเจียวและเตียวเหียน', () => {
+  it('ขุนนางฝ่ายใน + ค้านศึก', () => {
+    let s = table(['zhangzhao', 'zhangliao', 'luxun', 'caocao']);
+    const c = card('feast');
+    me(s, 0).hand = [c];
+    s = drive(useSkill(s, 0, 'innerMinister', [c.id], 1));
+    expect(me(s, 1).hand).toHaveLength(1);
+    let t = table(['zhangliao', 'zhangzhao', 'luxun', 'caocao']);
+    for (let i = 0; i < 2; i++) {
+      const v = card('volley');
+      me(t, 0).hand.push(v);
+      t = drive(applyAction(t, 'p0', { type: 'play', cardId: v.id }));
+    }
+    expect(me(t, 1).hp).toBe(2); // only the second volley hit
+  });
+});
+
+describe('เตงฮอง', () => {
+  it('ดาบสั้นฝ่าหิมะ: without a weapon, a hit draws one', () => {
+    let s = table(['dingfeng', 'zhangliao', 'luxun', 'caocao']);
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+});
+
+describe('ลกเจ๊ก', () => {
+  it('ซ่อนส้มให้แม่: a raided hand card draws one; ดูดาว moves the top card down', () => {
+    let s = table(['zhangliao', 'luji', 'luxun', 'caocao']);
+    const r = card('raid');
+    me(s, 0).hand = [r];
+    me(s, 1).hand = [card('feast')];
+    s = drive(applyAction(s, 'p0', { type: 'play', cardId: r.id, target: 'p1' }));
+    expect(me(s, 1).hand).toHaveLength(1);
+    const top = card('strike');
+    stack(s, top);
+    s = nextTurnOf(s, 1, give('p1', [top.id], 'cards'));
+    expect(s.deck[0].id).toBe(top.id);
+  });
+});
+
+describe('ซุนเหลียง', () => {
+  it('สืบคดีขี้หนู: a tactic in the hand is thrown; ราชันเยาว์ draws one more when lowest', () => {
+    let s = table(['sunliang', 'zhangliao', 'luxun', 'caocao']);
+    const tac = card('duel');
+    me(s, 1).hand = [card('strike'), tac];
+    s = drive(useSkill(s, 0, 'ratCase', [], 1), give('p0', [tac.id], 'cards'));
+    expect(me(s, 1).hand.map((c) => c.def)).toEqual(['strike']);
+    let t = table(['sunliang', 'zhangliao', 'luxun', 'caocao']);
+    t = nextTurnOf(t, 0);
+    expect(me(t, 0).hand).toHaveLength(3); // 3 HP, the lowest on the table
+  });
+});
+
+describe('จิวเฟย', () => {
+  it('พิณมรดกจิวยี่ + เสียงพิณผิดคีย์', () => {
+    let s = table(['zhoufei', 'zhangliao', 'luxun', 'caocao']);
+    const d = card('strike', 'diamond');
+    me(s, 0).hand = [d];
+    me(s, 1).hand = [card('feast')];
+    s = drive(useSkill(s, 0, 'inheritedZither', [d.id], 1));
+    expect(me(s, 1).hand).toHaveLength(0);
+    s.current = 1;
+    for (let i = 0; i < 3; i++) {
+      const sp = card('supply');
+      me(s, 1).hand.push(sp);
+      s = drive(applyAction(s, 'p1', { type: 'play', cardId: sp.id }));
+    }
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+});
+
+describe('ลกข้อง', () => {
+  it('มิตรในศัตรู: an elixir between him and someone else → both draw', () => {
+    let s = table(['lukang', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 0).hp = 3;
+    s.current = 1;
+    const e = card('elixir');
+    me(s, 1).hand = [e];
+    s = applyAction(s, 'p1', { type: 'play', cardId: e.id, target: 'p0' });
+    expect(me(s, 0).hp).toBe(4);
+    expect(me(s, 0).hand).toHaveLength(1);
+    expect(me(s, 1).hand).toHaveLength(1);
+  });
+
+  it('สืบทอดลกซุน: with another Wu alive, no strike this turn draws one', () => {
+    let s = table(['lukang', 'zhangliao', 'lvmeng', 'caocao']);
+    s = nextTurnOf(s, 1);
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+});
+
+describe('พัวฮอง', () => {
+  it('ขวานใหญ่: a hit knocks off a weapon or armor', () => {
+    let s = table(['panfeng', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 1).equip.weapon = card('ironSword');
+    me(s, 1).equip.armor = card('rattan');
+    s = drive(strike(s, 0, 1), choose('p0', 'eq:armor'));
+    expect(me(s, 1).equip.armor).toBeUndefined();
+    expect(me(s, 1).equip.weapon).toBeDefined();
+  });
+});
+
+describe('กาเซี่ยง', () => {
+  it('ยุให้บุกเมือง: the given strike must be used, or 1 HP is lost', () => {
+    let s = table(['jiaxu', 'zhangliao', 'luxun', 'caocao']);
+    const st = card('strike');
+    me(s, 0).hand = [st];
+    s = drive(useSkill(s, 0, 'incite', [st.id], 1), choose('p1', 'p2'));
+    expect(me(s, 2).hp).toBe(2);
+    const st2 = card('strike');
+    me(s, 0).hand = [st2];
+    s.players.forEach((p) => (p.turnUsed = []));
+    s = drive(useSkill(s, 0, 'incite', [st2.id], 1), choose('p1', 'no'));
+    expect(me(s, 1).hp).toBe(3);
+  });
+
+  it('รู้จักเอาตัวรอด: throw a card, the tactic does nothing', () => {
+    let s = table(['jiaxu', 'zhangliao', 'luxun', 'caocao']);
+    const keep = card('elixir');
+    const pay = card('feast');
+    me(s, 0).hand = [keep, pay];
+    s.current = 1;
+    const r = card('raid');
+    me(s, 1).hand = [r];
+    s = drive(applyAction(s, 'p1', { type: 'play', cardId: r.id, target: 'p0' }), give('p0', [pay.id], 'cards'));
+    expect(me(s, 0).hand.map((c) => c.id)).toEqual([keep.id]);
+    expect(me(s, 1).hand).toHaveLength(0);
+  });
+});
+
+describe('ขงหยง', () => {
+  it('แบ่งสาลี่ + วาจาคมคาย', () => {
+    let s = table(['kongrong', 'zhangliao', 'luxun', 'caocao']);
+    s = nextTurnOf(s, 0, choose('p0', 'p1'));
+    expect(me(s, 0).hand).toHaveLength(2);
+    expect(me(s, 1).hand).toHaveLength(1);
+    let t = table(['zhangliao', 'kongrong', 'luxun', 'caocao']);
+    const d = card('duel');
+    me(t, 0).hand = [d];
+    const top = card('feast');
+    stack(t, top);
+    t = drive(applyAction(t, 'p0', { type: 'play', cardId: d.id, target: 'p1' }));
+    expect(me(t, 1).hand.map((c) => c.id)).toEqual([top.id]);
+  });
+});
+
+describe('นางเจ๋าสี', () => {
+  it('ภัยแห่งความงาม: a man striking her throws a card first', () => {
+    let s = table(['zhangliao', 'ladyzou', 'luxun', 'caocao']);
+    me(s, 0).hand = [card('feast')];
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 0).hand).toHaveLength(0);
+    expect(me(s, 1).hp).toBe(2);
+  });
+
+  it('ราตรีแห่งอ้วนเซีย: his next turn has no play phase', () => {
+    let s = table(['ladyzou', 'zhangliao', 'luxun', 'caocao']);
+    s = useSkill(s, 0, 'wanchengNight', [], 1);
+    s = nextTurnOf(s, 1);
+    expect(s.current).toBe(2);
+    expect(activeSkills(me(s, 0)).some((x) => x.key === 'wanchengNight')).toBe(false);
+  });
+});
+
+describe('ม้าเท้ง', () => {
+  it('ม้าศึกซีเหลียง + ราชโองการในเข็มขัด', () => {
+    let s = table(['mateng', 'zhangliao', 'luxun', 'caocao']);
+    expect(distance(s.players, 'p0', 'p2')).toBe(1);
+    me(s, 0).equip.horseMinus = card('swiftHorse');
+    me(s, 1).equip.horsePlus = card('warHorse');
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).equip.horsePlus).toBeUndefined();
+  });
+});
+
+describe('กี๋เหลง', () => {
+  it('ทวนสามแฉก: one more card strikes the next seat too', () => {
+    let s = table(['jiling', 'zhangliao', 'luxun', 'caocao']);
+    const pay = card('feast');
+    me(s, 0).hand = [pay];
+    s = drive(strike(s, 0, 1), any(choose('p0', 'p2'), give('p0', [pay.id], 'cards')));
+    expect(me(s, 1).hp).toBe(3);
+    expect(me(s, 2).hp).toBe(2);
+  });
+});
+
+describe('เดนห้อง', () => {
+  it('คาดการณ์ศึก + คำทัดทาน', () => {
+    let s = table(['tianfeng', 'zhangliao', 'luxun', 'caocao']);
+    stack(s, card('feast', 'heart'));
+    s = nextTurnOf(s, 0, choose('p0', 'red'));
+    expect(me(s, 0).hand).toHaveLength(3);
+    s = drive(useSkill(s, 0, 'remonstrate', [], 1));
+    expect(me(s, 0).hand).toHaveLength(4);
+    expect(me(s, 1).hand).toHaveLength(1);
+    expect(s.reveal).toBeNull();
+  });
+});
+
+describe('อิ๋วกิ๊ด', () => {
+  it('น้ำมนต์ + วิญญาณหลอกหลอน', () => {
+    let s = table(['yuji', 'zhangliao', 'luxun', 'caocao']);
+    me(s, 1).hp = 2;
+    const club = card('feast', 'club');
+    me(s, 0).hand = [club];
+    s = useSkill(s, 0, 'holyWater', [club.id], 1);
+    expect(me(s, 1).hp).toBe(3);
+    let t = table(['zhangliao', 'yuji', 'luxun', 'caocao'], roles4);
+    me(t, 1).hp = 1;
+    t = drive(strike(t, 0, 1));
+    expect(me(t, 0).haunted).toBe(true);
+    stack(t, card('strike', 'spade'));
+    t = nextTurnOf(t, 0);
+    expect(me(t, 0).hp).toBe(3);
+  });
+});
+
+describe('เขาฮิว', () => {
+  it('เปิดโปงอัวเชา: one of A’s cards goes to B, then he draws', () => {
+    let s = table(['xuyou', 'zhangliao', 'luxun', 'caocao']);
+    const x = card('elixir');
+    me(s, 1).hand = [x];
+    s = drive(useSkill(s, 0, 'exposeWuchao', [], 1), choose('p0', 'p2'));
+    expect(me(s, 2).hand.map((c) => c.id)).toEqual([x.id]);
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+});
+
+describe('โลติด', () => {
+  it('สอนศิษย์ + ปราบโจรโพกผ้าเหลือง', () => {
+    let s = table(['luzhi', 'zhangliao', 'luxun', 'caocao']);
+    const c = card('feast');
+    me(s, 0).hand = [c];
+    s = useSkill(s, 0, 'teachStudent', [c.id], 1);
+    expect(me(s, 0).hand).toHaveLength(1);
+    expect(me(s, 1).hand).toHaveLength(2);
+    let t = table(['zhangliao', 'luzhi', 'luxun', 'caocao']);
+    const g = card('guard');
+    me(t, 1).hand = [g];
+    const v = card('volley');
+    me(t, 0).hand = [v];
+    t = drive(applyAction(t, 'p0', { type: 'play', cardId: v.id }), give('p1', [g.id], 'guard'));
+    expect(me(t, 1).hp).toBe(3);
+    expect(me(t, 1).hand).toHaveLength(1);
+  });
+});
+
+describe('เตียวสิ้ว', () => {
+  it('ซุ่มตีอ้วนเซีย: a guarded strike nearby lets him strike the attacker', () => {
+    let s = table(['zhangliao', 'luxun', 'caocao', 'zhangxiu']);
+    const g = card('guard');
+    const st = card('strike');
+    me(s, 1).hand = [g];
+    me(s, 3).hand = [st];
+    s = drive(strike(s, 0, 1), any(give('p1', [g.id], 'guard'), give('p3', [st.id], 'cards')));
+    expect(me(s, 1).hp).toBe(3);
+    expect(me(s, 0).hp).toBe(3);
+  });
+
+  it('ยอมสวามิภักดิ์: dying, give the hand to the attacker and live on 1 HP', () => {
+    let s = table(['zhangliao', 'zhangxiu', 'luxun', 'caocao']);
+    me(s, 1).hp = 1;
+    me(s, 1).hand = [card('feast'), card('supply')];
+    s = drive(strike(s, 0, 1), choose('p1', 'yes'));
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 0).hand).toHaveLength(2);
+  });
+});

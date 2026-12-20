@@ -113,6 +113,37 @@ const PICK_RANK: Record<string, number> = {
   ladygan: 18,
   liushan: 19,
   zhugezhan: 19,
+  caoren: 5,
+  menghuo: 6,
+  jiaxu: 7,
+  zhangxiu: 8,
+  jiangwei: 9,
+  mateng: 10,
+  lukang: 11,
+  panfeng: 12,
+  yuejin: 13,
+  dingfeng: 13,
+  haozhao: 14,
+  jiling: 14,
+  huangyueying: 15,
+  pangtong: 15,
+  zhangzhao: 16,
+  xiaoqiao: 16,
+  yanyan: 16,
+  chendao: 17,
+  zhanghe: 17,
+  guanqiujian: 17,
+  kuai: 18,
+  wangji: 18,
+  luji: 18,
+  sunliang: 18,
+  zhoufei: 18,
+  kongrong: 19,
+  ladyzou: 19,
+  tianfeng: 19,
+  yuji: 19,
+  xuyou: 19,
+  luzhi: 19,
 };
 function choosePick(options: string[], salt: number): string {
   // Prefer strong generals, with deterministic jitter from the game seed so bots vary from game to game.
@@ -297,6 +328,40 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const foe = [...players].sort((a, b) => attitude(s, me, b) - attitude(s, me, a))[0];
       return foe?.id ?? opts[0].id;
     }
+    case 'foresee':
+      return opts[(s.rng >>> 3) % 2].id;
+    case 'sharePears': {
+      const f = players.filter((p) => isFriend(s, me, p)).sort((a, b) => a.hand.length - b.hand.length)[0];
+      return f?.id ?? 'normal';
+    }
+    case 'trident':
+    case 'changeMaster':
+    case 'kuaiPlan':
+    case 'exposeTo': {
+      const pick = key === 'exposeTo' ? players.find((p) => isFriend(s, me, p)) ?? players.find((p) => !isEnemy(s, me, p)) : players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
+      return pick?.id ?? (has('no') ? 'no' : opts[0].id);
+    }
+    case 'chainSecond': {
+      const a = getPlayer(s, d.a);
+      const foe = players.filter((p) => p.id !== a.id && isEnemy(s, me, p))[0];
+      return foe?.id ?? players.find((p) => !isFriend(s, me, p) && p.id !== me.id)?.id ?? opts[0].id;
+    }
+    case 'inciteStrike': {
+      const foe = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
+      if (foe) return foe.id;
+      const unknown = players.find((p) => !isFriend(s, me, p));
+      return unknown && me.hp <= 2 ? unknown.id : 'no';
+    }
+    case 'captureTake':
+    case 'greatAxe':
+      for (const slot of ['weapon', 'armor', 'horseMinus', 'horsePlus']) if (has(`eq:${slot}`)) return `eq:${slot}`;
+      return opts[0].id;
+    case 'surrender':
+      return 'yes';
+    case 'phoenixFall': {
+      const f = players.filter((p) => isFriend(s, me, p))[0];
+      return f?.id ?? 'no';
+    }
     case 'yinping':
       return has('horse') && !has('clubs') ? 'horse' : has('clubs') ? 'clubs' : opts[0].id;
     case 'sevenStepsType':
@@ -356,7 +421,33 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
       return c && cardValue(me, c) < 8 ? take([c]) : pass;
     }
     case 'sevenStepsTake':
+    case 'pearPick':
+    case 'exposePick':
       return take(dearest(me, pool));
+    case 'ratCaseTake':
+      return pool.length ? take(dearest(me, pool)) : pass;
+    case 'peekTop': {
+      // own turn: keep a good card to draw; otherwise leave the deck alone
+      if (d.why !== 'ดูดาว' || !pool.length) return pass;
+      return cardValue(me, pool[0]) >= 5 ? pass : take(pool);
+    }
+    case 'fortress':
+      return me.hand.length >= 2 ? take(cheapest(me, pool)) : pass;
+    case 'fortGuard':
+      return pool.length ? take(cheapest(me, pool)) : pass;
+    case 'chencangPay':
+    case 'tridentPay':
+    case 'changeMasterPay': {
+      const c = cheapest(me, pool)[0];
+      return c && cardValue(me, c) < 8 ? take([c]) : pass;
+    }
+    case 'survive': {
+      const c = cheapest(me, pool)[0];
+      const hurts = ['duel', 'sabotage', 'raid', 'confine'].includes(d.kind);
+      return c && hurts && cardValue(me, c) < 8 ? take([c]) : pass;
+    }
+    case 'seeHand':
+      return pass;
     case 'relyGraceGive': {
       const to = getPlayer(s, d.to);
       return pool.length && !isEnemy(s, me, to) ? take(cheapest(me, pool)) : pass;
@@ -516,6 +607,79 @@ function playTurn(s: GameState, me: Player): Action {
     const f = friends(skillTargets(table, me.id, join))[0];
     if (heart && f) return { type: 'skill', key: 'joinAlliance', cardIds: [heart.id], target: f.id };
   }
+  const inv = skill('inventor');
+  if (inv && usable(me).length >= 2) {
+    const gear = [...s.discard].reverse().find((c) => CARD_DEFS[c.def].slot);
+    if (gear && !me.equip[CARD_DEFS[gear.def].slot!]) {
+      const c = cheapest(me, usable(me))[0];
+      if (cardValue(me, c) <= 5) return { type: 'skill', key: 'inventor', cardIds: [c.id] };
+    }
+  }
+  if (skill('twinPlans') && usable(me).length >= 3) {
+    for (const red of [true, false]) {
+      const two = cheapest(me, usable(me).filter((c) => isRed(c) === red && cardValue(me, c) <= 5)).slice(0, 2);
+      if (two.length < 2) continue;
+      if (red || s.players.some((p) => p.alive && isEnemy(s, me, p) && targetsForSab(s, me, p))) return { type: 'skill', key: 'twinPlans', cardIds: two.map((c) => c.id) };
+    }
+  }
+  const chainS = skill('chainPlan');
+  if (chainS) {
+    const club = cheapest(me, usable(me).filter((c) => c.suit === 'club' && cardValue(me, c) < 8))[0];
+    const foes = enemies(skillTargets(table, me.id, chainS));
+    if (club && foes.length >= 2) return { type: 'skill', key: 'chainPlan', cardIds: [club.id], target: foes[0].id };
+  }
+  const lure = skill('lureZither');
+  if (lure) {
+    const heart = cheapest(me, usable(me).filter((c) => c.suit === 'heart' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
+    const a = enemies(skillTargets(table, me.id, lure))[0];
+    if (heart && a) return { type: 'skill', key: 'lureZither', cardIds: [heart.id], target: a.id };
+  }
+  const minister = skill('innerMinister');
+  if (minister && usable(me).length >= 2) {
+    const f = friends(skillTargets(table, me.id, minister)).filter((p) => p.id !== me.id)[0];
+    if (f) return { type: 'skill', key: 'innerMinister', cardIds: [cheapest(me, usable(me))[0].id], target: f.id };
+  }
+  const rat = skill('ratCase');
+  if (rat) {
+    const t = enemies(skillTargets(table, me.id, rat)).sort((a, b) => b.hand.length - a.hand.length)[0];
+    if (t && t.hand.length >= 2) return { type: 'skill', key: 'ratCase', cardIds: [], target: t.id };
+  }
+  const incite = skill('incite');
+  if (incite) {
+    const strikes = usable(me).filter((c) => kindOf(c) === 'strike');
+    const f = friends(skillTargets(table, me.id, incite)).find((p) => s.players.some((x) => x.alive && x.id !== me.id && isEnemy(s, me, x) && inRange(table, p, x.id)));
+    if (f && strikes.length >= 2) return { type: 'skill', key: 'incite', cardIds: [strikes[0].id], target: f.id };
+  }
+  const night = skill('wanchengNight');
+  if (night) {
+    const t = enemies(skillTargets(table, me.id, night)).filter((p) => p.hand.length >= 3)[0];
+    if (t) return { type: 'skill', key: 'wanchengNight', cardIds: [], target: t.id };
+  }
+  const rem = skill('remonstrate');
+  if (rem) {
+    const opts = skillTargets(table, me.id, rem).map((id) => getPlayer(s, id));
+    const t = opts.find((p) => isFriend(s, me, p)) ?? opts.find((p) => !isEnemy(s, me, p)) ?? opts[0];
+    if (t) return { type: 'skill', key: 'remonstrate', cardIds: [], target: t.id };
+  }
+  const water = skill('holyWater');
+  if (water) {
+    const club = cheapest(me, usable(me).filter((c) => c.suit === 'club' && cardValue(me, c) < 8))[0];
+    const hurt = skillTargets(table, me.id, water)
+      .map((id) => getPlayer(s, id))
+      .filter((p) => p.id === me.id || isFriend(s, me, p))
+      .sort((a, b) => a.hp - b.hp)[0];
+    if (club && hurt) return { type: 'skill', key: 'holyWater', cardIds: [club.id], target: hurt.id };
+  }
+  const expose = skill('exposeWuchao');
+  if (expose) {
+    const a = enemies(skillTargets(table, me.id, expose))[0];
+    if (a && s.players.some((p) => p.alive && p.id !== me.id && p.id !== a.id)) return { type: 'skill', key: 'exposeWuchao', cardIds: [], target: a.id };
+  }
+  const teach = skill('teachStudent');
+  if (teach && usable(me).length >= 2) {
+    const f = friends(skillTargets(table, me.id, teach))[0];
+    if (f) return { type: 'skill', key: 'teachStudent', cardIds: [cheapest(me, usable(me))[0].id], target: f.id };
+  }
   if (skill('transform') && usable(me).length >= 4) {
     const two = cheapest(me, usable(me)).slice(0, 2);
     if (two.every((c) => cardValue(me, c) <= 5)) return { type: 'skill', key: 'transform', cardIds: two.map((c) => c.id) };
@@ -545,6 +709,12 @@ function playTurn(s: GameState, me: Player): Action {
     const strikes = usable(me).filter((c) => kindOf(c) === 'strike');
     const t = enemies(skillTargets(table, me.id, duelSkill))[0];
     if (t && strikes.length >= 2) return { type: 'skill', key: 'shentingDuel', cardIds: [strikes[0].id], target: t.id };
+  }
+  const zither = skill('inheritedZither');
+  if (zither) {
+    const dia = cheapest(me, usable(me).filter((c) => c.suit === 'diamond' && cardValue(me, c) < 8))[0];
+    const t = enemies(skillTargets(table, me.id, zither))[0];
+    if (dia && t) return { type: 'skill', key: 'inheritedZither', cardIds: [dia.id], target: t.id };
   }
   const red = skill('redCliff');
   if (red) {
@@ -626,4 +796,9 @@ function playTurn(s: GameState, me: Player): Action {
     }
   }
   return { type: 'endPlay' };
+}
+
+/** Could this bot's sabotage reach that player? */
+function targetsForSab(s: GameState, me: Player, p: Player): boolean {
+  return skillTargets(seatsOf(s), me.id, { key: 'x', label: '', count: 0, filter: 'any', zone: 'usable', target: 'sabotage' }).includes(p.id);
 }

@@ -107,12 +107,14 @@ export const isDelayedKind = (k: CardKind) => k === 'lightning' || k === 'confin
 export const isEquipKind = (k: CardKind) => k === 'weapon' || k === 'armor' || k === 'horsePlus' || k === 'horseMinus';
 
 /** Which cards a skill or prompt accepts. */
-export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic';
+export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic' | 'none';
 
 export function matchFilter(c: Card, f: CardFilter): boolean {
   switch (f) {
     case 'any':
       return true;
+    case 'none':
+      return false;
     case 'guard':
     case 'strike':
       return kindOf(c) === f;

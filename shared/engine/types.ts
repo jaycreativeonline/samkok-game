@@ -65,6 +65,12 @@ export interface Player {
   noStrikeFemale: boolean;
   /** Sun Quan's investment: who got the card. */
   invest?: string;
+  /** บังทอง's chain: the two players linked until his next turn. */
+  chain?: string[];
+  /** Haunted by อิ๋วกิ๊ด: judges at every turn start for the rest of the game. */
+  haunted?: boolean;
+  /** นางเจ๋าสี: this player's next turn has no play phase. */
+  noPlayNext?: boolean;
   /** Skills used this turn (cleared at the start of every turn). */
   turnUsed: string[];
   /** Skills used this round (cleared at the start of the player's own turn). */
@@ -88,7 +94,7 @@ export interface Player {
 /** Where a damage came from. */
 export type Via = 'strike' | 'tactic' | 'loss';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish' | 'jadeSeal';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish' | 'jadeSeal' | 'haunt';
 
 export interface EffectInfo {
   kind: CardKind;
@@ -116,6 +122,12 @@ export type Task =
       trapAsked?: boolean;
       /** ซุนเกี๋ยน has been asked about ผ้าโพกหัวแดง. */
       scarfAsked?: boolean;
+      /** โจหยิน has been asked about using a plan card as a guard. */
+      fortAsked?: boolean;
+      /** งักจิ้น's first strike: armor does nothing against it. */
+      noArmor?: boolean;
+      /** Part of a volley / barbarian (โลติด draws when it is fended off). */
+      aoe?: boolean;
       /** Sun Quan's ruler skill: which helper we are asking. */
       helperIdx?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
@@ -135,9 +147,10 @@ export type Task =
       pre?: number[];
     }
   /** duel: the loss of a duel (ไทสูจู้'s วีรชนกตัญญู). */
-  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean; duel?: boolean }
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean }
   | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean }
-  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number }
+  /** phoenixTo: who บังทอง leaves his cards to. */
+  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number; phoenixAsked?: boolean; phoenixTo?: string }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
   | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
