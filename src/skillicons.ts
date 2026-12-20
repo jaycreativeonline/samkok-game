@@ -1,6 +1,6 @@
 /**
  * Skill-type badges: small round seals drawn in SVG, in place of the emoji markers
- * (🔵 🟢 🟡 🔴 🟣 ⭐ 👑 💗 🛡️ 🪙) that the general data uses.
+ * (🔵 🟢 🟡 🔴 🟣 ⭐ 👑 💗 🛡️ 🪙 ⚖️) that the general data uses.
  */
 const W = '#fff6e2';
 
@@ -44,6 +44,14 @@ const BADGES: Record<string, Badge> = {
     bg: '#4f5a66',
     glyph: (bg) =>
       `<path d="M12 5.4 17.6 7.4V11.4C17.6 15 15.2 17.5 12 18.6 8.8 17.5 6.4 15 6.4 11.4V7.4Z" fill="${W}"/><path d="M12 8.6V15.4M9 11.6H15" stroke="${bg}" stroke-width="1.6" stroke-linecap="round"/>`,
+  },
+  // double-edged: a balance scale
+  '⚖️': {
+    bg: '#5a4a6e',
+    glyph: () =>
+      `<path d="M12 6V17.4M8.6 18.2H15.4M6.4 8.4H17.6" stroke="${W}" stroke-width="1.5" stroke-linecap="round"/>` +
+      `<path d="M6.4 8.4 4.6 12.6H8.2Z M17.6 8.4 15.8 12.6H19.4Z" fill="none" stroke="${W}" stroke-width="1.1" stroke-linejoin="round"/>` +
+      `<path d="M4.6 12.6A1.8 1.4 0 0 0 8.2 12.6Z M15.8 12.6A1.8 1.4 0 0 0 19.4 12.6Z" fill="${W}"/>`,
   },
   // gold: an old square-holed coin
   '🪙': {

@@ -49,6 +49,23 @@ const LOOKS: Record<string, Look> = {
   dongzhuo: { bg: QUN, skin: '#d5a47c', hair: '#120d0a', beard: 'full', hat: 'official', hatColor: '#2b1f17', hatAccent: '#d9b44a', brows: 'fierce', armor: '#4a2f22', armorAccent: '#d9b44a', extra: 'none' },
   yuanshao: { bg: QUN, skin: '#ecc8a0', hair: '#15100c', beard: 'goatee', hat: 'crown', hatColor: '#d9b44a', hatAccent: '#3b3227', brows: 'calm', armor: '#8a6a3e', armorAccent: '#f0dca8', extra: 'none' },
   huatuo: { bg: QUN, skin: '#ecd0ad', hair: '#d8d4cc', beard: 'long', beardColor: '#e4e0d8', hat: 'scholar', hatColor: '#5a6a4a', hatAccent: '#e9e2cf', brows: 'soft', armor: '#7a8a5e', armorAccent: '#e9e2cf', extra: 'none' },
+  // expansion 1 (drawn stand-ins until the painted portraits arrive)
+  xuchu: { bg: WEI, skin: '#d9a77c', hair: '#0f0c09', beard: 'full', hat: 'band', hatColor: '#2a3f6b', hatAccent: '#c9a13b', brows: 'fierce', armor: '#c08a62', armorAccent: '#2a3f6b', extra: 'none' },
+  dianwei: { bg: WEI, skin: '#8a5a3c', hair: '#0d0a08', beard: 'spiky', hat: 'helmet', hatColor: '#3b4a6b', hatAccent: '#8d97b5', brows: 'fierce', armor: '#2a3f6b', armorAccent: '#8d97b5', extra: 'none' },
+  xiahouyuan: { bg: WEI, skin: '#e3b88d', hair: '#120e0b', beard: 'thin', hat: 'helmet', hatColor: '#a9b4cf', hatAccent: '#2a3f6b', brows: 'calm', armor: '#4a5878', armorAccent: '#d9dee8', extra: 'none' },
+  xunyu: { bg: WEI, skin: '#f2d4b2', hair: '#1a1410', beard: 'thin', hat: 'official', hatColor: '#1c2238', hatAccent: '#e9e2cf', brows: 'soft', armor: '#e6e0d0', armorAccent: '#33405e', extra: 'none' },
+  machao: { bg: SHU, skin: '#f0cfa8', hair: '#140f0b', beard: 'none', hat: 'feathers', hatColor: '#d9dee8', hatAccent: '#2f6a3a', brows: 'fierce', armor: '#d9dee8', armorAccent: '#2f6a3a', extra: 'none' },
+  huangzhong: { bg: SHU, skin: '#e4c09a', hair: '#e8e4dc', beard: 'long', beardColor: '#f0ece4', hat: 'helmet', hatColor: '#c9a13b', hatAccent: '#2f6a3a', brows: 'fierce', armor: '#2f6a3a', armorAccent: '#c9a13b', extra: 'none' },
+  weiyan: { bg: SHU, skin: '#a8563f', hair: '#0d0a08', beard: 'spiky', hat: 'band', hatColor: '#24401f', hatAccent: '#b83a2c', brows: 'fierce', armor: '#24401f', armorAccent: '#8a6a2e', extra: 'none' },
+  zhurong: { bg: SHU, skin: '#c98d5e', hair: '#1a0f0c', beard: 'none', hat: 'bun', hatColor: '#c9a13b', hatAccent: '#b83a2c', brows: 'fierce', armor: '#8a5a2e', armorAccent: '#2f6a3a', extra: 'earrings', lips: '#a8322a' },
+  lvmeng: { bg: WU, skin: '#ecc59c', hair: '#140f0b', beard: 'goatee', hat: 'hood', hatColor: '#efe8d6', hatAccent: '#a3322a', brows: 'calm', armor: '#a3322a', armorAccent: '#efe8d6', extra: 'none' },
+  huanggai: { bg: WU, skin: '#d9ac82', hair: '#d8d4cc', beard: 'full', beardColor: '#e4e0d8', hat: 'band', hatColor: '#a3322a', hatAccent: '#d9b44a', brows: 'fierce', armor: '#6b2a20', armorAccent: '#d9b44a', extra: 'none' },
+  daqiao: { bg: WU, skin: '#f8dcc4', hair: '#15100c', beard: 'none', hat: 'bun', hatColor: '#d9b44a', hatAccent: '#c73a2c', brows: 'soft', armor: '#e8a08e', armorAccent: '#f5e6c8', extra: 'earrings', lips: '#c2354f' },
+  zhoutai: { bg: WU, skin: '#c99366', hair: '#0e0b08', beard: 'none', hat: 'band', hatColor: '#6b2a20', hatAccent: '#d9b44a', brows: 'fierce', armor: '#8a3a2a', armorAccent: '#d9b44a', extra: 'none' },
+  huaxiong: { bg: QUN, skin: '#c99a72', hair: '#0e0b08', beard: 'full', hat: 'helmet', hatColor: '#4a3a2c', hatAccent: '#8a6a3e', brows: 'fierce', armor: '#3b3227', armorAccent: '#a3322a', extra: 'none' },
+  zhangjiao: { bg: QUN, skin: '#e4c8a6', hair: '#9a948a', beard: 'long', beardColor: '#b4aea4', hat: 'band', hatColor: '#d9b44a', hatAccent: '#8a6a2e', brows: 'fierce', armor: '#c9a13b', armorAccent: '#5a4a2e', extra: 'none' },
+  yanliang: { bg: QUN, skin: '#b5412f', hair: '#120d0a', beard: 'spiky', hat: 'helmet', hatColor: '#5a4a3a', hatAccent: '#d9b44a', brows: 'fierce', armor: '#4a2f22', armorAccent: '#d9b44a', extra: 'none' },
+  zuoci: { bg: QUN, skin: '#ecd0ad', hair: '#d8d4cc', beard: 'long', beardColor: '#e4e0d8', hat: 'scholar', hatColor: '#4a3a5a', hatAccent: '#e9e2cf', brows: 'calm', armor: '#6a5a7a', armorAccent: '#e9e2cf', extra: 'fan' },
   diaochan: { bg: QUN, skin: '#f8dcc4', hair: '#15100c', beard: 'none', hat: 'bun', hatColor: '#d9b44a', hatAccent: '#d0457a', brows: 'soft', armor: '#e7a7bd', armorAccent: '#f5e6c8', extra: 'earrings', lips: '#c2354f' },
 };
 

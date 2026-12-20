@@ -25,6 +25,9 @@ export interface PublicPlayer {
   gameUsed: string[];
   poisoned: boolean;
   poisonUsed: boolean;
+  bonusDmg?: number;
+  freeReach?: boolean;
+  rangeBonus?: number;
   /** Shown only for the ruler, dead players, or after the game. */
   role: Role | null;
 }
@@ -111,6 +114,9 @@ export function publicView(s: GameState): PublicView {
       gameUsed: p.gameUsed,
       poisoned: !!p.poisoned,
       poisonUsed: !!p.poisonUsed,
+      bonusDmg: p.bonusDmg ?? 0,
+      freeReach: !!p.freeReach,
+      rangeBonus: p.rangeBonus ?? 0,
       role: over || !p.alive || p.role === 'ruler' ? p.role : null,
     })),
     current: s.current,

@@ -1,7 +1,7 @@
 import { CARD_DEFS, isRed, kindOf, matchFilter } from './cards';
 import { currentActor, getPlayer, judgeGood, seatsOf, zoneCards } from './engine';
 import { isFemale } from './generals';
-import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, skillTargets, strikeLimit, validTargets } from './rules';
+import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, inRange, skillTargets, strikeLimit, validTargets } from './rules';
 import type { Action, Card, EffectInfo, GameState, Player } from './types';
 
 /**
@@ -79,6 +79,25 @@ const PICK_ORDER = [
   'sunshangxiang',
   'diaochan',
 ];
+/** Expansion generals slot in at these ranks (lower = picked sooner). */
+const PICK_RANK: Record<string, number> = {
+  zhoutai: 2,
+  huaxiong: 3,
+  machao: 4,
+  dianwei: 6,
+  xuchu: 7,
+  huangzhong: 8,
+  yanliang: 9,
+  xiahouyuan: 10,
+  lvmeng: 11,
+  weiyan: 12,
+  huanggai: 13,
+  xunyu: 14,
+  zuoci: 15,
+  zhangjiao: 16,
+  zhurong: 17,
+  daqiao: 18,
+};
 function choosePick(options: string[], salt: number): string {
   // Prefer strong generals, with deterministic jitter from the game seed so bots vary from game to game.
   const jitter = (g: string) => {
@@ -86,7 +105,7 @@ function choosePick(options: string[], salt: number): string {
     for (let i = 0; i < g.length; i++) h = Math.imul(h ^ g.charCodeAt(i), 2654435761) >>> 0;
     return (h % 1000) / 1000;
   };
-  const rank = (g: string) => (PICK_ORDER.includes(g) ? PICK_ORDER.indexOf(g) : 20) / 20 + jitter(g) * 1.2;
+  const rank = (g: string) => (PICK_ORDER.includes(g) ? PICK_ORDER.indexOf(g) : (PICK_RANK[g] ?? 20)) / 20 + jitter(g) * 1.2;
   return [...options].sort((a, b) => rank(a) - rank(b))[0];
 }
 
@@ -156,7 +175,7 @@ function answerPrompt(s: GameState, me: Player): Action {
 
   const matching = cheapest(
     me,
-    usable(me).filter((c) => answersPrompt(me, prompt.kind, c, prompt.about)),
+    usable(me).filter((c) => answersPrompt(me, prompt.kind, c, prompt.about, prompt.redGuard)),
   );
 
   if (prompt.kind === 'nullify') {
@@ -247,6 +266,25 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
       return t?.id ?? 'no';
     }
+    case 'forcedMarch': {
+      // worth one card only when there is a strike to make and someone to hit
+      const strikes = usable(me).filter((c) => kindOf(c) === 'strike').length;
+      const foes = s.players.filter((p) => p.alive && isEnemy(s, me, p)).length;
+      return strikes >= 2 && foes > 0 ? 'skill' : 'normal';
+    }
+    case 'recommend': {
+      // yourself, unless a friend is much shorter of cards
+      const f = players.filter((p) => p.id !== me.id && isFriend(s, me, p)).sort((a, b) => a.hand.length - b.hand.length)[0];
+      return f && f.hand.length + 2 < me.hand.length ? f.id : me.id;
+    }
+    case 'tigerWolfB': {
+      const foe = [...players].sort((a, b) => attitude(s, me, b) - attitude(s, me, a))[0];
+      return foe?.id ?? opts[0].id;
+    }
+    case 'transform': {
+      const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => attitude(s, me, b) - attitude(s, me, a))[0];
+      return t?.id ?? 'supply';
+    }
   }
   return has('no') ? 'no' : opts[0].id;
 }
@@ -267,6 +305,11 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
     case 'peachOath': {
       const t = getPlayer(s, d.who);
       return isFriend(s, me, t) && pool.length >= 2 ? take(cheapest(me, pool)) : pass;
+    }
+    case 'tigerWolfStrike': {
+      const b = getPlayer(s, d.b);
+      // hit an enemy; otherwise only to keep a valuable card from being taken
+      return pool.length && (isEnemy(s, me, b) || !isFriend(s, me, b)) ? take(pool) : pass;
     }
     case 'counter':
     case 'feignStrike': {
@@ -322,8 +365,9 @@ function playTurn(s: GameState, me: Player): Action {
 
   // 2. Healing / drawing
   const elixir = byKind('elixir')[0];
-  if (elixir && me.hp < me.maxHp - (me.hand.length > me.hp + 1 ? 0 : 1)) return { type: 'play', cardId: elixir.id, target: me.id };
-  if (elixir && me.hp >= me.maxHp - 1) {
+  const selfHeal = !!elixir && validTargets(table, me.id, elixir).includes(me.id);
+  if (selfHeal && me.hp < me.maxHp - (me.hand.length > me.hp + 1 ? 0 : 1)) return { type: 'play', cardId: elixir.id, target: me.id };
+  if (elixir && (me.hp >= me.maxHp - 1 || !selfHeal)) {
     const hurt = friends(validTargets(table, me.id, elixir)).filter((p) => p.id !== me.id && p.hp <= Math.min(2, p.maxHp - 1)).sort((a, b) => a.hp - b.hp)[0];
     if (hurt) return { type: 'play', cardId: elixir.id, target: hurt.id };
   }
@@ -376,6 +420,37 @@ function playTurn(s: GameState, me: Player): Action {
     if (score >= 2) return { type: 'skill', key: 'burnCamps', cardIds: [] };
   }
 
+  const tea = skill('teaComfort');
+  if (tea) {
+    const heart = cheapest(me, usable(me).filter((c) => c.suit === 'heart' && kindOf(c) !== 'elixir'))[0];
+    const f = friends(skillTargets(table, me.id, tea)).sort((a, b) => a.hp - a.maxHp - (b.hp - b.maxHp))[0];
+    if (heart && f && (f.hp < f.maxHp || cardValue(me, heart) < 5)) return { type: 'skill', key: 'teaComfort', cardIds: [heart.id], target: f.id };
+  }
+  const bitter = skill('bitterFlesh');
+  if (bitter && me.hp >= 3) {
+    const t = skillTargets(table, me.id, bitter)
+      .map((id) => getPlayer(s, id))
+      .filter((p) => !isFriend(s, me, p) && usable(p).length >= 2)
+      .sort((a, b) => usable(b).length - usable(a).length)[0];
+    if (t) return { type: 'skill', key: 'bitterFlesh', cardIds: [], target: t.id };
+  }
+  const taiping = skill('taiping');
+  if (taiping) {
+    const spade = cheapest(me, usable(me).filter((c) => c.suit === 'spade' && cardValue(me, c) < 8))[0];
+    const t = enemies(skillTargets(table, me.id, taiping))[0];
+    if (spade && t) return { type: 'skill', key: 'taiping', cardIds: [spade.id], target: t.id };
+  }
+  const tiger = skill('tigerWolf');
+  if (tiger) {
+    // set an enemy on someone else: whatever they do, the bot's side gains
+    const a = enemies(skillTargets(table, me.id, tiger))[0];
+    if (a) return { type: 'skill', key: 'tigerWolf', cardIds: [], target: a.id };
+  }
+  if (skill('transform') && usable(me).length >= 4) {
+    const two = cheapest(me, usable(me)).slice(0, 2);
+    if (two.every((c) => cardValue(me, c) <= 5)) return { type: 'skill', key: 'transform', cardIds: two.map((c) => c.id) };
+  }
+
   // 4. Targeted tactics (and skills that act like them)
   for (const kind of ['confine', 'duel', 'raid', 'sabotage']) {
     for (const c of byKind(kind)) {
@@ -408,6 +483,27 @@ function playTurn(s: GameState, me: Player): Action {
   const strikeCard = byKind('strike')[0];
   if (poison && strikeCard && !me.poisoned && enemies(validTargets(table, me.id, strikeCard)).length > 0) {
     return { type: 'play', cardId: poison.id };
+  }
+
+  // 6b. Skills that make the next strike hit harder or further
+  if (strikeCard && me.strikesUsed < strikeLimit(me)) {
+    const anyFoe = s.players.some((p) => p.alive && p.id !== me.id && isEnemy(s, me, p));
+    const strip = skill('stripArmor');
+    if (strip && !me.bonusDmg && enemies(validTargets(table, me.id, strikeCard)).length) {
+      const spare = usable(me).find((c) => CARD_DEFS[c.def].slot);
+      if (spare) return { type: 'skill', key: 'stripArmor', cardIds: [spare.id] };
+    }
+    if (skill('ziwuValley') && me.hp >= 3 && anyFoe && !me.freeReach) {
+      const far = s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !inRange(table, me, p.id));
+      const weak = enemies(validTargets(table, me.id, strikeCard)).some((p) => p.hp <= 2);
+      if (far.length || weak) return { type: 'skill', key: 'ziwuValley', cardIds: [] };
+    }
+  }
+  const knives = skill('flyingKnives');
+  if (knives) {
+    const dia = cheapest(me, usable(me).filter((c) => c.suit === 'diamond' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
+    const t = enemies(skillTargets(table, me.id, knives))[0];
+    if (dia && t) return { type: 'skill', key: 'flyingKnives', cardIds: [dia.id], target: t.id };
   }
 
   // 7. Strike

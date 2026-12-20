@@ -77,12 +77,18 @@ export interface Player {
   poisonUsed?: boolean;
   /** Skips their next draw phase (พี่ใหญ่ติน's ราชันไม่สิ้นชีพ). */
   skipDraw?: boolean;
+  /** The next strike this turn deals this much more (เคาทู, อุยเอี๋ยน). */
+  bonusDmg?: number;
+  /** The next strike this turn ignores range (อุยเอี๋ยน). */
+  freeReach?: boolean;
+  /** Attack range bonus until the end of this turn (แฮหัวเอี๋ยน, ลิบอง). */
+  rangeBonus?: number;
 }
 
 /** Where a damage came from. */
 export type Via = 'strike' | 'tactic' | 'loss';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish';
 
 export interface EffectInfo {
   kind: CardKind;
@@ -126,17 +132,19 @@ export type Task =
       /** Answered ahead of time, when everyone hit by a volley/barbarian was asked at once ([] = no card). */
       pre?: number[];
     }
-  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean }
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean }
   | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number }
   | { t: 'dying'; who: string; src: string | null; idx: number; stage: number }
-  | { t: 'duel'; src: string; tgt: string; turnOf: string }
+  /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
+  | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
   /** Volley / barbarian: everyone it hits is asked for their guard / strike at the same time; the answers are used in turn order. */
   | { t: 'aoeAsk'; kind: 'volley' | 'barbarian'; src: string; targets: string[]; answers: Record<string, number[]>; waiting?: string[]; ask?: number }
   /** Ask everyone holding a nullify whether to cancel the effect underneath. */
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
   | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
-  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean }
+  /** about: who the judgment is aimed at (เตียวก๊ก's ไท่ผิงเต้า). */
+  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { t: 'choice'; key: string; who: string; data: any };
 
@@ -170,6 +178,8 @@ export interface Prompt {
   tap?: 'draw' | 'judge';
   /** guard: may instead answer with this many cards of any kind (Zhang Fei). */
   alt?: { count: number; label: string };
+  /** guard: any red card will do as well (ไต้เกี้ยว's สะพานต้นหลิว). */
+  redGuard?: boolean;
 }
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
