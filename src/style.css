@@ -1134,14 +1134,10 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 .gdeck-pile { position: relative; flex: none; width: 58px; height: 84px; margin-left: 6px; }
 .gdeck-pile .gb, .fx-gback, .fx-gspent .fg-back {
   border-radius: 6px; border: 1px solid #c9a24a; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
-  background:
-    radial-gradient(circle at 50% 50%, #f3d27a 0 22%, transparent 23%),
-    radial-gradient(circle at 50% 50%, #3b1f5e 0 30%, transparent 31%),
-    repeating-linear-gradient(45deg, rgba(243, 210, 122, 0.16) 0 2px, transparent 2px 9px),
-    linear-gradient(160deg, #4a2a75, #1d1030);
+  /* the painted back (art/general-back.jpg, 400×600) once it is there; the drawn one shows until then */
+  background: url('/art/general-back.jpg') center / cover no-repeat, url('/art/general-back.svg') center / 100% 100% no-repeat, #2a1852;
 }
 .gdeck-pile .gb { position: absolute; inset: 0; }
-.gdeck-pile .gb::after, .fx-gback::after, .fx-gspent .fg-back::after { content: '將'; position: absolute; inset: 0; display: grid; place-items: center; font-family: serif; font-weight: 700; font-size: 1.15em; color: #3b1f5e; }
 .fx-gback, .fx-gspent .fg-back { position: fixed; }
 .fx-gspent .fg-back { position: absolute; }
 .gdeck-pile .gb:nth-child(2) { transform: translate(-3px, -3px); }
