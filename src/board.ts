@@ -677,6 +677,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       <section class="middle">
         <div class="table-row">
           <div class="deck-pile" title="กองจั่ว"><span class="cb"></span><span class="cb"></span><span class="cb"></span><b>${v.deckCount}</b></div>
+          ${v.generalDeck !== undefined ? `<div class="gdeck-pile" title="กองขุนพล (ร่างแปลงของจอเจ๋าจั่วจากกองนี้)"><span class="gb"></span><span class="gb"></span><span class="gb"></span><b>${v.generalDeck}</b><small>กองขุนพล</small></div>` : ''}
           <div class="status ${myPrompt ? 'asking' : myTurn ? 'my-turn' : ''}">${statusHtml(v, me, myPrompt, myTurn, selCard, sel, skill, altMode, discardSel.size, skillReady)}</div>
           <div class="discard-pile" title="การ์ดที่ถูกทิ้งล่าสุด">${v.discardTop ? cardMini(v.discardTop) : '<span class="muted">กองทิ้ง</span>'}</div>
         </div>

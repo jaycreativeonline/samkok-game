@@ -347,20 +347,25 @@ export function borrowable(general: string) {
   return (GENERALS[general]?.skills ?? []).filter((x) => x.type === 'main' && x.icon !== '⚖️');
 }
 
-/** จอเจ๋า draws forms from the generals not on the table (up to 4). */
+/** The "general deck" จอเจ๋า draws forms from: generals not on the table, not held as a form and not spent. */
+export function generalDeck(s: GameState): string[] {
+  const taken = new Set([...s.players.map((x) => x.general), ...s.players.flatMap((x) => [...(x.forms ?? []), ...(x.spentForms ?? [])])]);
+  return Object.keys(GENERALS).filter((g) => !taken.has(g) && borrowable(g).length > 0);
+}
+
+/** จอเจ๋า draws forms from the general deck, shuffled first (up to 4). */
 function dealForms(s: GameState, p: Player, n: number) {
   p.forms ??= [];
-  const taken = new Set([...s.players.map((x) => x.general), ...p.forms, ...(p.spentForms ?? [])]);
-  const pool = shuffle(
-    s,
-    Object.keys(GENERALS).filter((g) => !taken.has(g) && borrowable(g).length > 0),
-  );
+  const pool = shuffle(s, generalDeck(s));
   let got = 0;
   while (got < n && p.forms.length < 4 && pool.length) {
     p.forms.push(pool.pop()!);
     got++;
   }
-  if (got) log(s, `🎭 ${who(p)} ได้ร่างแปลง ${got} ใบ (มี ${p.forms.length} ใบ)`);
+  if (got) {
+    log(s, `🎭 ${who(p)} ได้ร่างแปลง ${got} ใบ (มี ${p.forms.length} ใบ)`);
+    fx(s, { kind: 'forms', to: p.id, label: String(got) });
+  }
 }
 
 function draw(s: GameState, p: Player, n: number) {
@@ -3110,6 +3115,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
         // the form is spent: it is thrown away for good
         me.forms = me.forms.filter((g) => g !== general);
         (me.spentForms ??= []).push(general);
+        fx(s, { kind: 'formSpent', to: me.id, label: general });
         log(s, `🎭 ${who(me)} เวทแปลงกาย: แปลงเป็น${GENERALS[general].name} ใช้สกิล ${skillDef(general, key as SkillKey)?.name} จนถึงเทิร์นหน้า แล้วทิ้งร่างแปลงนั้นไป (เหลือ ${me.forms.length} ใบ)`);
       }
       return;

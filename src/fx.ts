@@ -1,7 +1,7 @@
 import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
 import { setFxProbe } from './pace';
 import { cardFace } from './cardface';
-import { VIDEO_GENERALS } from './portraits';
+import { portraitHtml, VIDEO_GENERALS } from './portraits';
 import { cracksSvg } from './binds';
 import { esc } from './dom';
 import { gearSfx, gearStyle, sfx, tacticSfx, type Sfx } from './sound';
@@ -927,8 +927,106 @@ fireBurst(L, to, paced(1100), at);
     return ms + paced(100);
   }
 
+  /** The general deck on the table: its cards split into two halves, riffle back together, then square up. */
+  const shuffleGenerals = (pile: HTMLElement, delay = 0): number => {
+    const r = pile.getBoundingClientRect();
+    const ms = paced(900);
+    const w = r.width;
+    for (let i = 0; i < 8; i++) {
+      const left = i % 2 === 0;
+      const el = spawn('fx-gback', '', r);
+      Object.assign(el.style, { width: `${w}px`, height: `${r.height}px`, zIndex: String(10 + i) });
+      const out = (left ? -1 : 1) * w * 0.62;
+      const tilt = left ? -9 : 9;
+      const at = (x: number, y: number, deg: number) => `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${deg}deg)`;
+      done(
+        el,
+        el.animate(
+          [
+            { transform: at(0, -i * 0.6, 0), opacity: 1 },
+            { transform: at(out, -4, tilt), opacity: 1, offset: 0.3 },
+            { transform: at(out, -4, tilt), opacity: 1, offset: 0.36 + i * 0.03 },
+            { transform: at(0, -i * 0.6, 0), opacity: 1, offset: 0.7 + i * 0.02 },
+            { transform: at(0, 0, 0), opacity: 1, offset: 0.92 },
+            { transform: at(0, 0, 0), opacity: 0 },
+          ],
+          { duration: ms, delay, easing: 'ease-in-out', fill: 'backwards' },
+        ),
+      );
+    }
+    pile.animate([{ opacity: 1 }, { opacity: 0, offset: 0.05 }, { opacity: 0, offset: 0.92 }, { opacity: 1 }], { duration: ms, delay });
+    [0.3, 0.45, 0.55, 0.65, 0.72].forEach((f) => setTimeout(() => sfx('draw'), delay + ms * f));
+    return ms;
+  };
+  /** จอเจ๋า draws forms: the general deck is shuffled, then the backs fly one by one to his plaque. */
+  const drawForms = (e: Fx): number => {
+    const pile = root.querySelector<HTMLElement>('.gdeck-pile');
+    const to = rectOf(e.to);
+    if (!pile || !to) return 0;
+    const shuffled = shuffleGenerals(pile);
+    const from = pile.getBoundingClientRect();
+    const n = Math.max(1, Number(e.label) || 1);
+    const gap = paced(220);
+    const fly = paced(620);
+    for (let i = 0; i < n; i++) {
+      const el = spawn('fx-gback', '', from);
+      Object.assign(el.style, { width: `${from.width}px`, height: `${from.height}px` });
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2) + (i - (n - 1) / 2) * 14;
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const lift = Math.min(80, Math.abs(dy) * 0.3 + 30);
+      const delay = shuffled + i * gap;
+      setTimeout(() => sfx('draw'), delay);
+      done(
+        el,
+        el.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+            { transform: 'translate(-50%,calc(-50% - 8px)) scale(1.05)', opacity: 1, offset: 0.1 },
+            { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - lift}px)) scale(1.15) rotate(-6deg)`, opacity: 1, offset: 0.55 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.6) rotate(0deg)`, opacity: 1, offset: 0.9 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.5)`, opacity: 0 },
+          ],
+          { duration: fly, delay, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'backwards' },
+        ),
+      );
+    }
+    setTimeout(() => glow(e.to, '#a77bff'), shuffled + (n - 1) * gap + fly * 0.9);
+    return shuffled + (n - 1) * gap + fly;
+  };
+  /** A form is spent: its card turns face up over his plaque, showing who it was, then burns away to ash. */
+  const spendForm = (e: Fx): number => {
+    const r = rectOf(e.to);
+    if (!r || !e.label) return 0;
+    const h = Math.min(150, Math.max(96, r.height * 1.1));
+    const w = (h * 5) / 7;
+    const el = spawn('fx-gspent', `<div class="fg-inner"><div class="fg-back"></div><div class="fg-front">${portraitHtml(e.label)}</div></div>`, r, 0, -r.height * 0.2);
+    Object.assign(el.style, { width: `${w}px`, height: `${h}px` });
+    const ms = paced(1500);
+    sfx('draw');
+    el.querySelector<HTMLElement>('.fg-inner')!.animate(
+      [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: 0.15 }, { transform: 'rotateY(180deg)', offset: 0.4 }, { transform: 'rotateY(180deg)' }],
+      { duration: ms, easing: 'ease-in-out', fill: 'both' },
+    );
+    done(
+      el,
+      el.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(0.5)', opacity: 0, filter: 'none' },
+          { transform: 'translate(-50%,-60%) scale(1)', opacity: 1, filter: 'none', offset: 0.15 },
+          { transform: 'translate(-50%,-62%) scale(1.05)', opacity: 1, filter: 'none', offset: 0.65 },
+          { transform: 'translate(-50%,-80%) scale(1.1)', opacity: 0, filter: 'grayscale(1) brightness(0.4) blur(3px)' },
+        ],
+        { duration: ms, easing: 'ease-in', fill: 'both' },
+      ),
+    );
+    setTimeout(() => dustBurst(L, new DOMRect(r.left + r.width / 2 - w / 2, r.top + r.height * 0.3 - h * 0.3, w, h * 0.6), 0, '150,120,200', 16), ms * 0.7);
+    return ms;
+  };
+
   function play(e: Fx): number {
     if (e.kind === 'steal') return steal(e);
+    if (e.kind === 'forms') return drawForms(e);
+    if (e.kind === 'formSpent') return spendForm(e);
     if (e.kind === 'strike') {
       const cut = cutIn(e);
       if (cut) {
@@ -1170,6 +1268,11 @@ fireBurst(L, to, paced(1100), at);
       const top = list.length ? list[list.length - 1].n : 0;
       if (last === null || reduced) {
         last = top; // nothing replays when the board first opens
+        // ...except จอเจ๋า's first forms, dealt as the game starts, so everyone sees the general deck at work
+        if (!reduced && v.turn <= 1 && v.phase === 'play') {
+          queue.push(...list.filter((e) => e.kind === 'forms'));
+          if (queue.length && !busy) setTimeout(next, 600);
+        }
         return;
       }
       const fresh = list.filter((e) => e.n > last! && e.kind !== 'draw'); // draws fly in draw.ts

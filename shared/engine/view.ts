@@ -1,4 +1,5 @@
-import { playController, ROLE_SETS, stillPicking } from './engine';
+import { generalDeck, playController, ROLE_SETS, stillPicking } from './engine';
+import { hasSkill } from './generals';
 import type { Card, Equipment, Fx, GameState, Prompt, Role, Timers, Winner } from './types';
 import { DEFAULT_TIMERS } from './types';
 
@@ -56,6 +57,8 @@ export interface PublicView {
   phase: GameState['phase'];
   prompt: Prompt | null;
   deckCount: number;
+  /** จอเจ๋า's general deck (only while someone at the table has เวทแปลงกาย). */
+  generalDeck?: number;
   discardTop: Card | null;
   log: string[];
   winner: Winner | null;
@@ -162,6 +165,7 @@ export function publicView(s: GameState): PublicView {
     phase: s.phase,
     prompt: s.prompt,
     deckCount: s.deck.length,
+    generalDeck: s.players.some((p) => p.alive && hasSkill(p, 'shapeshift')) ? generalDeck(s).length : undefined,
     discardTop: s.discard.length ? s.discard[s.discard.length - 1] : null,
     log: s.log,
     winner: s.winner,

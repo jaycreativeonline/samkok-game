@@ -588,8 +588,8 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   /* status + deck */
   .in-game .middle { padding: 4px 8px; }
   .in-game .table-row { gap: 8px; }
-  .in-game .deck-pile { width: 32px; height: 46px; }
-  .in-game .deck-pile b { font-size: 10px; min-width: 20px; padding: 0 3px; right: -6px; bottom: -6px; }
+  .in-game .deck-pile, .in-game .gdeck-pile { width: 32px; height: 46px; }
+  .in-game .deck-pile b, .in-game .gdeck-pile b { font-size: 10px; min-width: 20px; padding: 0 3px; right: -6px; bottom: -6px; }
   .in-game .discard-pile { display: none; }
   .in-game .status { display: block; text-align: center; min-height: 0; padding: 6px 8px; font-size: 13px; line-height: 1.45; }
   .in-game .status .btn { margin: 3px 2px; padding: 5px 10px; font-size: 13px; }
@@ -829,7 +829,7 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .in-game .opponents .eq-slot:not(.on) { display: none; }
   .in-game .opponents .eq-slot small { display: none; }
   .in-game .status { padding: 8px 14px; min-height: 0; }
-  .in-game .deck-pile { width: 46px; height: 66px; }
+  .in-game .deck-pile, .in-game .gdeck-pile { width: 46px; height: 66px; }
   .in-game .mine { padding-top: 10px; padding-bottom: 8px; }
   .in-game .mine .p-portrait { width: 64px; height: 77px; }
   .in-game .hand .card { width: 96px; height: 132px; }
@@ -1129,3 +1129,28 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 .fp-btns .btn { white-space: normal; }
 .fp-skip { margin-top: 16px; }
 @media (max-width: 640px) { .fp-item { width: calc(50% - 8px); } .fp-cards { gap: 10px; } }
+
+/* the general deck จอเจ๋า draws his forms from, and its cards in flight */
+.gdeck-pile { position: relative; flex: none; width: 58px; height: 84px; margin-left: 6px; }
+.gdeck-pile .gb, .fx-gback, .fx-gspent .fg-back {
+  border-radius: 6px; border: 1px solid #c9a24a; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+  background:
+    radial-gradient(circle at 50% 50%, #f3d27a 0 22%, transparent 23%),
+    radial-gradient(circle at 50% 50%, #3b1f5e 0 30%, transparent 31%),
+    repeating-linear-gradient(45deg, rgba(243, 210, 122, 0.16) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, #4a2a75, #1d1030);
+}
+.gdeck-pile .gb { position: absolute; inset: 0; }
+.gdeck-pile .gb::after, .fx-gback::after, .fx-gspent .fg-back::after { content: '將'; position: absolute; inset: 0; display: grid; place-items: center; font-family: serif; font-weight: 700; font-size: 1.15em; color: #3b1f5e; }
+.fx-gback, .fx-gspent .fg-back { position: fixed; }
+.fx-gspent .fg-back { position: absolute; }
+.gdeck-pile .gb:nth-child(2) { transform: translate(-3px, -3px); }
+.gdeck-pile .gb:nth-child(3) { transform: translate(-6px, -6px); }
+.gdeck-pile b { position: absolute; right: -8px; bottom: -8px; z-index: 2; min-width: 28px; padding: 1px 6px; border-radius: 99px; background: #1b120c; border: 1px solid #a77bff; color: #d9c4ff; font-size: 13px; text-align: center; }
+.gdeck-pile small { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 8px; white-space: nowrap; font-size: 11px; color: #d9c4ff; }
+.fx-gspent { perspective: 700px; }
+.fx-gspent .fg-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.fx-gspent .fg-back, .fx-gspent .fg-front { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 8px; overflow: hidden; }
+.fx-gspent .fg-front { transform: rotateY(180deg); border: 2px solid #a77bff; box-shadow: 0 0 18px rgba(167, 123, 255, 0.8); background: #1d1030; }
+.fx-gspent .fg-front .portrait, .fx-gspent .fg-front img, .fx-gspent .fg-front svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 640px) { .gdeck-pile { width: 44px; height: 64px; } .gdeck-pile small { display: none; } }
