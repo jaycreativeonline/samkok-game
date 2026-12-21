@@ -94,11 +94,12 @@ No text, no letters, no calligraphy, no logos, no frame, no border, no watermark
 ## 8. เตียวเสี้ยนเทพ (Diaochan, God) · ฝ่ายอื่น · จิ้งจอกเก้าหาง → `diaochangod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Nine-Tailed Fox Goddess of enchantment, fused with a legendary beast. Epic, badass, larger-than-life; fantasy design, not a historical soldier.
-Character: a breathtaking fox goddess with white fox ears, violet glowing eyes and fox markings on her cheeks, nine luminous white-and-violet tails, flowing pink and violet silk with golden ornaments.
-Action: mid-spin in a deadly dance, silk ribbons and all nine tails swirling around her in a spiral, a war fan snapping open in one hand, violet foxfire orbs bursting from her fingertips, a giant spirit fox curling around her.
-Background: moonlit palace above the clouds, a huge full moon, falling petals.
-Style: ultra-detailed epic fantasy digital painting, ornate otherworldly armor of gold and enchanted metal with glowing runes, violet foxfire and moonlight magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
-Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Full or three-quarter body, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Nine-Tailed Fox Goddess of enchantment, a beauty who topples empires, fused with a celestial nine-tailed fox. Epic, alluring, dangerous, larger-than-life; fantasy design, not a historical court lady, not anime.
+Character: a breathtakingly beautiful goddess with a sly, seductive smile, eyes glowing violet with slit fox pupils, white fox ears rising from long flowing silver-white hair adorned with golden hairpins and jewels, delicate violet fox markings on her cheeks, nine huge luminous fox tails of white fur tipped with violet foxfire, elegant layered silk robes of deep violet and rose with ornate engraved golden armor pieces on her shoulders, waist and forearms, long golden claw rings on her fingers.
+Action: mid-spin in a deadly dance, body twisting gracefully with one leg raised, silk ribbons and all nine tails sweeping around her in a great spiral, one hand snapping open a golden war fan with razor-sharp edges, the other hand reaching toward the viewer releasing a stream of violet foxfire orbs, petals and sparks swirling in the motion.
+Beast: a colossal celestial white nine-tailed fox spirit with glowing violet eyes looms behind her, its tails fanning out across the sky like a crown, its head lowered beside her shoulder.
+Background: a moonlit palace terrace at night above the clouds, a huge full moon, falling plum petals, drifting violet foxfire.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, violet foxfire and silver moonlight magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles. Clean, readable silhouette.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so she fills most of the frame, her face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
