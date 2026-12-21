@@ -1117,3 +1117,15 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 .lecture-table.puppet-note { border-color: #d86b9a; }
 .gci-forms { margin-top: 8px; padding: 6px 8px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; font-size: 0.9em; display: grid; gap: 4px; }
 .gci-form span { font-weight: 700; }
+
+/* จอเจ๋า's เวทแปลงกาย: pick a skill from one of his forms, shown as full general cards */
+.overlay.form-pick { z-index: 60; overflow-y: auto; padding: 16px 8px; align-items: start; background: rgba(10, 7, 4, 0.86); }
+.fp-box { margin: auto; max-width: min(1100px, 96vw); text-align: center; }
+.fp-title { font-family: 'Mitr', sans-serif; font-size: 1.5em; color: var(--gold); }
+.fp-sub { color: #f0e2c4; margin: 4px 0 14px; font-size: 0.95em; }
+.fp-cards { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: flex-start; }
+.fp-item { width: 240px; display: flex; flex-direction: column; gap: 8px; }
+.fp-btns { display: flex; flex-direction: column; gap: 6px; }
+.fp-btns .btn { white-space: normal; }
+.fp-skip { margin-top: 16px; }
+@media (max-width: 640px) { .fp-item { width: calc(50% - 8px); } .fp-cards { gap: 10px; } }

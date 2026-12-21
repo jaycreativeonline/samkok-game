@@ -701,6 +701,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
+      ${formPick(myPrompt)}
       ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? v.timers.tap * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
     `;
@@ -927,6 +928,40 @@ function generalInfo(v: PlayerView, playerId: string): string {
     </div>`;
 }
 
+/** จอเจ๋า's เวทแปลงกาย question, as [general, its skill options] pairs; null for any other prompt. */
+function formGroups(prompt: PlayerView['prompt']): [string, { id: string; label: string }[]][] | null {
+  if (prompt?.kind !== 'choose' || prompt.tap || !prompt.reason?.startsWith('เวทแปลงกาย')) return null;
+  const groups = new Map<string, { id: string; label: string }[]>();
+  for (const o of prompt.options ?? []) {
+    const g = o.id.split(':')[0];
+    if (o.id === 'no' || !GENERALS[g]) continue;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push({ id: o.id, label: o.label.slice(o.label.indexOf(':') + 1).trim() });
+  }
+  return groups.size ? [...groups] : null;
+}
+
+/** จอเจ๋า's เวทแปลงกาย: his forms laid out as full general cards, a button under each for each skill he may take, and a way to take none. */
+function formPick(prompt: PlayerView['prompt']): string {
+  const groups = formGroups(prompt);
+  if (!groups) return '';
+  return `<div class="overlay form-pick">
+    <div class="fp-box">
+      <div class="fp-title">🎭 เวทแปลงกาย</div>
+      <div class="fp-sub">เลือกสกิลจากร่างแปลงมาใช้จนถึงเริ่มเทิร์นถัดไป — ร่างที่เลือกจะถูกทิ้งไปเลย</div>
+      <div class="fp-cards">${groups
+        .map(
+          ([g, opts]) => `<div class="fp-item">
+            ${generalCard(g, null)}
+            <div class="fp-btns">${opts.map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">ใช้ ${esc(o.label)}</button>`).join('')}</div>
+          </div>`,
+        )
+        .join('')}</div>
+      <button class="btn ghost fp-skip" data-act="choose" data-id="no">ไม่ใช้ (เก็บร่างแปลงไว้)</button>
+    </div>
+  </div>`;
+}
+
 /** จอเจ๋า's forms: only he sees them, with the skills he may take from each. */
 function formsHtml(forms: string[]): string {
   return `<div class="gci-forms"><b>🎭 ร่างแปลงของคุณ (คนอื่นไม่เห็น)</b>${forms
@@ -981,6 +1016,7 @@ function statusHtml(
     if (myPrompt.kind === 'choose' && myPrompt.tap) {
       return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>`;
     }
+    if (formGroups(myPrompt)) return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>`;
     if (myPrompt.kind === 'choose') {
       // a question in a box of its own, like the guard and nullify questions, so it is hard to miss
       return `<div class="ask ${askFresh ? 'fresh' : ''}">
