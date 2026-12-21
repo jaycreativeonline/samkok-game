@@ -1150,3 +1150,12 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 .fx-gspent .fg-front { transform: rotateY(180deg); border: 2px solid #a77bff; box-shadow: 0 0 18px rgba(167, 123, 255, 0.8); background: #1d1030; }
 .fx-gspent .fg-front .portrait, .fx-gspent .fg-front img, .fx-gspent .fg-front svg { width: 100%; height: 100%; object-fit: cover; display: block; }
 @media (max-width: 640px) { .gdeck-pile { width: 44px; height: 64px; } .gdeck-pile small { display: none; } }
+
+/* จอเจ๋า's borrowed skill: a tag you can tap, and the zoomed card that marks the skill taken */
+button.tag.tag-form { border: 0; font: inherit; font-size: 0.85em; cursor: pointer; background: #6b3fa0; color: #fff; }
+button.tag.tag-form small { opacity: 0.8; }
+button.tag.tag-form:hover { filter: brightness(1.2); }
+.gzoom-note { max-width: min(560px, 92vw); text-align: center; color: #f3e6c8; font-size: 1.05em; line-height: 1.5; }
+.gzoom-note b { color: #d9c4ff; margin: 0 4px; }
+.gcard .gc-skill.sk-chosen { position: relative; border-radius: 8px; outline: 3px solid #a77bff; outline-offset: 2px; background: rgba(167, 123, 255, 0.16); }
+.gcard .gc-skill.sk-chosen::after { content: 'สกิลที่เลือก'; position: absolute; top: -10px; right: 6px; padding: 0 8px; border-radius: 99px; background: #a77bff; color: #fff; font-size: 11px; font-weight: 700; }

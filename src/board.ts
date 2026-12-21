@@ -401,6 +401,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       zoomCard(el, view);
       return;
     }
+    if (act === 'formSkill') {
+      formSkillCard(el.dataset.general!, el.dataset.key!, view, el.closest<HTMLElement>('.player')?.dataset.pid);
+      return;
+    }
     if (el.matches('button') && act !== 'sound') sfx('click');
     if (act === 'roleOk') {
       roleRevealed = true;
@@ -849,7 +853,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${p.poisoned ? '<span class="tag poison" title="การโจมตีครั้งถัดไป +1 ดาเมจ">🧪 ยาพิษ</span>' : ''}
         ${p.planCount ? `<span class="tag" title="การ์ดแผน (คว่ำไว้)">📜 ${p.planCount}</span>` : ''}
         ${p.gold ? `<span class="tag" title="ทองคำ">💰 ${p.gold}</span>` : ''}
-        ${statusTags(v, p)}
+        ${statusTags(v, p, targetable)}
         ${isPrompted && !v.prompt?.group ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       </div>
@@ -860,14 +864,19 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
 }
 
 /** Public marks left by the reworked expansion skills. */
-function statusTags(v: PlayerView, p: PublicPlayer): string {
+function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string {
   const t: string[] = [];
   const tag = (title: string, text: string) => t.push(`<span class="tag" title="${esc(title)}">${esc(text)}</span>`);
   if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
   if (p.formCount) tag('ร่างแปลงของจอเจ๋า (คว่ำไว้)', `🎭 ${p.formCount}`);
   if (p.borrowed) {
     const sk = GENERALS[p.borrowed.general]?.skills.find((x) => x.key === p.borrowed!.key);
-    if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${sk.text}`, `🎭 ${sk.name}`);
+    // tap it (anyone can) to see the form's whole general card, with the skill taken marked
+    if (sk && !targetable)
+      t.push(
+        `<button class="tag tag-form" data-act="formSkill" data-general="${esc(p.borrowed.general)}" data-key="${esc(sk.key)}" title="แตะเพื่อดูการ์ด${esc(GENERALS[p.borrowed.general].name)}">🎭 ${esc(sk.name)} <small>ⓘ</small></button>`,
+      );
+    else if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${sk.text}`, `🎭 ${sk.name}`);
   }
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
@@ -993,7 +1002,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
     <div class="gc-name"><b>${esc(g.name)}</b><small>ก๊ก${KINGDOM_NAME[g.kingdom]} · ${meta}</small></div>
     <div class="gc-skills">${g.skills
       .map(
-        (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
+        (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" data-key="${esc(s.key)}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
           <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${esc(s.text)}</div></div>`,
       )
       .join('')}${g.rank === 'leader' ? '<div class="gc-note">⭐ มีผลเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิต</div>' : ''}</div>
@@ -1481,6 +1490,23 @@ export function fitCards(scope: ParentNode, start = 13, min = 5) {
       box.style.fontSize = `${size}px`;
     }
   });
+}
+
+/** จอเจ๋า's borrowed skill: the form's general card, big, with the skill he took marked and the rest dimmed. */
+function formSkillCard(general: string, key: string, v: PlayerView, pid?: string) {
+  if (!GENERALS[general]) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = generalCard(general, null);
+  zoomCard(tmp.firstElementChild as HTMLElement);
+  const box = document.querySelector<HTMLElement>('.gzoom');
+  if (!box) return;
+  box.querySelectorAll<HTMLElement>('.gc-skill').forEach((x) => x.classList.toggle(x.dataset.key === key ? 'sk-chosen' : 'sk-off', true));
+  const who = v.players.find((x) => x.id === pid);
+  const sk = GENERALS[general].skills.find((x) => x.key === key);
+  const note = document.createElement('div');
+  note.className = 'gzoom-note';
+  note.innerHTML = `🎭 ${who ? `${pname(who)}${who.id === v.you ? ' (คุณ)' : ''}` : 'จอเจ๋า'} แปลงเป็น<b>${esc(GENERALS[general].name)}</b> ใช้สกิล <b>${esc(sk?.name ?? '')}</b> จนถึงเริ่มเทิร์นถัดไป`;
+  box.insertBefore(note, box.querySelector('.gcard'));
 }
 
 /** Tap a general card: show it big, full screen, so the skills are easy to read. */
