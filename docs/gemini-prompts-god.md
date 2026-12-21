@@ -68,13 +68,13 @@ No text, no letters, no calligraphy, no logos, no frame, no border, no watermark
 ## 6. จิวยี่เทพ (Zhou Yu, God) · ง่อ · หงส์เพลิง → `zhouyugod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Phoenix Reborn, an immortal god of fire and music, fused with a phoenix. Epic, badass, terrifyingly divine, larger-than-life; fantasy design, not a historical soldier, not anime.
-Character: a strikingly handsome fire god with a cold, confident smirk, eyes burning white-gold with flames trailing from them, hair turned into a crest of blazing phoenix plumes, glowing magma cracks running across his skin, phoenix feathers of molten gold growing along his arms and shoulders, ornate golden phoenix armor that looks forged inside the sun. From the waist down his body dissolves into a roaring column of fire.
-Action: rising out of a towering pillar of flame that erupts from the burning river, his body arched back in triumph, one arm thrown up high like a conductor commanding a firestorm, the other hand sweeping across a guqin zither made of pure white fire floating before him, each strum releasing waves of phoenix-shaped flames that tear across the sky.
-Beast: he is at the heart of a colossal phoenix of fire, its enormous body and wings forming around and behind him like a burning avatar, its screaming head rising above him, the whole sky covered by its wingspan.
-Background: a river at night where an entire enemy fleet burns and explodes, fire raining down, the east wind whipping sparks and smoke.
-Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, white-hot, orange, crimson and golden fire magical energy, dramatic cinematic lighting with blinding back-light, strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
-Pose: a dynamic heroic pose full of movement, NOT standing or kneeling still, not a static portrait. Three-quarter body, the camera low and close so he towers over the viewer, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Phoenix Flame Commander, a god of fire, fused with a phoenix. Epic, badass, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: a strikingly handsome fire god commander with a confident smirk and amber eyes glowing like embers, long dark-red hair tied high under a golden phoenix-crest helmet with fiery plumes, golden phoenix feathers growing from his pauldrons, forearms and the edges of his crimson cape, faint ember-glow markings on his cheeks, ornate crimson and gold armor shaped like phoenix feathers, a guqin zither strapped across his back.
+Action: leaping off the prow of his flagship across the burning river, body twisted in mid-air, one hand drawing back a long sword blazing with fire for a strike, the other hand flinging a fan of razor-sharp burning phoenix feathers like throwing knives toward the viewer, cape trailing flames behind him.
+Beast: a gigantic phoenix of fire dives down beside him, wings spread wide, its long flaming tail sweeping over the burning ships.
+Background: a river at night where an entire enemy fleet burns, the east wind blowing sparks and smoke sideways, fire reflected on the water.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, crimson, orange and golden fire magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
