@@ -1,92 +1,101 @@
-# Prompt ภาพขุนพลเทพสำหรับ Gemini — สไตล์แฟนตาซี (แนวตั้ง 3:4)
+# Prompt ภาพขุนพลเทพสำหรับ Gemini — แนวเทพสงคราม (แนวตั้ง 3:4)
 
-สไตล์เดียวกับขุนพลปกติ (docs/gemini-prompts.md) แต่ร่างกายผสมสัตว์ในตำนาน และมีออร่าทองเทพเพิ่มจากสีพลังของก๊ก
-วิธีใช้: คัดลอก prompt ทั้งกล่องไปวางใน Gemini ตั้งสัดส่วน 3:4 แนวตั้ง แล้วส่งรูปกลับมา (ถ้ามีตัวหนังสือ/กรอบ ขอแก้ว่า "remove all text and the frame")
+โทนทอง-ซีเปีย ภาพวาดละเอียดสมจริง ร่างกายแปลงเป็นกึ่งสัตว์ในตำนาน และมีสัตว์ในตำนานตัวใหญ่อยู่ข้างตัว
+วิธีใช้: คัดลอก prompt ทั้งกล่องไปวางใน Gemini ตั้ง 3:4 แนวตั้ง (ถ้ามีตัวหนังสือ/กรอบ ขอแก้ว่า "remove all text and the frame")
+กรอบการ์ดทองและป้าย "เทพ" ทำในเกม ไม่ต้องใส่ในรูป
 
 ## 1. เล่าปี่เทพ (Liu Bei, God) · จ๊ก · มังกรหยกเขียว → `liubeigod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of a benevolent warlord.
-Subject: a benevolent emperor-warlord in his 40s with kind but determined eyes and a thin mustache, his body fused with a celestial jade dragon: glowing jade-green dragon scales spreading across his neck, cheeks and forearms, two elegant antler-like dragon horns rising through a golden imperial crown, slit-pupil eyes glowing soft gold, long flowing dragon whiskers of light. He wears ornate jade-green and cream royal armor shaped like dragon scales with gold trim, and a long jade dragon tail coils around him. He holds a pair of twin swords radiating emerald and golden light. Noble, compassionate, godlike gaze.
-Background: a heavenly sky above a fantasy battlefield at dawn, a vast translucent spirit-dragon of emerald light coiling through the clouds behind him, drifting peach blossom petals, golden divine rays.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with emerald and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of a benevolent emperor: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: a benevolent emperor in his 40s with a thin mustache, transformed into a jade dragon-emperor: jade-green dragon scales spreading over his neck, cheeks and forearms, two long antler-like dragon horns rising through an ornate golden imperial crown, eyes glowing soft gold, long white-gold hair and dragon whiskers flowing in the wind. He wears ornate engraved gold and jade dragon-scale armor with a dragon-head pauldron, and holds twin swords crackling with emerald light, one raised, one lowered.
+Beside him: a colossal ancient jade-green eastern dragon with golden horns and a flowing white mane, its huge head looming at his side, coiling protectively around him.
+Background: hazy golden sky over a ruined battlefield, peach blossom petals drifting through the smoke.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, emerald green accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
-## 2. กวนอูเทพ (Guan Yu, God) · จ๊ก · มังกรเขียวในร่างนักรบ → `guanyugod.jpg`
+## 2. กวนอูเทพ (Guan Yu, God) · จ๊ก · มังกรเขียวนักรบ → `guanyugod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of a legendary warrior.
-Subject: a towering legendary warrior with a deep crimson face and a very long flowing black beard, his body fused with an azure-green war dragon: jade-green dragon scales armoring his shoulders, neck and arms, two swept-back dragon horns rising from his brow, eyes glowing molten gold, his flowing beard shimmering like dragon whiskers of green fire. He wears ornate jade-green and gold dragon-scale armor and a flowing green war cape, and wields a massive crescent-blade glaive whose blade is shaped like a roaring dragon head, wreathed in emerald and golden spirit-fire. Calm, stern, war-god gaze.
-Background: a heavenly battlefield above the clouds, a colossal green spirit-dragon of flame rising behind him, golden divine rays, embers swirling.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with emerald and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of a legendary warrior: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: a towering legendary warrior with a deep crimson face and a very long flowing black beard, transformed into a dragon war-god: green dragon scales armoring his shoulders, neck and arms, two swept-back dragon horns rising from an ornate golden war helmet with tall plumes, eyes blazing gold, massive muscular build. He wears intricately engraved gold and dark jade armor with dragon-head pauldrons and a tattered green war cape, and wields a massive crescent-blade glaive shaped like a roaring dragon, wreathed in emerald spirit-fire.
+Beside him: a gigantic fierce azure-green war dragon with glowing golden eyes and jagged horns, roaring at his side.
+Background: hazy golden battlefield with smoke, embers and broken banners.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, emerald green accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
 ## 3. โจโฉเทพ (Cao Cao, God) · วุย · กิเลนดำ → `caocaogod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of an ambitious warlord.
-Subject: an ambitious warlord in his 40s with sharp calculating eyes and a goatee, his body fused with a black qilin: obsidian qilin scales edged in icy blue covering his neck, jaw and hands, a single curved qilin horn and a mane of dark blue spirit-flame flowing back from his black and gold crown, eyes glowing cold blue-white. He wears ornate black, deep blue and silver armor shaped like qilin scales with glowing runes, and holds a sword radiating freezing blue light. Commanding, ruthless, godlike gaze.
-Background: a dark imperial throne on a cliff above a frozen fantasy battlefield at night, a giant spectral black qilin of blue fire looming behind him, cold blue lightning and divine silver light.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with icy blue, black and divine silver-gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The qilin features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of an ambitious warlord: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: an ambitious warlord in his 40s with sharp calculating eyes and a goatee, transformed into a qilin tyrant-god: obsidian qilin scales edged in icy blue covering his neck, jaw and hands, a curved qilin horn rising from an ornate black-and-gold crown, a mane of white hair streaming back like blue flame, eyes glowing cold blue-white. He wears intricately engraved black-gold armor shaped like qilin scales and a heavy dark cloak, gripping a long sword radiating freezing blue light, the other hand raised commandingly.
+Beside him: a colossal black qilin with obsidian scales, a single great horn and a mane of cold blue fire, glaring with glowing eyes.
+Background: hazy golden-grey sky over an imperial fortress, smoke and drifting ash.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, icy blue accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
 ## 4. สุมาอี้เทพ (Sima Yi, God) · วุย · หมาป่าสวรรค์ครึ่งมังกร → `simayigod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of a cunning strategist.
-Subject: a patient cunning strategist with narrow eyes and a thin mustache, his body fused with a celestial wolf-dragon: silver-blue wolf fur and dragon scales along his neck, cheeks and hands, pointed wolf ears and two thin dragon horns rising from his dark official cap, glowing pale-blue wolf eyes, his head turned back over his shoulder in a famous 'wolf glance'. He wears flowing deep navy and silver robes embroidered with glowing runes, hands folded in his sleeves while shadowy icy-blue magic and star-charts coil around him. Cold, scheming, godlike gaze.
-Background: a starry night sky over misty mountains, a huge spectral wolf-dragon made of icy blue light and stars circling behind him, a pale full moon, drifting fog.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with icy blue, silver and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The wolf and dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of a cunning strategist: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: a patient cunning strategist with narrow eyes and a thin mustache, transformed into a wolf-dragon sage-god: silver-blue wolf fur and dragon scales along his neck, cheeks and hands, pointed wolf ears and two thin dragon horns rising from an ornate dark official cap, long grey hair, glowing pale-blue eyes, head turned back over his shoulder in a sinister 'wolf glance'. He wears layered dark navy robes over engraved gold-bronze armor, one clawed hand holding a feather fan, star-charts and shadowy blue runes swirling around him.
+Beside him: a gigantic spectral wolf-dragon with silver fur, dragon horns and pale glowing eyes, baring its fangs at his shoulder.
+Background: hazy golden dusk over misty mountains, a pale moon behind smoke.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, icy blue accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
 ## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ · เสือมังกรทะเล → `sunquangod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of a young king.
-Subject: a young king with a reddish-purple beard and striking light eyes, his body fused with a sea tiger-dragon (jiaolong): crimson tiger stripes and shimmering sea-dragon scales across his neck, forearms and cheeks, golden tiger eyes, fin-like dragon horns rising through his golden crown. He wears ornate crimson and gold royal armor shaped like scales with a tiger-head pauldron, a flowing crimson cape, and holds a sword of red flame and churning water. Proud, regal, godlike gaze.
-Background: a great river at sunset with towering waves, a massive spectral tiger-dragon of red flame and sea water rising from the river behind him, fleets of war junks, golden divine rays.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with crimson flame, sea-blue water and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The tiger and sea-dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of a young king: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: a young king with a reddish-purple beard and striking light eyes, transformed into a tiger-dragon sea-king: crimson tiger stripes and shimmering sea-dragon scales across his neck, forearms and cheeks, golden tiger eyes, fin-like dragon horns rising through an ornate golden crown, muscular build. He wears intricately engraved gold and crimson armor with a roaring tiger-head pauldron and a red cape, holding a broad sword of flame and churning water.
+Beside him: a gigantic jiaolong sea-dragon with tiger stripes, a tiger-like face and fin-horns, rising out of crashing waves at his side.
+Background: hazy golden river at sunset, war junks and towering spray in the smoke.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, crimson red and sea-blue accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
 ## 6. จิวยี่เทพ (Zhou Yu, God) · ง่อ · หงส์เพลิง → `zhouyugod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of an elegant commander.
-Subject: an elegant handsome commander with a red headband, his body fused with a fire phoenix: radiant crimson and gold phoenix feathers growing along his shoulders, neck and forearms, great phoenix wings of living flame spreading from his back, eyes glowing bright amber, a crest of fiery plumes rising behind his head. He wears a crimson and gold armored robe with glowing runes and holds a sword trailing ribbons of phoenix fire. Confident, brilliant, godlike gaze.
-Background: a river battle at night with an entire fleet burning, a sky full of swirling fire and the east wind, a giant spectral phoenix of flame rising behind him, embers and golden divine rays.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with crimson flame and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The phoenix features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of an elegant commander: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: an elegant handsome commander with a red headband, transformed into a phoenix fire-god: crimson and gold phoenix feathers growing along his shoulders, neck and forearms, great phoenix wings of living flame spreading from his back, eyes glowing amber, a crest of fiery plumes rising from an ornate golden circlet. He wears intricately engraved gold and crimson armored robes and holds a slender sword trailing ribbons of fire, the other hand conjuring flame.
+Beside him: a gigantic phoenix of fire with golden plumage and a long flaming tail, its huge head and burning eye at his side.
+Background: hazy golden-orange sky over a river where a whole fleet burns, embers swirling in the east wind.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, crimson fire accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
-## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรเพลิง ขี่กิเลนเพลิงเซ็กเธาว์ → `lubugod.jpg`
+## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรกิเลนเพลิง → `lubugod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of the mightiest warrior.
-Subject: the mightiest warrior alive with a proud fierce face, his body fused with a demonic fire-qilin: dark violet scales cracked with glowing magma along his neck, arms and jaw, two jagged qilin horns rising through a tall pheasant-feather crown, eyes blazing red-violet, a mane of crimson-violet flame. He wears ornate dark violet, black and gold demonic armor with glowing runes and holds a massive crescent halberd surging with violet lightning and crimson fire. Arrogant, terrifying, godlike gaze.
-Background: a burning fortress gate on a fantasy battlefield, a colossal spectral red fire-qilin (his legendary steed, made of flame) rearing behind him, violet lightning storms, divine gold sparks.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with violet lightning, crimson flame and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The fire-qilin features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of the mightiest warrior: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: the mightiest warrior alive, transformed into a multi-armed asura war-god with four muscular arms, wild white hair, two tall pheasant-feather plumes rising from an ornate horned golden helmet, eyes glowing blue-white, dark violet scales cracked with glowing magma along his neck and arms. He wears intricately engraved gold demonic armor, one pair of hands gripping a long crescent halberd, the other hands holding daggers and a spear, violet lightning crackling around him.
+Beside him: his legendary steed transformed into a gigantic red fire-qilin with a flaming crimson mane, golden horns and a blazing red eye.
+Background: hazy golden battlefield, burning fortress gates and smoke.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, violet and crimson accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with his head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
 ## 8. เตียวเสี้ยนเทพ (Diaochan, God) · ฝ่ายอื่น · จิ้งจอกเก้าหาง → `diaochangod.jpg`
 
 ```
-Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy. A divine, god-form version of a legendary beauty.
-Subject: a graceful legendary beauty with her hair in an elegant bun with gold ornaments, her body fused with a celestial nine-tailed fox: soft white fox ears among her hair, delicate violet fox markings on her cheeks, eyes glowing gentle violet, and nine flowing luminous fox tails of white and violet spirit-light fanning out behind her. She wears flowing pink and violet silk with glowing embroidery and holds a round silk fan as violet moonlight magic swirls around her. Poised, mysterious, enchanting smile.
-Background: a moonlit palace garden with a huge full moon, drifting petals and violet fox-fire lanterns, golden divine light.
-Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with violet moonlight, soft pink and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
-Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The nine-tailed fox features are part of her body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
+Original epic dark-fantasy character art for a card game, inspired by the Chinese Three Kingdoms era. A divine war-god transformation of a legendary beauty: half mortal, half mythical beast, powerful and awe-inspiring.
+Subject: a graceful legendary beauty, transformed into a nine-tailed fox goddess: white fox ears among her elaborate golden hair ornaments, delicate violet fox markings on her cheeks, eyes glowing violet, nine luminous white-and-violet fox tails fanning out behind her. She wears flowing pink and violet silk layered with intricately engraved gold ornamental armor pieces, holding a round silk fan, violet fox-fire floating around her fingers. Alluring, dangerous smile.
+Beside her: a gigantic white nine-tailed fox spirit with violet-tipped tails and glowing eyes, its head resting at her side.
+Background: hazy golden moonlit palace garden with drifting petals and smoke.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy parchment-gold dusty atmosphere and drifting smoke, violet accent glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense and slightly menacing divine aura.
+Three-quarter body, the god-warrior on the left and centre with her head in the upper third, the giant beast's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
