@@ -31,6 +31,8 @@ export const CARD_DEFS: Record<string, CardDef> = {
   nullify: { kind: 'nullify', name: 'ยับยั้ง', text: 'ยกเลิกผลของการ์ดกลยุทธ์ 1 ใบ (ยับยั้งการยับยั้งได้)' },
   alliance: { kind: 'alliance', name: 'สร้างพันธมิตร', text: 'คุณกับผู้เล่นที่เลือกต่างจั่วการ์ด 1 ใบ', needsTarget: true },
   lightning: { kind: 'lightning', name: 'ฟ้าผ่า', text: 'หน่วงเวลา: วางหน้าตัวเอง ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าเป็น ♠ เสียพลังชีวิต 2 หน่วย ไม่งั้นส่งต่อให้คนถัดไป (ยับยั้งได้เฉพาะตอนวาง)' },
+  /** บู๊ขิวเขียม's face-down ทัพลับ (never in the deck): used as a strike or a guard. */
+  secretArmy: { kind: 'strike', name: 'ทัพลับ', text: 'การ์ดคว่ำของบู๊ขิวเขียม: ใช้แทนการ์ดโจมตีหรือการ์ดตั้งรับได้', needsTarget: true },
   confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามทั้งช่วงจั่วและช่วงเล่นการ์ด (ยับยั้งได้เฉพาะตอนวาง)', needsTarget: true },
   ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
@@ -107,7 +109,10 @@ export const isDelayedKind = (k: CardKind) => k === 'lightning' || k === 'confin
 export const isEquipKind = (k: CardKind) => k === 'weapon' || k === 'armor' || k === 'horsePlus' || k === 'horseMinus';
 
 /** Which cards a skill or prompt accepts. */
-export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic' | 'none';
+export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic' | 'none' | 'horse' | 'sword' | 'nonSword' | 'gear';
+
+/** The swords เตียวคับ may wear two of. */
+export const SWORDS = ['ironSword', 'thunderSword', 'bloodSword'];
 
 export function matchFilter(c: Card, f: CardFilter): boolean {
   switch (f) {
@@ -134,6 +139,14 @@ export function matchFilter(c: Card, f: CardFilter): boolean {
       return isRed(c);
     case 'equip':
       return isEquipKind(kindOf(c));
+    case 'horse':
+      return kindOf(c) === 'horsePlus' || kindOf(c) === 'horseMinus';
+    case 'sword':
+      return SWORDS.includes(c.def);
+    case 'nonSword':
+      return kindOf(c) === 'weapon' && !SWORDS.includes(c.def);
+    case 'gear':
+      return kindOf(c) === 'weapon' || kindOf(c) === 'armor';
   }
 }
 

@@ -21,13 +21,15 @@ export type CardKind =
   | 'horsePlus'
   | 'horseMinus';
 
-export type EquipSlot = 'weapon' | 'armor' | 'horsePlus' | 'horseMinus';
+export type EquipSlot = 'weapon' | 'armor' | 'horsePlus' | 'horseMinus' | 'weapon2';
 
 export interface Card {
   id: number;
   def: string; // key in CARD_DEFS
   suit: Suit;
   rank: number; // 1-13
+  /** บู๊ขิวเขียม's ทัพลับ: the card's real def while it lies face down as a secret army. */
+  orig?: string;
 }
 
 export type Role = 'ruler' | 'loyal' | 'rebel' | 'spy';
@@ -89,12 +91,44 @@ export interface Player {
   freeReach?: boolean;
   /** Attack range bonus until the end of this turn (แฮหัวเอี๋ยน, ลิบอง). */
   rangeBonus?: number;
+  /** ลิบอง's แสร้งป่วย: until his next turn, players further than 1 cannot strike him. */
+  sick?: boolean;
+  /** งันเหลียงและบุนทิว / เตียวเจียวและเตียวเหียน: who fights this turn ('yan' | 'wen' | 'hong' | 'zhao'). */
+  duo?: string;
+  /** จอเจ๋า's ร่างแปลง (secret: only the owner sees the generals). */
+  forms?: string[];
+  /** จอเจ๋า: the skill borrowed from a form until his next turn (public). */
+  borrowed?: { general: string; key: string };
+  /** เล่าเสี้ยน's ราชโองการ: one more strike in this player's next turn. */
+  bonusNext?: number;
+  /** เบ้งเฮ็ก's ปล่อยตัว / เกียงอุย's ทัพเหนือ tokens (public). */
+  tokens?: number;
+  /** เกียงอุย's แสร้งสวามิภักดิ์: the first strike next turn on this player cannot be guarded. */
+  feign?: { on: string; armed: boolean };
+  /** ตันโต๋'s จัดทัพคุ้มกัน: the next damage to this player is 1 less (who protects them). */
+  escorted?: string;
+  /** ลกเจ๊ก's ปฏิทินดารา: the suit guessed, and how many cards it has paid out. */
+  calendar?: { suit: Suit; n: number };
+  /** Suits this player used or discarded this turn (จิวเฟย). */
+  suitsUsed?: Suit[];
+  /** จิวเฟย's จังหวะพิณ: the suit of the last card used this turn. */
+  lastSuit?: Suit;
+  /** นางเจ๋าสี's สะกดใจ: who plays this player's next play phase. */
+  controlledBy?: string;
+  /** เดนห้อง's ผนึกแผน: a card in this hand that cannot be used (and who sealed it). */
+  sealed?: { card: number; by: string };
+  /** เขาฮิว's จดหมายลับ: face-down cards in front of this player. */
+  letters?: Card[];
+  /** เตียวคับ: which sword's effect is in use. */
+  activeSword?: 'weapon' | 'weapon2';
+  /** ม้าเท้ง's ม้ารับดาบแทน: damage is capped at 1 until his next turn. */
+  horseCap?: boolean;
 }
 
 /** Where a damage came from. */
-export type Via = 'strike' | 'tactic' | 'loss';
+export type Via = 'strike' | 'tactic' | 'loss' | 'skill';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'vanish' | 'jadeSeal' | 'haunt';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'jadeSeal' | 'haunt';
 
 export interface EffectInfo {
   kind: CardKind;
@@ -122,10 +156,14 @@ export type Task =
       trapAsked?: boolean;
       /** ซุนเกี๋ยน has been asked about ผ้าโพกหัวแดง. */
       scarfAsked?: boolean;
-      /** โจหยิน has been asked about using a plan card as a guard. */
-      fortAsked?: boolean;
-      /** งักจิ้น's first strike: armor does nothing against it. */
+      /** เตียวสิ้ว's ฆ่าองครักษ์ก่อน: armor does nothing against this strike. */
       noArmor?: boolean;
+      /** เสียวเกี้ยว's ซ่อนกระบี่: only a ♥ guard fends it off (no armor, no stand-ins). */
+      heartOnly?: boolean;
+      /** Skills already offered against this strike (เสียวเกี้ยว, โจหยิน, เตียวคับ). */
+      offered?: boolean;
+      /** เตียวเหียน's first strike: a hit makes the target discard a card too. */
+      tag?: string;
       /** Part of a volley / barbarian (โลติด draws when it is fended off). */
       aoe?: boolean;
       /** Sun Quan's ruler skill: which helper we are asking. */
@@ -147,10 +185,12 @@ export type Task =
       pre?: number[];
     }
   /** duel: the loss of a duel (ไทสูจู้'s วีรชนกตัญญู). */
-  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; vanishChecked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean }
-  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean }
-  /** phoenixTo: who บังทอง leaves his cards to. */
-  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number; phoenixAsked?: boolean; phoenixTo?: string }
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean; tag?: string }
+  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean; tag?: string }
+  /** noSave: เบ้งเฮ็ก without tokens can't be saved at all. */
+  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number; noSave?: boolean }
+  /** A strike made once the current task underneath resolves (เตียวคับ's counter after parrying). */
+  | { t: 'later'; src: string; tgt: string; note: string }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
   | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
@@ -196,6 +236,8 @@ export interface Prompt {
   alt?: { count: number; label: string };
   /** guard: any red card (ไต้เกี้ยว's สะพานต้นหลิว) or any ♣ card (เจินจี's ระบำริมน้ำ) will do as well. */
   guardAlso?: 'red' | 'club';
+  /** guard: only a ♥ guard will do (เสียวเกี้ยว's ซ่อนกระบี่). */
+  heartOnly?: boolean;
 }
 
 export type Winner = 'ruler' | 'rebel' | 'spy';
@@ -243,6 +285,8 @@ export interface GameState {
   picks?: Record<string, string[]>;
   stack: Task[];
   prompt: Prompt | null;
+  /** Cards turned face up for everyone to pick from (โลติด's บรรยายคัมภีร์). */
+  table?: Card[];
   /** Cards shown to one player only (Diaochan looking at a hand). */
   reveal: { player: string; cards: Card[] } | null;
   log: string[];

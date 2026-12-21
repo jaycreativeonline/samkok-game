@@ -1,4 +1,4 @@
-import { CARD_DEFS, isRed, kindOf, type CardFilter } from './cards';
+import { CARD_DEFS, SWORDS, isRed, kindOf, type CardFilter } from './cards';
 import { hasSkill, isFemale, kingdomOf } from './generals';
 import type { Card, CardKind, Equipment, Role } from './types';
 
@@ -21,6 +21,14 @@ export interface TablePlayer {
   bonusDmg?: number;
   freeReach?: boolean;
   rangeBonus?: number;
+  /** ลิบอง's แสร้งป่วย is up. */
+  sick?: boolean;
+  /** Who of a pair fights this turn (งันเหลียง/บุนทิว, เตียวเจียว/เตียวเหียน). */
+  duo?: string;
+  borrowed?: { general: string; key: string };
+  sealed?: { card: number; by: string };
+  activeSword?: 'weapon' | 'weapon2';
+  tokens?: number;
   hp: number;
   maxHp: number;
 }
@@ -42,34 +50,43 @@ export function distance(players: TablePlayer[], fromId: string, toId: string): 
   // กองซุนจ้าน: any horse he rides works both ways
   if ((to.equip.horsePlus || (to.equip.horseMinus && hasSkill(to, 'whiteHorse'))) && !hasSkill(from, 'xiliang')) d += 1;
   if (hasSkill(to, 'retreat') && to.hp <= 2) d += 1;
-  // ตันโต๋ guards whoever sits next to him
-  const n = alive.length;
-  const guard = [alive[(j + 1) % n], alive[(j - 1 + n) % n]].some((x) => x.id !== to.id && x.id !== from.id && hasSkill(x, 'whiteGuard'));
-  if (guard) d += 1;
   // "Attack range +1" is the same as everyone being one step closer.
   if (from.equip.horseMinus) d -= CARD_DEFS[from.equip.horseMinus.def].reach ?? 1;
   else if (from.equip.horsePlus && hasSkill(from, 'whiteHorse')) d -= 1;
   if (hasSkill(from, 'xiliang')) d -= 1;
-  if (hasSkill(from, 'xiliangSteed')) d -= 1;
   d -= from.rangeBonus ?? 0;
   return Math.max(1, d);
 }
 
-/** Base attack range: 1, or the weapon's. */
-export function attackRange(p: TablePlayer): number {
-  const w = p.equip.weapon;
-  return w ? (CARD_DEFS[w.def].range ?? 1) : 1;
+/** The weapon whose effects are in use (เตียวคับ picks one of his two swords). */
+export function weaponOf(p: { equip: Equipment; activeSword?: 'weapon' | 'weapon2' }): Card | undefined {
+  if (p.activeSword === 'weapon2' && p.equip.weapon2) return p.equip.weapon2;
+  return p.equip.weapon ?? p.equip.weapon2;
 }
+
+/** Base attack range: 1, or the weapon's (the longer of เตียวคับ's two swords). */
+export function attackRange(p: TablePlayer): number {
+  let r = 1;
+  for (const w of [p.equip.weapon, p.equip.weapon2]) if (w) r = Math.max(r, CARD_DEFS[w.def].range ?? 1);
+  if (hasSkill(p, 'eightyJin')) r = Math.max(r, 2); // เทียนอุย
+  return r;
+}
+
+const hasHorse = (p: { equip: Equipment }) => !!(p.equip.horsePlus || p.equip.horseMinus);
 
 export const inRange = (players: TablePlayer[], from: TablePlayer, toId: string) =>
   distance(players, from.id, toId) <= attackRange(from);
 
 export function strikeLimit(p: TablePlayer): number {
+  // เล่าเสี้ยน's สุขที่นี่ / บังทอง's lower plan: no strikes this turn
+  if (p.turnUsed.includes('noStrike')) return 0;
   let n = 1 + (p.bonusStrikes ?? 0);
   const w = p.equip.weapon;
   if (w && CARD_DEFS[w.def].unlimitedStrikes) return Infinity;
   if (w) n += CARD_DEFS[w.def].extraStrikes ?? 0;
   if (hasSkill(p, 'unbowed') && p.hp <= 2) n++; // บังเต๊ก
+  if (hasSkill(p, 'whiteHorse') && hasHorse(p)) n++; // กองซุนจ้าน
+  if (hasSkill(p, 'swordPair') && p.equip.weapon && p.equip.weapon2) n++; // เตียวคับ
   return n;
 }
 
@@ -77,8 +94,7 @@ export function strikeLimit(p: TablePlayer): number {
 export function handLimit(p: TablePlayer, players: TablePlayer[] = []): number {
   let n = p.hp;
   if (hasSkill(p, 'weiDynasty')) n += 2;
-  if (hasSkill(p, 'shuPillars') && players.some((o) => o.alive && o.id !== p.id && kingdomOf(o) === kingdomOf(p))) n += 2;
-  if (hasSkill(p, 'fakeEmperor') && !hasSkill(p, 'jadeInHand')) n -= 1;
+  void players;
   return Math.max(0, n);
 }
 
@@ -86,23 +102,31 @@ export function handLimit(p: TablePlayer, players: TablePlayer[] = []): number {
 export function targetsFor(players: Seated[], meId: string, kind: CardKind): string[] {
   const me = players.find((p) => p.id === meId)!;
   const others = players.filter((p) => p.alive && p.id !== meId);
-  // หวงเยว่อิง's tactics reach anyone
-  const reach = (p: Seated) => hasSkill(me, 'wiseWife') || inRange(players, me, p.id);
+  const reach = (p: Seated) => inRange(players, me, p.id);
+  // เตียวเจียว (เสาหลักฝ่ายป้องกัน): tactics aimed at him do nothing, so nobody aims them at him
+  const shielded = (p: Seated) => p.duo === 'zhao' && hasSkill(p, 'twinPillars');
+  const targetable = others.filter((p) => !shielded(p));
+  // อ้วนสุด's ไม่แบ่งใคร: no raids or sabotage while another Qun general lives
+  const hoards = (p: Seated) => hasSkill(p, 'noShare') && players.some((o) => o.alive && o.id !== p.id && kingdomOf(o) === 'qun');
   switch (kind) {
     case 'strike':
-      return others.filter((p) => strikeReach(players, me, p) && !(me.noStrikeFemale && isFemale(p))).map((p) => p.id);
+      return others
+        .filter((p) => strikeReach(players, me, p) && !(me.noStrikeFemale && isFemale(p)))
+        // ลิบอง's แสร้งป่วย: nobody further than 1 can strike him
+        .filter((p) => !(p.sick && hasSkill(p, 'feignIllness') && distance(players, me.id, p.id) > 1))
+        .map((p) => p.id);
     case 'sabotage':
     case 'raid':
-      return others.filter((p) => p.cardCount > 0 && reach(p)).map((p) => p.id);
+      return targetable.filter((p) => p.cardCount > 0 && reach(p) && !hoards(p)).map((p) => p.id);
     case 'duel':
-      return others.filter(reach).map((p) => p.id);
+      return targetable.filter(reach).map((p) => p.id);
     case 'confine':
-      return others.filter((p) => reach(p) && !p.delayed.some((c) => kindOf(c) === 'confine')).map((p) => p.id);
+      return targetable.filter((p) => reach(p) && !p.delayed.some((c) => kindOf(c) === 'confine')).map((p) => p.id);
     case 'alliance':
-      return others.map((p) => p.id);
+      return targetable.map((p) => p.id);
     case 'elixir':
-      // yourself or anyone hurt, at any distance (จิวท่าย can't be healed this way)
-      return players.filter((p) => p.alive && p.hp < p.maxHp && !hasSkill(p, 'hundredScars')).map((p) => p.id);
+      // yourself or anyone hurt, at any distance
+      return players.filter((p) => p.alive && p.hp < p.maxHp).map((p) => p.id);
     default:
       return [];
   }
@@ -111,11 +135,8 @@ export function targetsFor(players: Seated[], meId: string, kind: CardKind): str
 /** Can a strike reach this player: in range, or a skill lets it go further. */
 export function strikeReach(players: TablePlayer[], me: TablePlayer, to: TablePlayer): boolean {
   if (inRange(players, me, to.id)) return true;
-  if (me.freeReach) return true; // อุยเอี๋ยน's แผนหุบเขาจูกก
-  // งักจิ้น: his first strike of a turn ignores the target's war horse
-  if (hasSkill(me, 'firstWall') && !me.turnUsed.includes('firstWall') && to.equip.horsePlus && distance(players, me.id, to.id) - 1 <= attackRange(me)) return true;
-  // ลิบอง's ห่มขาวข้ามแม่น้ำ: once a turn, any distance against someone without armor
-  return hasSkill(me, 'whiteRobe') && !me.turnUsed.includes('whiteRobe') && !to.equip.armor;
+  void to;
+  return !!me.freeReach; // อุยเอี๋ยน's แผนหุบเขาจูกก, เตียวเหียน
 }
 
 export function validTargets(players: Seated[], meId: string, card: Card): string[] {
@@ -125,12 +146,20 @@ export function validTargets(players: Seated[], meId: string, card: Card): strin
 /** Why a card can't be played right now (null = playable). Does not check targets. */
 export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
   const def = CARD_DEFS[card.def];
+  if (me.sealed?.card === card.id) return 'การ์ดใบนี้ถูกผนึก (ผนึกแผนศัตรู) ใช้ไม่ได้จนถึงเทิร์นถัดไปของผู้ผนึก';
+  if (def.kind === 'weapon' && hasSkill(me, 'twinSwords')) {
+    if (!SWORDS.includes(card.def)) return 'สองดาบ: สวมอาวุธได้เฉพาะดาบ';
+    const worn = [me.equip.weapon, me.equip.weapon2].filter(Boolean) as Card[];
+    if (worn.length === 2 && worn.every((w) => w.def !== card.def)) return null; // replaces one of them
+    if (worn.some((w) => w.def === card.def) && worn.length === 1) return null; // a same-kind sword replaces it
+  }
   switch (def.kind) {
     case 'guard':
       return 'ใช้ตั้งรับได้เมื่อถูกโจมตีเท่านั้น';
     case 'nullify':
       return 'ใช้ยับยั้งได้เมื่อมีคนใช้การ์ดกลยุทธ์';
     case 'strike':
+      if (me.turnUsed.includes('noStrike')) return 'เทิร์นนี้ใช้การ์ดโจมตีไม่ได้';
       return me.strikesUsed >= strikeLimit(me) ? 'ใช้การ์ดโจมตีครบจำนวนแล้วในเทิร์นนี้' : null;
     case 'poison':
       return me.poisonUsed ? 'ใช้ยาพิษได้เทิร์นละครั้ง' : null;
@@ -142,21 +171,35 @@ export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
 }
 
 /** Can this card answer the prompt? (guard / strike / elixir / nullify prompts) */
-export function answersPrompt(me: { id: string; general: string }, kind: string, card: Card, about?: string, guardAlso?: 'red' | 'club'): boolean {
+export function answersPrompt(
+  me: { id: string; general: string; roundUsed?: string[]; sealed?: { card: number } },
+  kind: string,
+  card: Card,
+  about?: string,
+  guardAlso?: 'red' | 'club',
+  heartOnly?: boolean,
+): boolean {
   const k = kindOf(card);
+  if (me.sealed?.card === card.id) return false;
+  // เสียวเกี้ยว's ซ่อนกระบี่: only a ♥ guard will do
+  if (heartOnly && kind === 'guard') return k === 'guard' && card.suit === 'heart';
+  // บู๊ขิวเขียม's ทัพลับ stands in for a strike or a guard
+  if (card.def === 'secretArmy' && (kind === 'guard' || kind === 'strike')) return true;
   if (k === kind) return true;
   if (kind === 'guard' && guardAlso === 'red' && isRed(card)) return true;
   if (kind === 'guard' && guardAlso === 'club' && card.suit === 'club') return true;
   if (kind === 'elixir') {
     if (k === 'poison' && about === me.id) return true;
     if (hasSkill(me, 'fiveBeasts') && isRed(card)) return true;
+    // กำฮูหยิน's ปกป้องอาเต๊า: once a round, any ♥ saves someone else
+    if (hasSkill(me, 'protectADou') && card.suit === 'heart' && about !== me.id && !me.roundUsed?.includes('protectADou')) return true;
   }
   return false;
 }
 
 // ---------------------------------------------------------------- active skills
 
-export type SkillTarget = 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | null;
+export type SkillTarget = 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | 'gearNear' | 'shuOther' | 'near2' | null;
 
 export interface SkillSpec {
   key: string;
@@ -187,30 +230,31 @@ const SPECS: SkillSpec[] = [
   { key: 'bitterFlesh', label: 'แผนทุกข์กาย (เสียพลังชีวิต 1 หน่วย)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'teaComfort', label: 'ชงชาคลายทุกข์ (มอบ ♥ ให้ขุนพลชาย)', count: 1, filter: 'heart', zone: 'usable', target: 'male' },
   { key: 'taiping', label: 'ไท่ผิงเต้า (ทิ้ง ♠ แล้วเปิดตัดสิน)', count: 1, filter: 'spade', zone: 'usable', target: 'other' },
-  { key: 'transform', label: 'เวทแปลงกาย (ทิ้ง 2 ใบ = เสบียงหลวง / ปล้นค่าย)', count: 2, filter: 'any', zone: 'usable', target: null },
   { key: 'breakSiege', label: 'ตีฝ่าวงล้อมฟ่านเฉิง (♣ = ปล้นค่าย ระยะไม่เกิน 2)', count: 1, filter: 'club', zone: 'usable', target: 'raidNear' },
   { key: 'yinping', label: 'ลอบข้ามอิมเป๋ง (ทิ้งม้า / ♣ 2 ใบ = โจมตีครั้งถัดไปไม่สนระยะ)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'sevenSteps', label: 'กลอนเจ็ดก้าว (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'handOther' },
   { key: 'careForHeir', label: 'ห่วงใยราชบุตร (มอบ 2 ใบ ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'any', zone: 'usable', target: 'other' },
-  { key: 'relyGrace', label: 'อาศัยบารมี (ขอการ์ด 1 ใบ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
-  { key: 'mianzhu', label: 'สละชีพที่เมียนก๊ก (เสียพลังชีวิตจนเหลือ 1 แล้วโจมตี)', count: 0, filter: 'any', zone: 'usable', target: 'strikeFar' },
   { key: 'joinAlliance', label: 'ร่วมเป็นพันธมิตร (♥ = สร้างพันธมิตร)', count: 1, filter: 'heart', zone: 'usable', target: 'other' },
   { key: 'shentingDuel', label: 'ท้าดวลที่เสินถิง (โจมตี = ท้าประลอง)', count: 1, filter: 'strike', zone: 'usable', target: 'duel' },
-  { key: 'coffin', label: 'แบกโลงศพออกรบ (เทิร์นนี้โจมตี +1 ดาเมจ)', count: 0, filter: 'any', zone: 'usable', target: null },
-  { key: 'eighteenSongs', label: 'เพลงพิณสิบแปดท่อน (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'anyone' },
-  { key: 'inventor', label: 'ช่างประดิษฐ์ (ทิ้ง 1 ใบ เก็บอุปกรณ์จากกองทิ้ง)', count: 1, filter: 'any', zone: 'usable', target: null },
-  { key: 'twinPlans', label: 'แผนสองพี่น้อง (2 ใบสีเดียวกัน: แดง = เสบียงหลวง / ดำ = เผาเสบียง)', count: 2, filter: 'any', zone: 'usable', target: null },
-  { key: 'chainPlan', label: 'แผนห่วงโซ่ (ทิ้ง ♣ เลือกคนแรก)', count: 1, filter: 'club', zone: 'usable', target: 'anyone' },
-  { key: 'lureZither', label: 'เพลงพิณยั่วใจ (ทิ้ง ♥ เลือกคนที่ต้องโจมตี)', count: 1, filter: 'heart', zone: 'usable', target: 'tigerWolf' },
-  { key: 'innerMinister', label: 'ขุนนางฝ่ายใน (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'anyone' },
   { key: 'ratCase', label: 'สืบคดีขี้หนู (ดูมือ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
-  { key: 'inheritedZither', label: 'พิณมรดกจิวยี่ (♦ = เผาเสบียง)', count: 1, filter: 'diamond', zone: 'usable', target: 'sabotage' },
   { key: 'incite', label: 'ยุให้บุกเมือง (มอบการ์ดโจมตี)', count: 1, filter: 'strike', zone: 'usable', target: 'other' },
-  { key: 'wanchengNight', label: 'ราตรีแห่งอ้วนเซีย (ขุนพลชายข้ามช่วงเล่นการ์ด)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
-  { key: 'remonstrate', label: 'คำทัดทาน (ดูมือกันและกัน)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
-  { key: 'holyWater', label: 'น้ำมนต์ (♣ = ฟื้นพลังชีวิต 1 หน่วย)', count: 1, filter: 'club', zone: 'usable', target: 'hurt' },
-  { key: 'exposeWuchao', label: 'เปิดโปงอัวเชา (ดูมือ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
-  { key: 'teachStudent', label: 'สอนศิษย์ (มอบการ์ด 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'chengduEdict', label: 'ราชโองการจากเฉิงตู (ขุนพลจ๊กโจมตีได้เพิ่มในเทิร์นหน้า)', count: 0, filter: 'any', zone: 'usable', target: 'shuOther' },
+  { key: 'heirRegent', label: 'ทายาทมหาอุปราช (ดูมือ)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'eighteenFlute', label: 'ขลุ่ยสิบแปดท่อน (ทิ้ง 1 ใบ เปิด 2 ใบ)', count: 1, filter: 'any', zone: 'usable', target: null },
+  { key: 'seizeTreasure', label: 'ยึดของมีค่า (เอาอุปกรณ์ มอบการ์ดในมือ 1 ใบแทน)', count: 1, filter: 'any', zone: 'usable', target: 'gearNear' },
+  { key: 'vanguardOpen', label: 'ทัพหน้าเปิดทาง (ทิ้ง 1 ใบ เป้าหมายทิ้งอุปกรณ์)', count: 1, filter: 'any', zone: 'usable', target: 'gearNear' },
+  { key: 'twinSwords', label: 'สองดาบ (ทิ้งอาวุธที่ไม่ใช่ดาบ จั่ว 1 ใบ)', count: 1, filter: 'nonSword', zone: 'usable', target: null },
+  { key: 'twinSchemes', label: 'สองพี่น้องสองแผน (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: null },
+  { key: 'inventor', label: 'ประดิษฐ์อาวุธ', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'threePlans', label: 'สามแผนยึดเสฉวน (ทิ้ง 1 ใบ เลือกแผน)', count: 1, filter: 'any', zone: 'usable', target: null },
+  { key: 'northernAdvance', label: 'บุกเหนือไม่ลดละ (ทิ้งโทเคน 3 อัน ทำดาเมจ 1)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'escort', label: 'จัดทัพคุ้มกัน (ทิ้ง 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'anyone' },
+  { key: 'hiddenBlade', label: 'ซ่อนกระบี่ (♥ = โจมตี ตั้งรับได้ด้วย ♥ เท่านั้น)', count: 1, filter: 'heart', zone: 'usable', target: 'strike' },
+  { key: 'starCalendar', label: 'ปฏิทินดารา (ทายดอก)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'bewitch', label: 'สะกดใจ (เล่นเทิร์นหน้าแทนขุนพลชาย)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
+  { key: 'sealPlan', label: 'ผนึกแผนศัตรู (ดูมือ ผนึก 1 ใบ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
+  { key: 'secretLetter', label: 'จดหมายลับ (คว่ำการ์ด 1 ใบหน้าผู้เล่น)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'lecture', label: 'บรรยายคัมภีร์ (เปิดการ์ดให้ทุกคนเลือก)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'spadeHeal', label: 'ราชันไม่สิ้นชีพ (♠ 2 ใบ = ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'spade', zone: 'usable', target: null },
 ];
 
@@ -243,12 +287,14 @@ export function activeSkills(me: TablePlayer): SkillSpec[] {
         return !me.turnUsed.includes('bitterFlesh') && me.hp >= 2;
       case 'yinping':
         return !me.turnUsed.includes('yinping') && !me.freeReach && me.strikesUsed < strikeLimit(me);
-      case 'mianzhu':
-        return !me.gameUsed.includes('mianzhu') && me.hp >= 2;
-      case 'coffin':
-        return !me.gameUsed.includes('coffin');
-      case 'wanchengNight':
-        return !me.gameUsed.includes('wanchengNight');
+      case 'bewitch':
+        return !me.gameUsed.includes('bewitch');
+      case 'twinSwords':
+        return true;
+      case 'hiddenBlade':
+        return !me.turnUsed.includes('hiddenBlade') && me.strikesUsed < strikeLimit(me);
+      case 'northernAdvance':
+        return (me.tokens ?? 0) >= 3;
       default:
         return !me.turnUsed.includes(spec.key);
     }
@@ -268,6 +314,16 @@ export function skillTargets(players: Seated[], meId: string, spec: SkillSpec): 
       return others.filter((p) => p.cardCount > 0 && distance(players, meId, p.id) <= 2).map((p) => p.id);
     case 'handOther':
       return others.filter((p) => p.handCount > 0).map((p) => p.id);
+    case 'gearNear':
+      // อ้วนสุด as ruler: his gear can't be taken or knocked off
+      return others
+        .filter((p) => distance(players, meId, p.id) <= 1 && (p.equip.weapon || p.equip.weapon2 || p.equip.armor || p.equip.horsePlus || p.equip.horseMinus))
+        .filter((p) => !hasSkill(p, 'imperialVault'))
+        .map((p) => p.id);
+    case 'near2':
+      return others.filter((p) => distance(players, meId, p.id) <= 2).map((p) => p.id);
+    case 'shuOther':
+      return others.filter((p) => kingdomOf(p) === 'shu').map((p) => p.id);
     case 'anyone':
       return players.filter((p) => p.alive).map((p) => p.id);
     case 'hurt':

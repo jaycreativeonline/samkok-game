@@ -28,7 +28,8 @@ function totalCards(s: GameState) {
   return (
     s.deck.length +
     s.discard.length +
-    s.players.reduce((n, p) => n + p.hand.length + p.plans.length + p.delayed.length + Object.keys(p.equip).length, 0) +
+    (s.table?.length ?? 0) +
+    s.players.reduce((n, p) => n + p.hand.length + p.plans.length + p.delayed.length + Object.keys(p.equip).length + (p.letters?.length ?? 0), 0) +
     // a delayed tactic being judged is held by its task
     s.stack.filter((t) => (t.t === 'effect' && t.card) || (t.t === 'judge' && t.delayed)).length
   );
@@ -293,6 +294,9 @@ describe('combat', () => {
       p.hand = [];
       p.hp = p.maxHp = 4;
     }
+    // a turn-start question from the dealt generals no longer applies
+    s.prompt = null;
+    s.stack = [];
     return s;
   }
 
@@ -776,6 +780,9 @@ describe('base set skills and cards', () => {
       p.hand = [];
       p.hp = p.maxHp = 4;
     }
+    // a turn-start question from the dealt generals no longer applies
+    s.prompt = null;
+    s.stack = [];
     return s;
   }
   /** Everyone except `who` passes on the open prompt until `who` is asked (or no prompt remains). */
@@ -1077,6 +1084,9 @@ describe('delayed tactics can only be nullified when laid down', () => {
       p.hand = [];
       p.hp = p.maxHp = 4;
     }
+    // a turn-start question from the dealt generals no longer applies
+    s.prompt = null;
+    s.stack = [];
     return s;
   }
   function passUntil(s: GameState, who: string) {
