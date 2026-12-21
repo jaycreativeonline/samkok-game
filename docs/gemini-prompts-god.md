@@ -78,17 +78,16 @@ Pose: a dynamic action pose full of movement, NOT standing still, not a static p
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
-## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรกิเลนเพลิง → `lubugod.jpg`
+## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรทองคำ + ม้าเซ็กเธาว์กิเลนมังกร → `lubugod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Asura God of War, the mightiest warrior ever born, fused with a fire-qilin. Epic, badass, arrogant, larger-than-life; fantasy design, not a historical soldier, not anime.
-Character: a tall, handsome, dangerously arrogant war god with a sharp jaw and a cruel half-smile, eyes glowing violet-white, long wild white hair, two very long pheasant-feather plumes sweeping back from a sleek horned golden helmet, golden qilin scales and glowing magma cracks along his neck and forearms, black and gold armor with crimson qilin-mane fur on the shoulders and violet runes. Only two arms.
-Action: striding forward through the flames toward the viewer, dragging a single huge crescent-blade halberd behind him so its blade scrapes the ground in a trail of sparks and violet lightning, his free hand raised with two fingers curling in a mocking 'come at me' gesture.
-Asura aura: behind his back six giant spectral arms made of violet lightning fan out like a halo, each holding a ghostly weapon, showing his asura power.
-Beast: a colossal fire-qilin with a blazing crimson mane, golden horns and burning red eyes looms behind him, roaring, its body half hidden in smoke and fire.
-Background: a ruined fortress gate burning at night, embers and smoke.
-Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, violet lightning and crimson fire magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles. Clean, readable silhouette, not cluttered.
-Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera low and close so he fills most of the frame and towers over the viewer, his face large and clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Golden Asura God of War, the mightiest warrior ever born, with his legendary dragon-qilin warhorse. Epic, badass, terrifying, larger-than-life; fantasy design, not anime.
+Character: a towering four-armed asura war god with a bronze-skinned, heavily muscled body, his face hidden behind an ornate horned golden demon mask-helmet with only fierce glowing ice-blue eyes showing, a huge wild mane of white hair, two very long striped pheasant-feather plumes curving up from the helmet. He wears intricately engraved golden demonic plate armor with spiked pauldrons, a golden chest plate shaped like a snarling face, and gold bracers on all four arms.
+Action: lunging forward in a low aggressive battle stance, his main pair of arms thrusting a long golden halberd diagonally across the frame, his second pair of arms spread wide brandishing a curved sword and a jagged dagger, like a war god about to slaughter an army.
+Beast: beside him on the right a colossal armored warhorse with a dragon-like qilin head, golden horns and golden face armor, a flowing mane of dark red fur and flame, one glaring red eye, its huge head turned toward the viewer, its body wrapped in ornate gold barding.
+Background: hazy parchment-gold sky full of dust and smoke over a battlefield.
+Style: gritty hyper-detailed painterly illustration (not anime, not cartoon), realistic muscular anatomy, intricately engraved bronze-and-gold ornamental armor with weathered metal texture, warm golden-sepia palette with hazy dusty atmosphere, subtle ice-blue and crimson glow, dramatic warm side lighting with deep shadows, dynamic diagonal composition, intense menacing divine aura. Clean, readable silhouette.
+Composition: three-quarter body, the asura on the left and centre with his head in the upper third, the warhorse's head filling the right side of the frame. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
