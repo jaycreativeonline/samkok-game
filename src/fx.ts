@@ -1023,7 +1023,42 @@ fireBurst(L, to, paced(1100), at);
     return ms;
   };
 
+  /** จอเจ๋า throws forms away face down (no one sees who they were): the backs rise off his plaque and burn to ash. */
+  const burnForms = (e: Fx): number => {
+    const r = rectOf(e.to);
+    if (!r) return 0;
+    const n = Math.max(1, Number(e.label) || 1);
+    const h = Math.min(120, Math.max(80, r.height * 0.9));
+    const w = (h * 2) / 3;
+    const ms = paced(1100);
+    sfx('draw');
+    for (let i = 0; i < n; i++) {
+      const dx = (i - (n - 1) / 2) * (w * 0.7);
+      const el = spawn('fx-gback', '', r, dx, -r.height * 0.1);
+      Object.assign(el.style, { width: `${w}px`, height: `${h}px` });
+      const tilt = (i - (n - 1) / 2) * 10;
+      done(
+        el,
+        el.animate(
+          [
+            { transform: `translate(-50%,-50%) scale(0.5) rotate(0deg)`, opacity: 0, filter: 'none' },
+            { transform: `translate(-50%,-70%) scale(1) rotate(${tilt}deg)`, opacity: 1, filter: 'none', offset: 0.25 },
+            { transform: `translate(-50%,-72%) scale(1) rotate(${tilt}deg)`, opacity: 1, filter: 'sepia(1) saturate(3) brightness(1.3)', offset: 0.55 },
+            { transform: `translate(-50%,-95%) scale(1.05) rotate(${tilt * 1.5}deg)`, opacity: 0, filter: 'grayscale(1) brightness(0.3) blur(3px)' },
+          ],
+          { duration: ms, delay: i * paced(120), easing: 'ease-in', fill: 'both' },
+        ),
+      );
+    }
+    setTimeout(() => {
+      fireBurst(L, new DOMRect(r.left + r.width / 2 - w, r.top + r.height * 0.2 - h * 0.3, w * 2, h * 0.6), paced(700), 0, false);
+      dustBurst(L, new DOMRect(r.left + r.width / 2 - w, r.top + r.height * 0.2 - h * 0.3, w * 2, h * 0.6), paced(150), '150,120,200', 16);
+    }, ms * 0.45);
+    return ms + paced(150);
+  };
+
   function play(e: Fx): number {
+    if (e.kind === 'formsBurn') return burnForms(e);
     if (e.kind === 'steal') return steal(e);
     if (e.kind === 'forms') return drawForms(e);
     if (e.kind === 'formSpent') return spendForm(e);

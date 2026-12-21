@@ -327,7 +327,7 @@ export interface SeatInfo {
   isBot: boolean;
 }
 
-export type FxKind = 'draw' | 'steal' | 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear' | 'forms' | 'formSpent';
+export type FxKind = 'draw' | 'steal' | 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear' | 'forms' | 'formSpent' | 'formsBurn';
 
 export interface Fx {
   n: number;

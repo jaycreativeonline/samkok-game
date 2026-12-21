@@ -1262,6 +1262,25 @@ describe('จอเจ๋า (reworked)', () => {
     expect(me(s, 1).forms).toEqual([]);
     expect(me(s, 1).spentForms).toEqual(['zhangfei']);
   });
+  it('เวทแปลงกาย: two forms can be thrown away for one fresh form, then he picks again', () => {
+    let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
+    me(s, 1).forms = ['zhangfei', 'guanyu', 'caocao'];
+    let asked = 0;
+    s = nextTurnOf(s, 1, (st) => {
+      if (st.prompt?.player !== 'p1' || !st.prompt.reason?.includes('เวทแปลงกาย')) return undefined;
+      asked++;
+      const swap = st.prompt.options!.find((o) => o.id.startsWith('swap:') && o.id.includes('zhangfei') && o.id.includes('guanyu'));
+      return { type: 'choose', id: asked === 1 ? swap!.id : 'no' };
+    });
+    expect(asked).toBe(2);
+    const f = me(s, 1).forms!;
+    expect(f).toHaveLength(2);
+    expect(f).toContain('caocao');
+    expect(f).not.toContain('zhangfei');
+    expect(f).not.toContain('guanyu');
+    expect(me(s, 1).spentForms).toEqual(['zhangfei', 'guanyu']);
+    expect(me(s, 1).borrowed).toBeUndefined();
+  });
 });
 
 describe('กำฮูหยิน (reworked)', () => {

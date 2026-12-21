@@ -158,6 +158,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let view: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
+  let formSwap: string[] = []; // จอเจ๋า: forms marked to throw away for a fresh one
+  let formPickHold = 0; // ...and the picker waits while the old forms burn and the new one is dealt
   let skill: SkillSpec | null = null;
   let altMode = false;
   /** Player whose general card is open in the info window. */
@@ -405,6 +407,12 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       myFormsView(view);
       return;
     }
+    if (act === 'formSwap') {
+      const g = el.dataset.general!;
+      formSwap = formSwap.includes(g) ? formSwap.filter((x) => x !== g) : [...formSwap, g].slice(-2);
+      render();
+      return;
+    }
     if (act === 'formSkill') {
       formSkillCard(el.dataset.general!, el.dataset.key!, view, el.closest<HTMLElement>('.player')?.dataset.pid);
       return;
@@ -558,6 +566,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     if (act === 'choose') {
+      if (el.dataset.id?.startsWith('swap:')) {
+        formSwap = [];
+        formPickHold = Date.now() + 3200;
+        setTimeout(() => render(), 3300);
+      }
       if (el.classList.contains('tap-deck')) {
         if (el.classList.contains('tapped')) return;
         el.classList.add('tapped');
@@ -710,7 +723,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
-      ${formPick(myPrompt)}
+      ${Date.now() < formPickHold ? '' : formPick(myPrompt, (formSwap = formSwap.filter((g) => formGroups(myPrompt)?.some(([x]) => x === g))))}
       ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? v.timers.tap * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
     `;
@@ -959,9 +972,12 @@ function formGroups(prompt: PlayerView['prompt']): [string, { id: string; label:
 }
 
 /** จอเจ๋า's เวทแปลงกาย: his forms laid out as full general cards, a button under each for each skill he may take, and a way to take none. */
-function formPick(prompt: PlayerView['prompt']): string {
+function formPick(prompt: PlayerView['prompt'], marked: string[] = []): string {
   const groups = formGroups(prompt);
   if (!groups) return '';
+  // throwing two away for a fresh one: offered only while the general deck still has cards
+  const swaps = (prompt?.options ?? []).filter((o) => o.id.startsWith('swap:'));
+  const swapId = marked.length === 2 ? swaps.find((o) => marked.every((g) => o.id.slice(5).split('+').includes(g)))?.id : undefined;
   return `<div class="overlay form-pick">
     <div class="fp-box">
       <div class="fp-title">🎭 เวทแปลงกาย</div>
@@ -970,10 +986,19 @@ function formPick(prompt: PlayerView['prompt']): string {
         .map(
           ([g, opts]) => `<div class="fp-item">
             ${generalCard(g, null)}
-            <div class="fp-btns">${opts.map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">ใช้ ${esc(o.label)}</button>`).join('')}</div>
+            <div class="fp-btns">${opts.map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">ใช้ ${esc(o.label)}</button>`).join('')}
+              ${swaps.length ? `<button class="btn ghost fp-mark ${marked.includes(g) ? 'on' : ''}" data-act="formSwap" data-general="${esc(g)}">${marked.includes(g) ? '☑ เลือกทิ้งแล้ว' : '☐ เลือกทิ้งใบนี้'}</button>` : ''}</div>
           </div>`,
         )
         .join('')}</div>
+      ${
+        swaps.length
+          ? `<div class="fp-swap">
+        <span>หรือทิ้งร่างแปลง 2 ใบ (คว่ำไว้ ไม่มีใครเห็น) เพื่อสุ่มร่างใหม่ 1 ใบ แล้วเลือกใหม่อีกครั้ง — เลือกแล้ว <b>${marked.length}/2</b></span>
+        <button class="btn" data-act="choose" data-id="${esc(swapId ?? '')}" ${swapId ? '' : 'disabled'}>🔄 ทิ้ง 2 ใบ สุ่มใหม่ 1 ใบ</button>
+      </div>`
+          : ''
+      }
       <button class="btn ghost fp-skip" data-act="choose" data-id="no">ไม่ใช้ (เก็บร่างแปลงไว้)</button>
     </div>
   </div>`;

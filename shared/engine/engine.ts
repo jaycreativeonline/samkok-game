@@ -2439,7 +2439,10 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     case 'shapeshift': {
       const opts = formOptions(p);
       if (!opts.length) return null;
-      return { ...base, kind: 'choose', reason: 'เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้จนถึงเทิร์นหน้า (ร่างที่เลือกจะถูกทิ้งไป)', options: [...opts, { id: 'no', label: 'ไม่ใช้' }] };
+      // or, while not yet transformed, throw two forms away to deal one fresh one
+      const f = p.forms ?? [];
+      const swaps = f.flatMap((a, i) => f.slice(i + 1).map((b) => ({ id: `swap:${a}+${b}`, label: `ทิ้ง ${GENERALS[a].name} กับ ${GENERALS[b].name} แล้วสุ่มร่างใหม่ 1 ใบ` })));
+      return { ...base, kind: 'choose', reason: 'เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้จนถึงเทิร์นหน้า (ร่างที่เลือกจะถูกทิ้งไป)', options: [...opts, ...(generalDeck(s).length ? swaps : []), { id: 'no', label: 'ไม่ใช้' }] };
     }
     case 'arrange': {
       if (!d.ids) {
@@ -3108,6 +3111,18 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       return;
     }
     case 'shapeshift':
+      if (opt?.startsWith('swap:')) {
+        const [a, b] = opt.slice(5).split('+');
+        if (a === b || !me.forms?.includes(a) || !me.forms.includes(b) || me.borrowed || !generalDeck(s).length) throw new GameError('ตัวเลือกไม่ถูกต้อง');
+        me.forms = me.forms.filter((g) => g !== a && g !== b);
+        (me.spentForms ??= []).push(a, b);
+        fx(s, { kind: 'formsBurn', to: me.id, label: '2' });
+        log(s, `🎭 ${who(me)} เวทแปลงกาย: ทิ้งร่างแปลง 2 ใบ (คว่ำไว้) เพื่อสุ่มร่างใหม่`);
+        // then he may pick again from what he holds now
+        if (hasSkill(me, 'shapeshift')) choice(s, 'shapeshift', me.id);
+        dealForms(s, me, 1);
+        return;
+      }
       if (opt && opt !== 'no') {
         const [general, key] = opt.split(':');
         if (!me.forms?.includes(general) || !borrowable(general).some((x) => x.key === key)) throw new GameError('ตัวเลือกไม่ถูกต้อง');

@@ -1159,3 +1159,8 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .gzoom-note b { color: #d9c4ff; margin: 0 4px; }
 .gcard .gc-skill.sk-chosen { position: relative; border-radius: 8px; outline: 3px solid #a77bff; outline-offset: 2px; background: rgba(167, 123, 255, 0.16); }
 .gcard .gc-skill.sk-chosen::after { content: 'สกิลที่เลือก'; position: absolute; top: -10px; right: 6px; padding: 0 8px; border-radius: 99px; background: #a77bff; color: #fff; font-size: 11px; font-weight: 700; }
+.fp-btns .fp-mark { font-size: 0.9em; }
+.fp-btns .btn.ghost.fp-mark.on, .fp-btns .btn.ghost.fp-mark.on:hover { background: #6b3fa0; color: #fff; border-color: #a77bff; }
+.fp-item:has(.fp-mark.on) .gcard { outline: 3px dashed #a77bff; outline-offset: 3px; opacity: 0.75; }
+.fp-swap { margin: 16px auto 0; max-width: 640px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 10px 14px; border: 1px dashed #a77bff; border-radius: 10px; color: #e9dcff; font-size: 0.95em; }
+.fp-swap b { color: #fff; }
