@@ -52,15 +52,16 @@ Pose: a dynamic action pose full of movement, NOT standing still, not a static p
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
-## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ · เสือมังกรทะเล → `sunquangod.jpg`
+## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ · คุนเผิง ปลายักษ์กลายเป็นนกยักษ์ → `sunquangod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Tiger-Dragon Sea King, a god of storms and rivers, fused with a legendary beast. Epic, badass, larger-than-life; fantasy design, not a historical soldier.
-Character: a proud young sea-king god with a reddish-purple beard and golden tiger eyes, tiger stripes and sea-dragon scales on his skin, fin-like horns through a golden crown, crimson armor with a roaring tiger-head pauldron.
-Action: standing on top of the head of a gigantic tiger-faced sea dragon as it bursts out of a towering wave, one foot forward, his flaming sword raised high to the sky summoning a storm, cape and water spray exploding around him.
-Background: raging sea, lightning, war ships tossed by waves.
-Style: ultra-detailed epic fantasy digital painting, ornate otherworldly armor of gold and enchanted metal with glowing runes, crimson and sea-blue magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
-Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Full or three-quarter body, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Leviathan Storm Emperor, ruler of the southern seas and skies, fused with the Kunpeng, a colossal sea leviathan that transforms into a giant roc. Epic, badass, larger-than-life; fantasy design, not a historical soldier.
+Character: a young emperor-god with a wild reddish-purple beard and piercing emerald-green eyes, shimmering deep-teal leviathan scales on his neck and forearms, gill-like glowing markings on his cheeks, a crown of curved coral horns and gold, long hair turned into streaming water, two huge storm-feathered wings sprouting from his back, crimson and gold armor shaped like fish scales and feathers.
+Action: hovering low above a raging ocean, knees bent and body twisted mid-spin, both arms ripping upward to raise a colossal whirlpool waterspout that spirals around him, crimson lightning running through the water, his wings flared wide and cape snapping in the storm.
+Beast: behind him a gigantic Kunpeng rises from the sea, its front half a monstrous whale-like leviathan with glowing crimson eyes, its fins transforming into enormous roc wings that fill the stormy sky.
+Background: a towering storm over the southern sea, dark clouds split by crimson lightning, sunlight breaking through.
+Style: ultra-detailed epic fantasy digital painting, ornate otherworldly armor of gold and enchanted metal with glowing runes, crimson lightning and deep teal sea magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Full or three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
