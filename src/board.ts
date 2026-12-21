@@ -1436,7 +1436,7 @@ function equipSlots(p: PublicPlayer, tappable = false) {
   const hx = p.equip.horseMinus ? `<small>+${CARD_DEFS[p.equip.horseMinus.def].reach ?? 1} ระยะ</small>` : p.equip.horsePlus ? '<small>คนอื่น −1</small>' : '';
   const w2 = p.equip.weapon2;
   const second = w2 ? slot('weapon2', '⚔️', 'ดาบเล่มที่สอง', w2, WEAPON_TAG[w2.def] ? `<small>${WEAPON_TAG[w2.def]}</small>` : '') : '';
-  return `<div class="p-equip slots">${slot('weapon', '⚔️', 'อาวุธ', w, range)}${second}${slot('armor', '🛡️', 'เกราะ', p.equip.armor)}${slot(horseKey, '🐎', 'ม้า', horse, hx)}</div>`;
+  return `<div class="p-equip slots${w2 ? ' twin' : ''}">${slot('weapon', '⚔️', 'อาวุธ', w, range)}${second}${slot('armor', '🛡️', 'เกราะ', p.equip.armor)}${slot(horseKey, '🐎', 'ม้า', horse, hx)}</div>`;
 }
 
 const SLOT_NAME: Record<string, string> = { weapon: 'อาวุธ', weapon2: 'ดาบเล่มที่สอง', armor: 'เกราะ', horsePlus: 'ม้า (ป้องกัน)', horseMinus: 'ม้า (บุก)' };

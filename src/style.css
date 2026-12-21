@@ -524,6 +524,8 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 .eq-slot small { font-size: 10px; color: #ffd29a; }
 .eq-slot.on { opacity: 1; border: 1px solid #d8b25a; background: linear-gradient(#5a4220, #3a2a14); box-shadow: 0 0 8px rgba(224, 180, 83, 0.35); }
 .eq-slot.on b { color: #fff; font-weight: 700; font-size: 12px; }
+/* two swords: a 2×2 grid, the pair on top, armor and horse below */
+.p-equip.slots.twin { grid-template-columns: repeat(2, 1fr); }
 
 .player { flex-wrap: wrap; }
 .player > .p-equip.slots { flex-basis: 100%; margin-top: 4px; }
