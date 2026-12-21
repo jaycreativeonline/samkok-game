@@ -68,13 +68,13 @@ No text, no letters, no calligraphy, no logos, no frame, no border, no watermark
 ## 6. จิวยี่เทพ (Zhou Yu, God) · ง่อ · หงส์เพลิง → `zhouyugod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Phoenix Flame Maestro, a god of fire and music, fused with a phoenix. Epic, badass, larger-than-life; fantasy design, not a historical soldier.
-Character: an elegant, strikingly handsome fire god with a confident half-smile and amber glowing eyes, long dark-red hair tied high with a golden phoenix crest, delicate crimson and gold phoenix feathers along his shoulders and forearms, a long mantle made of living flame instead of wings, sleek crimson and gold armor-robes. No wings on his back.
-Action: dropped to one knee on the deck of a burning warship, coat of flame sweeping around him, one hand fiercely plucking the strings of a floating flaming guqin zither so that every string fires a volley of blazing arrows forward, the other hand flicking a slender fire sword behind his back, head turned toward the viewer with a cool, smug glance.
-Beast: a gigantic phoenix bursts out of the exploding fleet behind him, wings of fire spread across the whole night sky, its long flaming tail curling around the ship.
-Background: a river at night where an entire enemy fleet is burning, the east wind blowing sparks and smoke sideways, reflections of fire on the water.
-Style: ultra-detailed epic fantasy digital painting, ornate otherworldly armor of gold and enchanted metal with glowing runes, blazing orange, crimson and golden fire magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
-Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Full or three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Phoenix Reborn, an immortal god of fire and music, fused with a phoenix. Epic, badass, terrifyingly divine, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: a strikingly handsome fire god with a cold, confident smirk, eyes burning white-gold with flames trailing from them, hair turned into a crest of blazing phoenix plumes, glowing magma cracks running across his skin, phoenix feathers of molten gold growing along his arms and shoulders, ornate golden phoenix armor that looks forged inside the sun. From the waist down his body dissolves into a roaring column of fire.
+Action: rising out of a towering pillar of flame that erupts from the burning river, his body arched back in triumph, one arm thrown up high like a conductor commanding a firestorm, the other hand sweeping across a guqin zither made of pure white fire floating before him, each strum releasing waves of phoenix-shaped flames that tear across the sky.
+Beast: he is at the heart of a colossal phoenix of fire, its enormous body and wings forming around and behind him like a burning avatar, its screaming head rising above him, the whole sky covered by its wingspan.
+Background: a river at night where an entire enemy fleet burns and explodes, fire raining down, the east wind whipping sparks and smoke.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, white-hot, orange, crimson and golden fire magical energy, dramatic cinematic lighting with blinding back-light, strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
+Pose: a dynamic heroic pose full of movement, NOT standing or kneeling still, not a static portrait. Three-quarter body, the camera low and close so he towers over the viewer, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
