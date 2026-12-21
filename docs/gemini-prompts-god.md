@@ -81,13 +81,14 @@ No text, no letters, no calligraphy, no logos, no frame, no border, no watermark
 ## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรกิเลนเพลิง → `lubugod.jpg`
 
 ```
-Original high-fantasy god card art for a card game. A mythic deity, the Asura Demon God of War, the mightiest warrior ever born, fused with a fire-qilin. Epic, badass, terrifying, larger-than-life; fantasy design, not a historical soldier, not anime.
-Character: a towering four-armed asura war god with a fierce, arrogant face, eyes glowing blue-white, wild white hair, two very long pheasant-feather plumes sweeping back from an ornate horned golden helmet, dark violet scales cracked with glowing magma on his neck and arms, massive muscular body in spiked demonic gold and black armor with violet runes.
-Action: charging straight at the viewer while riding a gigantic rearing fire-qilin, his upper right arm thrusting a huge crescent-blade halberd forward in extreme foreshortening so the blade nearly bursts out of the picture, his other three arms swinging a sword, a dagger and a short spear, violet lightning exploding around him.
-Beast: his steed is a colossal fire-qilin with a blazing crimson mane, golden horns, glowing red eyes and scales like burning coal, rearing up on its hind legs with flames pouring from its hooves.
-Background: a burning fortress gate on a ruined battlefield, storm of embers, smoke and violet lightning.
-Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, violet lightning and crimson fire magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles.
-Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body of the rider and steed, the camera low and close so he towers over the viewer, his face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+Original high-fantasy god card art for a card game. A mythic deity, the Asura God of War, the mightiest warrior ever born, fused with a fire-qilin. Epic, badass, arrogant, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: a tall, handsome, dangerously arrogant war god with a sharp jaw and a cruel half-smile, eyes glowing violet-white, long wild white hair, two very long pheasant-feather plumes sweeping back from a sleek horned golden helmet, golden qilin scales and glowing magma cracks along his neck and forearms, black and gold armor with crimson qilin-mane fur on the shoulders and violet runes. Only two arms.
+Action: striding forward through the flames toward the viewer, dragging a single huge crescent-blade halberd behind him so its blade scrapes the ground in a trail of sparks and violet lightning, his free hand raised with two fingers curling in a mocking 'come at me' gesture.
+Asura aura: behind his back six giant spectral arms made of violet lightning fan out like a halo, each holding a ghostly weapon, showing his asura power.
+Beast: a colossal fire-qilin with a blazing crimson mane, golden horns and burning red eyes looms behind him, roaring, its body half hidden in smoke and fire.
+Background: a ruined fortress gate burning at night, embers and smoke.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, violet lightning and crimson fire magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, golden divine particles. Clean, readable silhouette, not cluttered.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera low and close so he fills most of the frame and towers over the viewer, his face large and clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
