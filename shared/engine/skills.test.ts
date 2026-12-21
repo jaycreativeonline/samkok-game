@@ -1240,7 +1240,14 @@ describe('งันเหลียงและบุนทิว (reworked)', ()
 });
 
 describe('จอเจ๋า (reworked)', () => {
-  it('starts with two forms; เกิดใหม่ adds one when he loses HP', () => {
+  it('starts the game with three forms', () => {
+    const seats: SeatInfo[] = [0, 1, 2, 3].map((i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
+    const s = createGame(seats, 7, { sandbox: { generals: { p1: 'zuoci' } } });
+    const zc = s.players.find((p) => p.general === 'zuoci')!;
+    expect(zc.forms).toHaveLength(3);
+    expect(zc.forms!.some((g) => s.players.some((p) => p.general === g))).toBe(false);
+  });
+  it('เกิดใหม่ adds a form when he loses HP', () => {
     let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
     me(s, 1).forms = ['caocao', 'guanyu'];
     s = drive(strike(s, 0, 1));

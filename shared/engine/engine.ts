@@ -273,7 +273,7 @@ function finishSetup(s: GameState, hands?: Record<string, string[]>) {
   }
   for (const p of s.players) {
     if (hasSkill(p, 'sevenCaptures')) p.tokens = 1; // เบ้งเฮ็ก starts with one release token
-    if (hasSkill(p, 'shapeshift')) dealForms(s, p, 2); // จอเจ๋า
+    if (hasSkill(p, 'shapeshift')) dealForms(s, p, 3); // จอเจ๋า
   }
   s.current = 0;
   s.pool = [];
