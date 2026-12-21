@@ -401,6 +401,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       zoomCard(el, view);
       return;
     }
+    if (act === 'myForms') {
+      myFormsView(view);
+      return;
+    }
     if (act === 'formSkill') {
       formSkillCard(el.dataset.general!, el.dataset.key!, view, el.closest<HTMLElement>('.player')?.dataset.pid);
       return;
@@ -868,7 +872,10 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   const t: string[] = [];
   const tag = (title: string, text: string) => t.push(`<span class="tag" title="${esc(title)}">${esc(text)}</span>`);
   if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
-  if (p.formCount) tag('ร่างแปลงของจอเจ๋า (คว่ำไว้)', `🎭 ${p.formCount}`);
+  // only he may open his own forms, any time; everyone else just sees how many he holds
+  if (p.formCount && p.id === v.you && v.forms.length && !targetable)
+    t.push(`<button class="tag tag-form" data-act="myForms" title="แตะเพื่อดูร่างแปลงของคุณ (คนอื่นไม่เห็น)">🂠 ร่างแปลง ${p.formCount} <small>ⓘ</small></button>`);
+  else if (p.formCount) tag('ร่างแปลงของจอเจ๋า (คว่ำไว้)', `🂠 ร่างแปลง ${p.formCount}`);
   if (p.borrowed) {
     const sk = GENERALS[p.borrowed.general]?.skills.find((x) => x.key === p.borrowed!.key);
     // tap it (anyone can) to see the form's whole general card, with the skill taken marked
@@ -1490,6 +1497,30 @@ export function fitCards(scope: ParentNode, start = 13, min = 5) {
       box.style.fontSize = `${size}px`;
     }
   });
+}
+
+/** จอเจ๋า's own forms, face up, for his eyes only: open any time from the tag on his plaque. */
+function myFormsView(v: PlayerView) {
+  document.querySelector('.forms-view')?.remove();
+  if (!v.forms.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'overlay form-pick forms-view';
+  wrap.innerHTML = `<div class="fp-box">
+    <div class="fp-title">🂠 ร่างแปลงของคุณ (${v.forms.length} ใบ)</div>
+    <div class="fp-sub">คุณเห็นได้คนเดียว — ตอนเริ่มเทิร์นเลือกสกิลธรรมดาจากใบใดใบหนึ่งมาใช้ได้ แล้วร่างใบนั้นจะถูกทิ้งไป</div>
+    <div class="fp-cards">${v.forms.map((g) => `<div class="fp-item">${generalCard(g, null)}</div>`).join('')}</div>
+    <button class="btn ghost fp-skip">ปิด</button>
+  </div>`;
+  wrap.addEventListener('click', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.gcard');
+    if (card) {
+      e.stopPropagation();
+      return zoomCard(card);
+    }
+    wrap.remove();
+  });
+  document.body.appendChild(wrap);
+  fitCards(wrap);
 }
 
 /** จอเจ๋า's borrowed skill: the form's general card, big, with the skill he took marked and the rest dimmed. */
