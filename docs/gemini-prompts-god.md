@@ -11,7 +11,7 @@ Subject: a benevolent emperor-warlord in his 40s with kind but determined eyes a
 Background: a heavenly sky above a fantasy battlefield at dawn, a vast translucent spirit-dragon of emerald light coiling through the clouds behind him, drifting peach blossom petals, golden divine rays.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with emerald and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The dragon features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 2. กวนอูเทพ (Guan Yu, God) · จ๊ก · มังกรเขียวในร่างนักรบ → `guanyugod.jpg`
@@ -22,7 +22,7 @@ Subject: a towering legendary warrior with a deep crimson face and a very long f
 Background: a heavenly battlefield above the clouds, a colossal green spirit-dragon of flame rising behind him, golden divine rays, embers swirling.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with emerald and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The dragon features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 3. โจโฉเทพ (Cao Cao, God) · วุย · กิเลนดำ → `caocaogod.jpg`
@@ -33,7 +33,7 @@ Subject: an ambitious warlord in his 40s with sharp calculating eyes and a goate
 Background: a dark imperial throne on a cliff above a frozen fantasy battlefield at night, a giant spectral black qilin of blue fire looming behind him, cold blue lightning and divine silver light.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with icy blue, black and divine silver-gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The qilin features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The qilin features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 4. สุมาอี้เทพ (Sima Yi, God) · วุย · หมาป่าสวรรค์ครึ่งมังกร → `simayigod.jpg`
@@ -44,7 +44,7 @@ Subject: a patient cunning strategist with narrow eyes and a thin mustache, his 
 Background: a starry night sky over misty mountains, a huge spectral wolf-dragon made of icy blue light and stars circling behind him, a pale full moon, drifting fog.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with icy blue, silver and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The wolf and dragon features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The wolf and dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ · เสือมังกรทะเล → `sunquangod.jpg`
@@ -55,7 +55,7 @@ Subject: a young king with a reddish-purple beard and striking light eyes, his b
 Background: a great river at sunset with towering waves, a massive spectral tiger-dragon of red flame and sea water rising from the river behind him, fleets of war junks, golden divine rays.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with crimson flame, sea-blue water and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The tiger and sea-dragon features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The tiger and sea-dragon features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 6. จิวยี่เทพ (Zhou Yu, God) · ง่อ · หงส์เพลิง → `zhouyugod.jpg`
@@ -66,7 +66,7 @@ Subject: an elegant handsome commander with a red headband, his body fused with 
 Background: a river battle at night with an entire fleet burning, a sky full of swirling fire and the east wind, a giant spectral phoenix of flame rising behind him, embers and golden divine rays.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with crimson flame and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The phoenix features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The phoenix features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 7. ลิโป้เทพ (Lü Bu, God) · ฝ่ายอื่น · อสูรเพลิง ขี่กิเลนเพลิงเซ็กเธาว์ → `lubugod.jpg`
@@ -77,7 +77,7 @@ Subject: the mightiest warrior alive with a proud fierce face, his body fused wi
 Background: a burning fortress gate on a fantasy battlefield, a colossal spectral red fire-qilin (his legendary steed, made of flame) rearing behind him, violet lightning storms, divine gold sparks.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with violet lightning, crimson flame and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The fire-qilin features are part of his body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The fire-qilin features are part of his body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
 ## 8. เตียวเสี้ยนเทพ (Diaochan, God) · ฝ่ายอื่น · จิ้งจอกเก้าหาง → `diaochangod.jpg`
@@ -88,5 +88,5 @@ Subject: a graceful legendary beauty with her hair in an elegant bun with gold o
 Background: a moonlit palace garden with a huge full moon, drifting petals and violet fox-fire lanterns, golden divine light.
 Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with violet moonlight, soft pink and divine gold glowing magical effects, heroic low-angle composition, majestic and holy atmosphere.
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
-The nine-tailed fox features are part of her body; no other animals or separate creatures. No text, no letters, no logos, no frame, no border, no watermark.
+The nine-tailed fox features are part of her body; apart from the glowing spirit-beast made of light in the background, no other animals or creatures. No text, no letters, no logos, no frame, no border, no watermark.
 ```
