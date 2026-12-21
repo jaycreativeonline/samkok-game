@@ -1296,7 +1296,7 @@ function pname(p: { name: string; isBot: boolean }) {
 
 /** Sort a log line into a kind, for its colour and icon. */
 function logKind(l: string): [string, string] {
-  if (/สิ้นชีพ|☠|🏆/.test(l)) return ['death', '☠'];
+  if (/^☠|🏆/.test(l)) return ['death', '☠'];
   if (/เสียพลังชีวิต|💥|ใกล้ตาย|ฟ้าผ่า/.test(l)) return ['dmg', '💥'];
   if (/ฟื้นพลังชีวิต|กลับมามีพลังชีวิต|พลังชีวิตกลับมา|ยาวิเศษ|🍑|🌿/.test(l)) return ['heal', '❤️'];
   if (/ยับยั้ง|ถูกยับยั้ง|ป้องกันได้|ยกเลิกการโจมตี|ตั้งรับ|🚫/.test(l)) return ['block', '🛡️'];

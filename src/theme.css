@@ -941,12 +941,12 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
    A FALLEN GENERAL: drained of colour, cracked, a red "สิ้นชีพ" seal
    ========================================================================== */
 .player.dead { opacity: 1; filter: none; isolation: isolate; }
-.death { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; } /* no z-index: the veil must blend with the box under it */
+.player .death { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; } /* no z-index: the veil must blend with the box under it */
 /* takes the colour out of everything under it in the box, then darkens it a little */
 .death-veil { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: #8a8a8a; mix-blend-mode: saturation; }
-.death::before { content: ''; position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: radial-gradient(ellipse at 50% 45%, rgba(20,16,12,.05), rgba(10,8,6,.35)); }
-.death .cracks { z-index: 6; }
-.death .cracks, .fx-cracks .cracks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.player .death::before { content: ''; position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: radial-gradient(ellipse at 50% 45%, rgba(20,16,12,.05), rgba(10,8,6,.35)); }
+.player .death .cracks { z-index: 6; }
+.player .death .cracks, .fx-cracks .cracks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
 .cracks path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .cracks .ck-dark path { stroke: rgba(8,5,3,.85); stroke-width: 2.4; }
 .cracks .ck-light path { stroke: rgba(255,238,205,.4); stroke-width: .9; transform: translate(.6px,.7px); }
