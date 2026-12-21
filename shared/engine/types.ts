@@ -97,6 +97,8 @@ export interface Player {
   duo?: string;
   /** จอเจ๋า's ร่างแปลง (secret: only the owner sees the generals). */
   forms?: string[];
+  /** Forms he has already used up: they never come back. */
+  spentForms?: string[];
   /** จอเจ๋า: the skill borrowed from a form until his next turn (public). */
   borrowed?: { general: string; key: string };
   /** เล่าเสี้ยน's ราชโองการ: one more strike in this player's next turn. */

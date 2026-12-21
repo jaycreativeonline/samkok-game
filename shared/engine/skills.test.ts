@@ -1258,6 +1258,9 @@ describe('จอเจ๋า (reworked)', () => {
     me(s, 1).forms = ['zhangfei'];
     s = nextTurnOf(s, 1, (st) => (st.prompt?.player === 'p1' && st.prompt.reason?.includes('เวทแปลงกาย') ? { type: 'choose', id: st.prompt.options![0].id } : undefined));
     expect(me(s, 1).borrowed?.general).toBe('zhangfei');
+    // the form is thrown away: it cannot be picked again, nor dealt back by เกิดใหม่
+    expect(me(s, 1).forms).toEqual([]);
+    expect(me(s, 1).spentForms).toEqual(['zhangfei']);
   });
 });
 

@@ -350,7 +350,7 @@ export function borrowable(general: string) {
 /** จอเจ๋า draws forms from the generals not on the table (up to 4). */
 function dealForms(s: GameState, p: Player, n: number) {
   p.forms ??= [];
-  const taken = new Set([...s.players.map((x) => x.general), ...p.forms]);
+  const taken = new Set([...s.players.map((x) => x.general), ...p.forms, ...(p.spentForms ?? [])]);
   const pool = shuffle(
     s,
     Object.keys(GENERALS).filter((g) => !taken.has(g) && borrowable(g).length > 0),
@@ -2434,7 +2434,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     case 'shapeshift': {
       const opts = formOptions(p);
       if (!opts.length) return null;
-      return { ...base, kind: 'choose', reason: 'เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้จนถึงเทิร์นหน้า', options: [...opts, { id: 'no', label: 'ไม่ใช้' }] };
+      return { ...base, kind: 'choose', reason: 'เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้จนถึงเทิร์นหน้า (ร่างที่เลือกจะถูกทิ้งไป)', options: [...opts, { id: 'no', label: 'ไม่ใช้' }] };
     }
     case 'arrange': {
       if (!d.ids) {
@@ -3107,7 +3107,10 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
         const [general, key] = opt.split(':');
         if (!me.forms?.includes(general) || !borrowable(general).some((x) => x.key === key)) throw new GameError('ตัวเลือกไม่ถูกต้อง');
         me.borrowed = { general, key };
-        log(s, `🎭 ${who(me)} เวทแปลงกาย: แปลงเป็น${GENERALS[general].name} ใช้สกิล ${skillDef(general, key as SkillKey)?.name} จนถึงเทิร์นหน้า`);
+        // the form is spent: it is thrown away for good
+        me.forms = me.forms.filter((g) => g !== general);
+        (me.spentForms ??= []).push(general);
+        log(s, `🎭 ${who(me)} เวทแปลงกาย: แปลงเป็น${GENERALS[general].name} ใช้สกิล ${skillDef(general, key as SkillKey)?.name} จนถึงเทิร์นหน้า แล้วทิ้งร่างแปลงนั้นไป (เหลือ ${me.forms.length} ใบ)`);
       }
       return;
     case 'arrange': {
