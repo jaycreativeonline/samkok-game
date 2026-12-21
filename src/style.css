@@ -1111,3 +1111,9 @@ span.hp.lost { background-image: var(--gem-off); filter: none; }
 
 /* a role card someone already took: its place stays empty so the others don't shift */
 .role-back.gone { visibility: hidden; pointer-events: none; }
+
+/* reworked expansion skills: lecture table, bewitched turn, Zuo Ci's forms */
+.lecture-table { margin: 4px auto; padding: 4px 10px; max-width: 720px; text-align: center; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 215, 120, 0.4); border-radius: 8px; font-size: 0.9em; }
+.lecture-table.puppet-note { border-color: #d86b9a; }
+.gci-forms { margin-top: 8px; padding: 6px 8px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; font-size: 0.9em; display: grid; gap: 4px; }
+.gci-form span { font-weight: 700; }

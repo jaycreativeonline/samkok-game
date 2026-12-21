@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
 import { GENERALS } from './generals';
 import { activeSkills, distance, handLimit, strikeLimit, targetsFor } from './rules';
+import { playerView, publicView } from './view';
 import type { Card, GameState, Player, Role, SeatInfo } from './types';
 
 let nextId = 5000;
@@ -1793,5 +1794,25 @@ describe('เล่าเสี้ยน + จูกัดเจี๋ยม (re
       st2.prompt?.player === 'p0' && st2.prompt.filter === 'strike' ? { type: 'respond', cardIds: [st.id] } : undefined,
     );
     expect(me(s, 2).hp).toBe(2);
+  });
+});
+
+describe('what players can see', () => {
+  it('Zuo Ci’s forms and the letters stay hidden; the bewitching player gets the hand to play', () => {
+    let s = table(['zuoci', 'ladyzou', 'zhangliao', 'luxun']);
+    me(s, 0).forms = ['caocao', 'guanyu'];
+    me(s, 2).letters = [card('feast', 'heart')];
+    const json = JSON.stringify(publicView(s));
+    expect(json).not.toContain('caocao');
+    expect(publicView(s).players[0].formCount).toBe(2);
+    expect(publicView(s).players[2].letterCount).toBe(1);
+    expect(playerView(s, 'p0').forms).toEqual(['caocao', 'guanyu']);
+    expect(playerView(s, 'p1').forms).toEqual([]);
+    s.current = 1;
+    s = useSkill(s, 1, 'bewitch', [], 2);
+    s = nextTurnOf(s, 2);
+    const v = playerView(s, 'p1');
+    expect(v.puppetOf).toBe('p2');
+    expect(v.hand.map((c) => c.id)).toEqual(me(s, 2).hand.map((c) => c.id));
   });
 });

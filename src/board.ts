@@ -181,7 +181,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   const selection = (): Selection | null => {
     if (!view) return null;
     const v = view;
-    const me = v.players.find((p) => p.id === v.you)!;
+    const me = v.players.find((p) => p.id === (v.puppetOf ?? v.you))!;
     const pr = v.prompt?.player === v.you ? v.prompt : null;
     if (pr && (pr.kind === 'discard' || pr.kind === 'cards')) {
       const zone = pr.zone ?? 'hand';
@@ -449,9 +449,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (act === 'noop') return;
     if (waitSeq !== null && view.seq === waitSeq && act !== 'leave' && act !== 'stay') return;
     const v = view;
-    const me = v.players.find((p) => p.id === v.you)!;
     const myPrompt = v.prompt?.player === v.you ? v.prompt : null;
-    const myTurn = !v.prompt && v.players[v.current]?.id === v.you && v.phase === 'play';
+    const myTurn = !v.prompt && v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play';
+    // นางเจ๋าสี's สะกดใจ: on a bewitched player's turn you act with their cards
+    const me = v.players.find((p) => p.id === (myTurn && v.puppetOf ? v.puppetOf : v.you))!;
 
     if (act === 'leave') {
       // the in-page dialog, not confirm(): some embeds (like the preview) block browser dialogs
@@ -484,7 +485,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     };
     const finishSkill = () => {
       if (!skill) return;
-      const targets = skillTargets(v.players, v.you, skill);
+      const targets = skillTargets(v.players, me.id, skill);
       if (skill.target && targets.length === 0) return toast('ไม่มีเป้าหมายที่เลือกได้');
       if (!skill.target) send({ type: 'skill', key: skill.key as never, cardIds: [...discardSel] });
       else render();
@@ -505,7 +506,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       const reason = cannotPlayReason(me, card);
       if (reason) return toast(reason);
       if (CARD_DEFS[card.def].needsTarget) {
-        if (validTargets(v.players, v.you, card).length === 0) return toast(kindOf(card) === 'elixir' ? 'ทุกคนพลังชีวิตเต็มอยู่แล้ว' : 'ไม่มีเป้าหมายที่เลือกได้');
+        if (validTargets(v.players, me.id, card).length === 0) return toast(kindOf(card) === 'elixir' ? 'ทุกคนพลังชีวิตเต็มอยู่แล้ว' : 'ไม่มีเป้าหมายที่เลือกได้');
         selected = selected === id ? null : id;
         render();
       } else if (selected === id) {
@@ -626,15 +627,16 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const others = Array.from({ length: n - 1 }, (_, i) => v.players[(me.seat + 1 + i) % n]);
     const selCard = selected !== null ? [...v.hand, ...v.plans].find((c) => c.id === selected) : undefined;
     const myPrompt = v.prompt?.player === v.you ? v.prompt : null;
-    const myTurn = !v.prompt && v.players[v.current]?.id === v.you && v.phase === 'play';
+    const myTurn = !v.prompt && v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play';
+    const actor = myTurn && v.puppetOf ? v.players.find((p) => p.id === v.puppetOf)! : { ...me, sealed: v.sealed === null ? undefined : { card: v.sealed, by: '' } };
     const sel = selection();
     const skillReady = !!skill && !!skill.target && discardSel.size === skill.count;
-    const targets = selCard ? validTargets(v.players, v.you, selCard) : skillReady ? skillTargets(v.players, v.you, skill!) : [];
+    const targets = selCard ? validTargets(v.players, actor.id, selCard) : skillReady ? skillTargets(v.players, actor.id, skill!) : [];
     const usableFor = (c: Card): boolean => {
       if (sel && !sel.tray) return sel.pool.some((x) => x.id === c.id);
       if (sel) return false;
       if (myPrompt) return myPrompt.kind !== 'choose' && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly);
-      return myTurn && !cannotPlayReason(me, c);
+      return myTurn && !cannotPlayReason(actor, c);
     };
 
     root.innerHTML = `
@@ -652,6 +654,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         </div>
       </header>
       ${turnOrder(v)}
+      ${v.table.length ? `<div class="lecture-table" title="บรรยายคัมภีร์: แต่ละคนเลือกเก็บ 1 ใบ">📖 บรรยายคัมภีร์ ${v.table.map((c) => cardMini(c)).join(' ')}</div>` : ''}
+      ${myTurn && v.puppetOf ? `<div class="lecture-table puppet-note">💋 สะกดใจ: คุณกำลังเล่นช่วงเล่นการ์ดแทน ${pname(v.players.find((p) => p.id === v.puppetOf)!)} — การ์ดด้านล่างเป็นของเขา</div>` : ''}
       ${(() => {
         const q = `${myPrompt?.reason ?? ''} ${sel?.label ?? ''} ${skill?.label ?? ''}`;
         pickBadge = /ทิ้ง/.test(q) ? '🗑 ทิ้ง' : /มอบ|ให้/.test(q) ? '🎁 มอบให้' : '✓ เลือก';
@@ -685,7 +689,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         }
         <div class="log-wrap"><div class="log-title">บันทึกศึก <button class="btn small ghost log-close" data-act="log">✕ ปิด</button></div><ol class="log"></ol></div>
       </section>
-      <section class="mine ${v.players[v.current]?.id === v.you && v.phase === 'play' ? 'my-turn' : ''}">
+      <section class="mine ${v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play' ? 'my-turn' : ''}">
         ${myTurn && !myPrompt && !v.prompt && !skill && !selCard ? '<button class="btn end-turn" data-act="end">จบเทิร์น</button>' : ''}
         ${playerPanel(v, me, me, targets.includes(me.id))}
         <div class="hand" style="--n:${Math.max(1, v.hand.length + v.plans.length)}">
@@ -843,6 +847,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
         ${p.poisoned ? '<span class="tag poison" title="การโจมตีครั้งถัดไป +1 ดาเมจ">🧪 ยาพิษ</span>' : ''}
         ${p.planCount ? `<span class="tag" title="การ์ดแผน (คว่ำไว้)">📜 ${p.planCount}</span>` : ''}
         ${p.gold ? `<span class="tag" title="ทองคำ">💰 ${p.gold}</span>` : ''}
+        ${statusTags(v, p)}
         ${isPrompted && !v.prompt?.group ? '<span class="tag warn">รอตอบสนอง</span>' : ''}
       </div>
       </div>
@@ -850,6 +855,28 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${p.alive ? bindsHtml(p.delayed.map((c) => ({ kind: kindOf(c), id: c.id }))) : ''}
       ${p.alive ? '' : deathHtml(p.id)}
     </div>`;
+}
+
+/** Public marks left by the reworked expansion skills. */
+function statusTags(v: PlayerView, p: PublicPlayer): string {
+  const t: string[] = [];
+  const tag = (title: string, text: string) => t.push(`<span class="tag" title="${esc(title)}">${esc(text)}</span>`);
+  if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
+  if (p.formCount) tag('ร่างแปลงของจอเจ๋า (คว่ำไว้)', `🎭 ${p.formCount}`);
+  if (p.borrowed) {
+    const sk = GENERALS[p.borrowed.general]?.skills.find((x) => x.key === p.borrowed!.key);
+    if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${sk.text}`, `🎭 ${sk.name}`);
+  }
+  if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
+  const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
+  if (p.duo && DUO[p.duo] && (p.general === 'yanliang' || p.general === 'zhangzhao')) tag('ใครออกหน้าเทิร์นนี้', DUO[p.duo]);
+  if (p.sick) tag('แสร้งป่วย: คนที่ห่างเกิน 1 โจมตีไม่ได้', '🤒 แสร้งป่วย');
+  if (p.escorted) tag('จัดทัพคุ้มกัน: ดาเมจครั้งแรก −1', '🛡️ คุ้มกัน');
+  if (p.controlledBy) {
+    const c = v.players.find((x) => x.id === p.controlledBy);
+    tag('สะกดใจ: เทิร์นหน้าของผู้เล่นนี้ นางเจ๋าสีเป็นคนเล่นช่วงเล่นการ์ด', `💋 ${c ? pname(c) : ''}`);
+  }
+  return t.join('');
 }
 
 /** What a picked card's badge says, set from the current question before the hand is drawn. */
@@ -895,8 +922,20 @@ function generalInfo(v: PlayerView, playerId: string): string {
         ${generalCard(p.general, role, { hp: p.hp, maxHp: p.maxHp })}
         <div class="gci-owner" style="--pc:${seatColor(p)}">${p.id === v.you ? '<b>คุณ</b>' : pname(p)}${role ? ` <span class="role-chip role-${role}">${ROLE_NAMES[role]}</span>` : ''}</div>
         ${equipSlots(p, true)}
+        ${p.id === v.you && v.forms.length ? formsHtml(v.forms) : ''}
       </div>
     </div>`;
+}
+
+/** จอเจ๋า's forms: only he sees them, with the skills he may take from each. */
+function formsHtml(forms: string[]): string {
+  return `<div class="gci-forms"><b>🎭 ร่างแปลงของคุณ (คนอื่นไม่เห็น)</b>${forms
+    .map((k) => {
+      const g = GENERALS[k];
+      const sks = g.skills.filter((x) => !['⭐', '👑', '⚖️'].includes(x.icon)).map((x) => `${skillIcon(x.icon)} ${esc(x.name)}`);
+      return `<div class="gci-form"><span>${esc(g.name)}</span> <small>${sks.join(' · ') || 'ไม่มีสกิลที่ยืมได้'}</small></div>`;
+    })
+    .join('')}</div>`;
 }
 
 /**
@@ -1317,10 +1356,12 @@ function equipSlots(p: PublicPlayer, tappable = false) {
   const horseKey = p.equip.horsePlus ? 'horsePlus' : 'horseMinus';
   const horse = p.equip.horsePlus ?? p.equip.horseMinus;
   const hx = p.equip.horseMinus ? `<small>+${CARD_DEFS[p.equip.horseMinus.def].reach ?? 1} ระยะ</small>` : p.equip.horsePlus ? '<small>คนอื่น −1</small>' : '';
-  return `<div class="p-equip slots">${slot('weapon', '⚔️', 'อาวุธ', w, range)}${slot('armor', '🛡️', 'เกราะ', p.equip.armor)}${slot(horseKey, '🐎', 'ม้า', horse, hx)}</div>`;
+  const w2 = p.equip.weapon2;
+  const second = w2 ? slot('weapon2', '⚔️', 'ดาบเล่มที่สอง', w2, WEAPON_TAG[w2.def] ? `<small>${WEAPON_TAG[w2.def]}</small>` : '') : '';
+  return `<div class="p-equip slots">${slot('weapon', '⚔️', 'อาวุธ', w, range)}${second}${slot('armor', '🛡️', 'เกราะ', p.equip.armor)}${slot(horseKey, '🐎', 'ม้า', horse, hx)}</div>`;
 }
 
-const SLOT_NAME: Record<string, string> = { weapon: 'อาวุธ', armor: 'เกราะ', horsePlus: 'ม้า (ป้องกัน)', horseMinus: 'ม้า (บุก)' };
+const SLOT_NAME: Record<string, string> = { weapon: 'อาวุธ', weapon2: 'ดาบเล่มที่สอง', armor: 'เกราะ', horsePlus: 'ม้า (ป้องกัน)', horseMinus: 'ม้า (บุก)' };
 
 /** Tap a worn item: what it is and what it does. */
 function gearInfo(v: PlayerView, pid: string, slot: string): string {

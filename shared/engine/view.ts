@@ -1,4 +1,4 @@
-import { ROLE_SETS, stillPicking } from './engine';
+import { playController, ROLE_SETS, stillPicking } from './engine';
 import type { Card, Equipment, Fx, GameState, Prompt, Role, Timers, Winner } from './types';
 import { DEFAULT_TIMERS } from './types';
 
@@ -28,6 +28,24 @@ export interface PublicPlayer {
   bonusDmg?: number;
   freeReach?: boolean;
   rangeBonus?: number;
+  /** Tokens: เบ้งเฮ็ก's ปล่อยตัว, เกียงอุย's ทัพเหนือ. */
+  tokens: number;
+  /** จอเจ๋า: the skill he took from a form this turn (public once chosen). */
+  borrowed?: { general: string; key: string };
+  /** How many forms he holds (which ones only he sees). */
+  formCount: number;
+  /** ฮูหยิว's face-down letters lying in front of this player. */
+  letterCount: number;
+  /** Who of a pair is out this turn (yan / wen, hong / zhao). */
+  duo?: string;
+  /** ลิบอง's แสร้งป่วย is up. */
+  sick: boolean;
+  /** ตันโต๋'s จัดทัพคุ้มกัน: the next damage is reduced. */
+  escorted: boolean;
+  /** นางเจ๋าสี plays this player's next play phase. */
+  controlledBy: string | null;
+  /** เตียวคับ: which sword the current strike uses. */
+  activeSword?: 'weapon' | 'weapon2';
   /** Shown only for the ruler, dead players, or after the game. */
   role: Role | null;
 }
@@ -59,6 +77,8 @@ export interface PublicView {
   picking: string[];
   /** Answer and tap-the-deck clocks, in seconds. */
   timers: Timers;
+  /** โลติด's บรรยายคัมภีร์: cards laid open for everyone to pick from. */
+  table: Card[];
 }
 
 export interface PrivateView {
@@ -73,6 +93,12 @@ export interface PrivateView {
   /** Your own general, even while others' picks are still hidden. */
   general: string;
   roleDrawn?: boolean;
+  /** จอเจ๋า's forms (only he sees them). */
+  forms?: string[];
+  /** The card of yours that เดนห้อง sealed. */
+  sealed?: number | null;
+  /** While you play a bewitched player's turn (นางเจ๋าสี): whose hand `hand` is. */
+  puppetOf?: string | null;
 }
 
 export interface PlayerView extends PublicView {
@@ -84,6 +110,10 @@ export interface PlayerView extends PublicView {
   pickOptions: string[];
   /** Whether you have drawn your role yet. */
   roleDrawn: boolean;
+  forms: string[];
+  sealed: number | null;
+  /** You are playing this player's turn: act with their hand. */
+  puppetOf: string | null;
 }
 
 export function publicView(s: GameState): PublicView {
@@ -117,6 +147,15 @@ export function publicView(s: GameState): PublicView {
       bonusDmg: p.bonusDmg ?? 0,
       freeReach: !!p.freeReach,
       rangeBonus: p.rangeBonus ?? 0,
+      tokens: p.tokens ?? 0,
+      borrowed: p.borrowed,
+      formCount: p.forms?.length ?? 0,
+      letterCount: p.letters?.length ?? 0,
+      duo: p.duo,
+      sick: !!p.sick,
+      escorted: !!p.escorted,
+      controlledBy: p.controlledBy ?? null,
+      activeSword: p.activeSword,
       role: over || !p.alive || p.role === 'ruler' ? p.role : null,
     })),
     current: s.current,
@@ -138,15 +177,21 @@ export function publicView(s: GameState): PublicView {
     drawOrder: s.drawOrder ?? [],
     picking: stillPicking(s),
     timers: s.timers ?? DEFAULT_TIMERS,
+    table: s.table ?? [],
   };
 }
 
 export function privateView(s: GameState, playerId: string): PrivateView {
   const p = s.players.find((x) => x.id === playerId)!;
   const myPick = s.phase === 'pick' && !p.general ? (s.picks?.[playerId] ?? []) : [];
+  const cur = s.players[s.current];
+  const puppet = playController(s) === playerId && cur && cur.id !== playerId ? cur : null;
   return {
-    hand: p.hand,
-    plans: p.plans,
+    hand: puppet ? puppet.hand : p.hand,
+    plans: puppet ? puppet.plans : p.plans,
+    forms: p.forms ?? [],
+    sealed: p.sealed?.card ?? null,
+    puppetOf: puppet?.id ?? null,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
     role: p.role,
     roleDrawn: s.phase !== 'role' || !s.drawOrder!.includes(playerId),
@@ -170,6 +215,9 @@ export function combineView(pub: PublicView, priv: PrivateView, you: string): Pl
     myRole: priv.role,
     pickOptions: priv.pickOptions ?? [],
     roleDrawn: priv.roleDrawn ?? true,
+    forms: priv.forms ?? [],
+    sealed: priv.sealed ?? null,
+    puppetOf: priv.puppetOf ?? null,
   };
 }
 
