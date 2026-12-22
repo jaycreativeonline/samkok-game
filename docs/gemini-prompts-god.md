@@ -104,3 +104,29 @@ Style: ultra-detailed epic fantasy digital painting, mature realistic rendering,
 Pose: a graceful but dynamic pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so she and her nine tails fill the frame, her eyes and face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
+
+## 5a. ซุนกวนเทพ ร่างคุน (ปลายักษ์ · ตั้งรับ) → `sunquangod-kun.jpg`
+
+```
+Original high-fantasy god card art for a card game. A mythic deity, the Leviathan Storm Emperor in his KUN form: the colossal sea-leviathan aspect of the Kunpeng, calm, unbreakable and defensive. Epic, badass, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: the same young emperor-god with a wild reddish-purple beard and piercing emerald-green eyes, shimmering deep-teal leviathan scales spreading over his neck, chest, arms and cheeks, glowing gill markings on his neck, a crown of curved coral horns and gold, long hair floating like seaweed in water, heavy crimson and gold armor shaped like thick whale and fish scales with a giant scaled shield-like pauldron. NO wings.
+Action: rising half out of a churning dark ocean, a massive wall of seawater curling up around him like a fortress, one arm raised forward pushing back an incoming wave with a glowing teal barrier of water, the other hand gripping a broad sword low, his gaze calm and immovable.
+Beast: beneath and behind him the colossal Kun leviathan, a whale-like sea titan with glowing crimson eyes and teal scales, surfacing with its enormous back and jaw breaking through the waves, water cascading off it.
+Background: a dark stormy sea at dusk, deep teal water, crashing waves, glowing bioluminescent foam.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, deep teal sea and crimson magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion in water, hair and cloth, golden divine particles. Clean, readable silhouette.
+Pose: a dynamic, powerful defensive pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
+```
+
+## 5b. ซุนกวนเทพ ร่างเผิง (นกยักษ์ · บุก) → `sunquangod-peng.jpg`
+
+```
+Original high-fantasy god card art for a card game. A mythic deity, the Leviathan Storm Emperor in his PENG form: the colossal sky-roc aspect of the Kunpeng, fast, fierce and attacking. Epic, badass, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: the same young emperor-god with a wild reddish-purple beard and piercing emerald-green eyes, now with crimson and teal storm feathers replacing the scales along his shoulders and arms, two enormous roc wings of crimson and teal feathers spread from his back, a crown of swept-back feather horns and gold, long hair blown by the wind, sleek crimson and gold armor shaped like feathers, talon-like gold gauntlets.
+Action: diving down from the sky at full speed toward the viewer, wings swept back, body angled in a steep attack dive, sword thrust forward crackling with crimson lightning, storm clouds splitting around him.
+Beast: above and behind him the colossal Peng roc soars, a gigantic storm bird with crimson and teal feathers, glowing crimson eyes and a wingspan covering the whole sky, lightning running along its wings.
+Background: high above the clouds in a raging thunderstorm, the sea far below, crimson lightning everywhere, sunlight breaking through.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, ornate otherworldly armor of gold and enchanted metal with glowing runes, crimson lightning and storm-teal magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, feathers and cloth, golden divine particles. Clean, readable silhouette.
+Pose: a dynamic aerial attack pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
+```
