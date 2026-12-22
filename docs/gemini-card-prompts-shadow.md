@@ -347,8 +347,9 @@ No control rods, no sticks, no wires or strings attached to anything. No people,
 
 ```
 Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Iron Chains".
-Subject: heavy iron chains with large ornate links binding together the bows of two wooden warship prows side by side, a big padlock-shaped iron clasp in the middle, small cut-out waves beneath, the chains made of translucent black and dark indigo leather with amber highlights.
+Subject: the chains are the hero of the image. One massive heavy iron chain with big thick oval links coils diagonally across the whole image in a bold S-curve, two open iron shackle cuffs hanging from its ends, a large ornate iron lock clasp in the center. Each link is a flat cut-out leather piece with punched lace patterns and rivets, dark indigo and black leather glowing amber at the edges. Only a small simple silhouette of a ship bow at the bottom corner, much smaller than the chain.
 Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
-Square image, aspect ratio 1:1, the subject large and filling the image, centered.
-No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+Square image, aspect ratio 1:1, the chain large and filling the image, centered.
+Flat 2D only, like a lantern-lit shadow-puppet screen: no wood grain realism, no painted 3D boats, no depth or perspective, no realistic metal shading.
+No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
