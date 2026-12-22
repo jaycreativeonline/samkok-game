@@ -1,7 +1,7 @@
 import { CARD_DEFS, type Fx, type PlayerView } from '../shared/engine';
 import { setFxProbe } from './pace';
 import { cardFace } from './cardface';
-import { portraitHtml, VIDEO_GENERALS } from './portraits';
+import { portraitHtml, VIDEO_CLIPS, VIDEO_GENERALS } from './portraits';
 import { cracksSvg } from './binds';
 import { esc } from './dom';
 import { gearSfx, gearStyle, sfx, tacticSfx, type Sfx } from './sound';
@@ -803,8 +803,9 @@ fireBurst(L, to, paced(1100), at);
   /** Loads the special-attack clips of the generals in this game (only those), so they start at once. */
   const warmUp = (generals: (string | undefined)[]) => {
     if (reduced) return;
-    for (const key of generals) {
-      const src = key ? VIDEO_GENERALS[key]?.attack : undefined;
+    const keys = generals.flatMap((k) => (k && VIDEO_GENERALS[`${k}-peng`] ? [k, `${k}-peng`] : [k]));
+    const extra = generals.includes('sunquangod') ? Object.values(VIDEO_CLIPS) : [];
+    for (const src of [...keys.map((key) => (key ? VIDEO_GENERALS[key]?.attack : undefined)), ...extra]) {
       if (!src || warm.has(src)) continue;
       warm.set(src, { url: src, idle: makeVideo(src) });
       fetch(src)
@@ -839,13 +840,18 @@ fireBurst(L, to, paced(1100), at);
   /** The attacker's special-attack clip, played in their own portrait slot, a little enlarged. Returns how long it runs. */
   const cutIn = (e: Fx): number => {
     if (reduced || noCut.has(e) || !e.from || e.from === e.to) return 0;
-    const g = panel(e.from)?.dataset.g;
-    const src = g ? VIDEO_GENERALS[g]?.attack : undefined;
-    const slot = panel(e.from)?.querySelector<HTMLElement>('.p-portrait');
+    // the portrait's own key: a general with forms (ซุนกวนเทพ) strikes with the clip of the form he is in
+    const g = panel(e.from)?.querySelector<HTMLElement>('img.portrait[data-g]')?.dataset.g ?? panel(e.from)?.dataset.g;
+    return portraitClip(e.from, g ? VIDEO_GENERALS[g]?.attack : undefined);
+  };
+  /** Plays a clip in this player's portrait slot, a little enlarged. Returns how long it runs. */
+  const portraitClip = (pid: string, src: string | undefined, dur = 3000): number => {
+    if (reduced) return 0;
+    const slot = panel(pid)?.querySelector<HTMLElement>('.p-portrait');
     if (!src || !slot) return 0;
     const r = slot.getBoundingClientRect();
     if (r.width < 4) return 0;
-    const ms = paced(3000);
+    const ms = paced(dur);
     const grow = slot.closest('.mine') ? 1.25 : 1.6;
     const box = document.createElement('div');
     box.className = 'cutin-slot';
@@ -854,7 +860,7 @@ fireBurst(L, to, paced(1100), at);
     v.currentTime = 0;
     box.appendChild(v);
     document.body.appendChild(box);
-    v.playbackRate = Math.min(2, Math.max(0.5, 3000 / ms));
+    v.playbackRate = Math.min(2, Math.max(0.5, dur / ms));
     v.play().catch(() => {});
     let gone = false;
     const finish = () => {
@@ -1058,6 +1064,12 @@ fireBurst(L, to, paced(1100), at);
   };
 
   function play(e: Fx): number {
+    if (e.clip && VIDEO_CLIPS[e.clip] && !noCut.has(e)) {
+      const ms = portraitClip(e.to, VIDEO_CLIPS[e.clip], 4000);
+      const again = { ...e };
+      noCut.add(again);
+      return Math.max(ms, play(again));
+    }
     if (e.kind === 'formsBurn') return burnForms(e);
     if (e.kind === 'steal') return steal(e);
     if (e.kind === 'forms') return drawForms(e);
@@ -1187,7 +1199,13 @@ fireBurst(L, to, paced(1100), at);
         return paced(e.gear ? 950 : 800);
       }
       case 'gear': {
-        if (!e.gear) return 0;
+        if (!e.gear) {
+          // a mark without a piece of gear behind it (god tokens, forms, chains): just its words
+          if (!e.label) return 0;
+          floatText(to, e.label, e.good === false ? 'fx-dmg' : 'fx-heal');
+          glow(e.to, e.good === false ? 'rgba(255,90,74,.8)' : 'rgba(217,180,74,.8)');
+          return paced(700);
+        }
         const style = gearStyle(e.gear);
         gearTag(to, e.gear, e.label ?? gearName(e.gear), e.good === false ? 'bad' : e.good ? 'good' : '', paced(1500));
         if (style === 'thunder' && !reduced) bolt(to);

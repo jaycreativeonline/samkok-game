@@ -406,7 +406,26 @@ const clips = (key: string) => ({
   idle: `${import.meta.env.BASE_URL}art/video/${key}-idle.mp4`,
   attack: `${import.meta.env.BASE_URL}art/video/${key}-attack.mp4`,
 });
+/** ขุนพลเทพ clips (public/art/video-gods). */
+const godClips = (key: string) => ({
+  idle: `${import.meta.env.BASE_URL}art/video-gods/${key}-idle.mp4`,
+  attack: `${import.meta.env.BASE_URL}art/video-gods/${key}-attack.mp4`,
+});
+/** One-off clips played in a portrait (ซุนกวนเทพ changing form). */
+export const VIDEO_CLIPS: Record<string, string> = {
+  'sunquangod-to-peng': `${import.meta.env.BASE_URL}art/video-gods/sunquangod-to-peng.mp4`,
+  'sunquangod-to-kun': `${import.meta.env.BASE_URL}art/video-gods/sunquangod-to-kun.mp4`,
+};
 export const VIDEO_GENERALS: Record<string, { idle?: string; attack?: string }> = {
+  liubeigod: godClips('liubeigod'),
+  guanyugod: godClips('guanyugod'),
+  caocaogod: godClips('caocaogod'),
+  simayigod: godClips('simayigod'),
+  sunquangod: godClips('sunquangod'),
+  'sunquangod-peng': godClips('sunquangod-peng'),
+  zhouyugod: godClips('zhouyugod'),
+  lubugod: godClips('lubugod'),
+  diaochangod: godClips('diaochangod'),
   caocao: clips('caocao'),
   ganning: clips('ganning'),
   guanyu: clips('guanyu'),

@@ -366,4 +366,6 @@ export interface Fx {
   tactic?: CardKind;
   /** The weapon or armor at work (card def key): strikes, guards and gear effects look and sound like it. */
   gear?: string;
+  /** A clip to play in the player's portrait (e.g. ซุนกวนเทพ changing form). */
+  clip?: string;
 }

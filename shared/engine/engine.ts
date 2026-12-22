@@ -1021,7 +1021,7 @@ function stepTurnEnd(s: GameState, task: Extract<Task, { t: 'turnEnd' }>) {
         if (!p.tokens) {
           p.godForm = 'kun';
           log(s, `🐋 ${who(p)} พายุหมด กลับเป็นร่างคุน`);
-          fx(s, { kind: 'gear', to: p.id, label: '🐋 กลับเป็นร่างคุน' });
+          fx(s, { kind: 'gear', to: p.id, label: '🐋 กลับเป็นร่างคุน', clip: 'sunquangod-to-kun' });
         }
       }
       return;
@@ -4014,7 +4014,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (opt === 'yes') {
         me.godForm = 'kun';
         log(s, `🐋 ${who(me)} กลับเป็นร่างคุน`);
-        fx(s, { kind: 'gear', to: me.id, label: '🐋 ร่างคุน' });
+        fx(s, { kind: 'gear', to: me.id, label: '🐋 ร่างคุน', clip: 'sunquangod-to-kun' });
       }
       return;
     case 'chainsPick':
@@ -4469,7 +4469,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       spendTok(s, me, 3, 'คุนเผิงทะยานฟ้า');
       me.godForm = 'peng';
       log(s, `🦅 ${who(me)} คุนเผิงทะยานฟ้า: แปลงเป็นร่างเผิง!`);
-      fx(s, { kind: 'gear', to: me.id, label: '🦅 แปลงร่างเผิง!', good: true });
+      fx(s, { kind: 'gear', to: me.id, label: '🦅 แปลงร่างเผิง!', good: true, clip: 'sunquangod-to-peng' });
       return;
     case 'southStorm': {
       spendTok(s, me, tok(me), 'พายุใหญ่ทะเลใต้');
