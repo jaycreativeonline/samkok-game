@@ -2245,6 +2245,10 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
       for (const id of [eff.tgt, eff.tgt2]) {
         const t = id ? s.players.find((x) => x.id === id) : undefined;
         if (!t?.alive) continue;
+        if (t.fireChain && !t.chained) {
+          log(s, `⛓️ ${who(t)} ติดโซ่เพลิงอยู่ ไม่รับผลโซ่ตรวน`);
+          continue;
+        }
         t.chained = !t.chained;
         log(s, t.chained ? `⛓️ ${who(t)} ถูกล่ามโซ่ตรวน` : `⛓️ ${who(t)} ปลดโซ่ตรวน`);
         fx(s, { kind: 'gear', to: t.id, label: t.chained ? '⛓️ ติดโซ่ตรวน' : '⛓️ ปลดโซ่', good: !t.chained });
@@ -3064,11 +3068,12 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (!inPeng(p)) return null;
       return { ...base, kind: 'choose', reason: `คุนเผิง: กลับเป็นร่างคุน (ฟรี) ไหม? ตอนนี้มีพายุ ${tok(p)} อัน`, options: yesNo('🐋 กลับเป็นร่างคุน', '🦅 อยู่ร่างเผิงต่อ') };
     case 'chainsPick': {
-      const opts = alivePlayers(s).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
+      // someone in จิวยี่เทพ's fire chain can't be put in iron chains
+      const opts = alivePlayers(s).filter((x) => !x.fireChain).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
       return { ...base, kind: 'choose', reason: 'โซ่ตรวน: เลือกผู้เล่นคนแรก (หรือร้อยใหม่: จั่ว 1 ใบ)', options: [...opts, { id: 'recast', label: '🔁 ร้อยใหม่ (จั่ว 1 ใบ)' }] };
     }
     case 'chainsPick2': {
-      const opts = alivePlayers(s).filter((x) => x.id !== d.t1).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
+      const opts = alivePlayers(s).filter((x) => x.id !== d.t1 && !x.fireChain).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
       return { ...base, kind: 'choose', reason: 'โซ่ตรวน: เลือกผู้เล่นคนที่สอง (ไม่บังคับ)', options: [...opts, { id: 'no', label: 'คนเดียวพอ' }] };
     }
     case 'fireRaidPay': {
@@ -4481,6 +4486,10 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'chainShips': {
       const t = target!;
       spendTok(s, me, 1, 'ร้อยโซ่เรือรบ');
+      if (t.chained) {
+        log(s, `🔥⛓️ ${who(t)} ติดโซ่ตรวนอยู่ ไม่รับผลโซ่เพลิง`);
+        return;
+      }
       t.fireChain = true;
       log(s, `🔥⛓️ ${who(me)} ร้อยโซ่เรือรบ: ${who(t)} ติดโซ่เพลิง`);
       fx(s, { kind: 'tactic', from: me.id, to: t.id, label: '🔥⛓️ โซ่เพลิง' });

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
 import { GENERALS, GOD_TOKENS } from './generals';
-import { activeSkills, distance, handLimit, strikeLimit, targetsFor } from './rules';
+import { activeSkills, distance, skillTargets, handLimit, strikeLimit, targetsFor } from './rules';
 import { playerView, publicView } from './view';
 import type { Card, GameState, Player, Role, SeatInfo } from './types';
 
@@ -1883,6 +1883,25 @@ describe('การ์ดไฟและโซ่', () => {
     s = applyAction(s, 'p0', { type: 'play', cardId: c2.id });
     s = drive(s, choose('p0', 'recast'));
     expect(me(s, 0).hand).toHaveLength(1);
+  });
+
+  it('โซ่ตรวน and โซ่เพลิง keep apart: neither goes on someone wearing the other', () => {
+    let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 1).fireChain = true;
+    P(s, 2).chained = true;
+    // the chains card can't take the fire-chained player
+    const c = card('chains');
+    P(s, 0).hand.push(c);
+    s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+    expect(s.prompt?.options?.map((o) => o.id)).not.toContain('p1');
+    s = drive(s, any(choose('p0', 'p3'), choose('p0', 'no')));
+    expect(me(s, 1).chained).toBeFalsy();
+    expect(me(s, 3).chained).toBe(true);
+    // ร้อยโซ่เรือรบ can't take the iron-chained players
+    P(s, 0).tokens = 3;
+    const spec = activeSkills(P(s, 0), s.players).find((x) => x.key === 'chainShips')!;
+    expect(skillTargets(seatsOf(s), 'p0', spec)).not.toContain('p2');
+    expect(skillTargets(seatsOf(s), 'p0', spec)).not.toContain('p3');
   });
 
   it('ลอบเผาค่าย: a same-colour card sets the camp on fire', () => {

@@ -459,11 +459,11 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     case 'kunReturn':
       return (me.tokens ?? 0) <= 1 ? 'yes' : 'no';
     case 'chainsPick': {
-      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained)[0] ?? players.find((p) => (p.id === me.id || isFriend(s, me, p)) && p.chained);
+      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0] ?? players.find((p) => (p.id === me.id || isFriend(s, me, p)) && p.chained);
       return t ? t.id : 'recast';
     }
     case 'chainsPick2': {
-      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained)[0];
+      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0];
       return t ? t.id : 'no';
     }
     case 'impatientPay':
@@ -824,7 +824,7 @@ function playTurn(s: GameState, me: Player): Action {
 
   // 4. Targeted tactics (and skills that act like them)
   for (const c of byKind('chains')) {
-    if (s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !p.chained).length >= 1) return { type: 'play', cardId: c.id };
+    if (s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !p.chained && !p.fireChain).length >= 1) return { type: 'play', cardId: c.id };
   }
   for (const kind of ['confine', 'duel', 'raid', 'sabotage', 'fireRaid']) {
     for (const c of byKind(kind)) {

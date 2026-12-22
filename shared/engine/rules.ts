@@ -33,6 +33,8 @@ export interface TablePlayer {
   godForm?: 'kun' | 'peng';
   /** จิวยี่เทพ's โซ่เพลิง. */
   fireChain?: boolean;
+  /** โซ่ตรวน. */
+  chained?: boolean;
   hp: number;
   maxHp: number;
 }
@@ -390,7 +392,8 @@ export function skillTargets(players: Seated[], meId: string, spec: SkillSpec): 
     case 'male':
       return others.filter((p) => !isFemale(p)).map((p) => p.id);
     case 'unchained':
-      return others.filter((p) => !p.fireChain).map((p) => p.id);
+      // ร้อยโซ่เรือรบ: not on someone already in iron chains (the two chains keep apart)
+      return others.filter((p) => !p.fireChain && !p.chained).map((p) => p.id);
     case 'gearAny':
       return players
         .filter((p) => p.alive && (p.equip.weapon || p.equip.weapon2 || p.equip.armor || p.equip.horsePlus || p.equip.horseMinus))
