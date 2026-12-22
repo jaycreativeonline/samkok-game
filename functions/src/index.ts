@@ -70,14 +70,28 @@ function uidOf(req: CallableRequest): string {
   return req.auth.uid;
 }
 
-function isRoot(req: CallableRequest): boolean {
+/** The owner: the account named in ROOT_EMAIL. Only the owner can make other accounts root. */
+function isOwner(req: CallableRequest): boolean {
   const email = String(req.auth?.token.email ?? '').toLowerCase();
   return !!email && !!rootEmail() && email === rootEmail();
 }
 
-function requireRoot(req: CallableRequest): void {
+const isOwnerEmail = (email?: string) => !!email && !!rootEmail() && email.toLowerCase() === rootEmail();
+
+/**
+ * Root: the owner, or an account the owner made root (custom claim `root`). The claim is read from
+ * the account itself, not the sign-in token, so making someone root or taking it away works at once.
+ */
+async function isRoot(req: CallableRequest): Promise<boolean> {
+  if (isOwner(req)) return true;
+  if (!req.auth) return false;
+  const u = await getAuth().getUser(req.auth.uid);
+  return !u.disabled && u.customClaims?.root === true;
+}
+
+async function requireRoot(req: CallableRequest): Promise<void> {
   uidOf(req);
-  if (!isRoot(req)) throw new HttpsError('permission-denied', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+  if (!(await isRoot(req))) throw new HttpsError('permission-denied', 'เฉพาะผู้ดูแลระบบเท่านั้น');
 }
 
 function str(v: unknown, field: string, max: number): string {
@@ -284,7 +298,7 @@ export const act = onCall(async (req) => {
 /** Who am I: the account's display name, and whether it is the root. */
 export const whoami = onCall(async (req) => {
   uidOf(req);
-  return { root: isRoot(req), name: String(req.auth!.token.name ?? '') };
+  return { root: await isRoot(req), owner: isOwner(req), name: String(req.auth!.token.name ?? '') };
 });
 
 interface UserRow {
@@ -294,6 +308,8 @@ interface UserRow {
   name: string;
   disabled: boolean;
   root: boolean;
+  /** The owner (ROOT_EMAIL): can't be changed from the screen. */
+  owner: boolean;
   created: string;
   lastSignIn: string;
 }
@@ -301,7 +317,7 @@ interface UserRow {
 const usernameOf = (email = '') => (email.endsWith('@' + USER_DOMAIN) ? email.slice(0, -USER_DOMAIN.length - 1) : email);
 
 export const adminListUsers = onCall(async (req): Promise<UserRow[]> => {
-  requireRoot(req);
+  await requireRoot(req);
   const rows: UserRow[] = [];
   let token: string | undefined;
   do {
@@ -314,14 +330,15 @@ export const adminListUsers = onCall(async (req): Promise<UserRow[]> => {
         email: u.email,
         name: u.displayName ?? '',
         disabled: u.disabled,
-        root: u.email.toLowerCase() === rootEmail(),
+        root: isOwnerEmail(u.email) || u.customClaims?.root === true,
+        owner: isOwnerEmail(u.email),
         created: u.metadata.creationTime,
         lastSignIn: u.metadata.lastSignInTime ?? '',
       });
     }
     token = page.pageToken;
   } while (token);
-  return rows.sort((a, b) => Number(b.root) - Number(a.root) || a.username.localeCompare(b.username));
+  return rows.sort((a, b) => Number(b.owner) - Number(a.owner) || Number(b.root) - Number(a.root) || a.username.localeCompare(b.username));
 });
 
 function password(v: unknown): string {
@@ -329,14 +346,15 @@ function password(v: unknown): string {
   return v;
 }
 
-/** The root may not lock itself out. */
-async function notRoot(uid: string) {
+/** Nobody changes the owner from here; only the owner changes another root. */
+async function mayEdit(req: CallableRequest, uid: string) {
   const u = await getAuth().getUser(uid);
-  if ((u.email ?? '').toLowerCase() === rootEmail()) throw new HttpsError('failed-precondition', 'แก้บัญชีผู้ดูแลจากหน้านี้ไม่ได้');
+  if (isOwnerEmail(u.email)) throw new HttpsError('failed-precondition', 'แก้บัญชีเจ้าของจากหน้านี้ไม่ได้');
+  if (u.customClaims?.root === true && !isOwner(req)) throw new HttpsError('permission-denied', 'เฉพาะเจ้าของเท่านั้นที่แก้บัญชีผู้ดูแลคนอื่นได้');
 }
 
 export const adminCreateUser = onCall(async (req) => {
-  requireRoot(req);
+  await requireRoot(req);
   const d = (req.data ?? {}) as { username?: unknown; name?: unknown; password?: unknown };
   const username = str(d.username, 'ชื่อผู้ใช้', 20).toLowerCase();
   if (!/^[a-z0-9_.-]{3,20}$/.test(username)) {
@@ -353,10 +371,10 @@ export const adminCreateUser = onCall(async (req) => {
 });
 
 export const adminUpdateUser = onCall(async (req) => {
-  requireRoot(req);
+  await requireRoot(req);
   const d = (req.data ?? {}) as { uid?: unknown; password?: unknown; disabled?: unknown; name?: unknown };
   const uid = str(d.uid, 'uid', 128);
-  await notRoot(uid);
+  await mayEdit(req, uid);
   const patch: { password?: string; disabled?: boolean; displayName?: string } = {};
   if (d.password !== undefined) patch.password = password(d.password);
   if (typeof d.disabled === 'boolean') patch.disabled = d.disabled;
@@ -368,9 +386,25 @@ export const adminUpdateUser = onCall(async (req) => {
 });
 
 export const adminDeleteUser = onCall(async (req) => {
-  requireRoot(req);
+  await requireRoot(req);
   const uid = str((req.data as { uid?: unknown })?.uid, 'uid', 128);
-  await notRoot(uid);
+  await mayEdit(req, uid);
   await getAuth().deleteUser(uid);
+  return { ok: true };
+});
+
+/** Owner only: make an account root (it can then add and manage members), or take that away. */
+export const adminSetRoot = onCall(async (req) => {
+  uidOf(req);
+  if (!isOwner(req)) throw new HttpsError('permission-denied', 'เฉพาะเจ้าของเท่านั้นที่ตั้งผู้ดูแลได้');
+  const d = (req.data ?? {}) as { uid?: unknown; root?: unknown };
+  const uid = str(d.uid, 'uid', 128);
+  if (typeof d.root !== 'boolean') throw new HttpsError('invalid-argument', 'root ต้องเป็น true/false');
+  const u = await getAuth().getUser(uid);
+  if (isOwnerEmail(u.email)) throw new HttpsError('failed-precondition', 'แก้บัญชีเจ้าของจากหน้านี้ไม่ได้');
+  const claims = { ...(u.customClaims ?? {}) };
+  if (d.root) claims.root = true;
+  else delete claims.root;
+  await getAuth().setCustomUserClaims(uid, claims);
   return { ok: true };
 });

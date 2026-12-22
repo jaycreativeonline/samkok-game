@@ -8,16 +8,20 @@ export interface UserRow {
   name: string;
   disabled: boolean;
   root: boolean;
+  /** The owner (ROOT_EMAIL): the only one who can make others root. */
+  owner: boolean;
   created: string;
   lastSignIn: string;
 }
 
 export interface AdminApi {
-  whoami(): Promise<{ root: boolean; name: string }>;
+  whoami(): Promise<{ root: boolean; owner?: boolean; name: string }>;
   list(): Promise<UserRow[]>;
   create(username: string, name: string, password: string): Promise<{ username: string; name: string }>;
   update(uid: string, patch: { password?: string; disabled?: boolean; name?: string }): Promise<void>;
   remove(uid: string): Promise<void>;
+  /** Owner only: make an account root, or take it away. */
+  setRoot(uid: string, root: boolean): Promise<void>;
 }
 
 /** The real thing: Cloud Functions that only answer the root account. */
@@ -27,24 +31,25 @@ export const serverAdmin: AdminApi = {
   create: (username, name, password) => callFn('adminCreateUser', { username, name, password }),
   update: async (uid, patch) => void (await callFn('adminUpdateUser', { uid, ...patch })),
   remove: async (uid) => void (await callFn('adminDeleteUser', { uid })),
+  setRoot: async (uid, root) => void (await callFn('adminSetRoot', { uid, root })),
 };
 
 /** For the offline preview build only: the same screens, backed by a list in memory. */
 export function mockAdmin(): AdminApi {
   const now = new Date().toUTCString();
   const rows: UserRow[] = [
-    { uid: 'root', username: 'ผู้ดูแล', email: 'root', name: 'Jay', disabled: false, root: true, created: now, lastSignIn: now },
-    { uid: 'u1', username: 'somchai', email: '', name: 'สมชาย', disabled: false, root: false, created: now, lastSignIn: now },
-    { uid: 'u2', username: 'nok', email: '', name: 'นก', disabled: true, root: false, created: now, lastSignIn: '' },
+    { uid: 'root', username: 'ผู้ดูแล', email: 'root', name: 'Jay', disabled: false, root: true, owner: true, created: now, lastSignIn: now },
+    { uid: 'u1', username: 'somchai', email: '', name: 'สมชาย', disabled: false, root: false, owner: false, created: now, lastSignIn: now },
+    { uid: 'u2', username: 'nok', email: '', name: 'นก', disabled: true, root: false, owner: false, created: now, lastSignIn: '' },
   ];
   return {
-    whoami: async () => ({ root: true, name: 'Jay' }),
+    whoami: async () => ({ root: true, owner: true, name: 'Jay' }),
     list: async () => rows.map((r) => ({ ...r })),
     create: async (username, name, password) => {
       if (!/^[a-z0-9_.-]{3,20}$/.test(username)) throw new Error('ชื่อผู้ใช้ใช้ได้แค่ a-z 0-9 . _ - ยาว 3–20 ตัว');
       if (password.length < 6) throw new Error('รหัสผ่านต้องยาว 6–64 ตัวอักษร');
       if (rows.some((r) => r.username === username)) throw new Error('ชื่อผู้ใช้นี้มีอยู่แล้ว');
-      rows.push({ uid: 'u' + Date.now(), username, email: '', name: name || username, disabled: false, root: false, created: now, lastSignIn: '' });
+      rows.push({ uid: 'u' + Date.now(), username, email: '', name: name || username, disabled: false, root: false, owner: false, created: now, lastSignIn: '' });
       return { username, name: name || username };
     },
     update: async (uid, patch) => {
@@ -53,6 +58,11 @@ export function mockAdmin(): AdminApi {
       if (patch.name) r.name = patch.name;
     },
     remove: async (uid) => void rows.splice(rows.findIndex((x) => x.uid === uid), 1),
+    setRoot: async (uid, root) => {
+      const r = rows.find((x) => x.uid === uid)!;
+      if (r.owner) throw new Error('แก้บัญชีเจ้าของจากหน้านี้ไม่ได้');
+      r.root = root;
+    },
   };
 }
 

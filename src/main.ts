@@ -19,7 +19,7 @@ import { skyHtml, startSky } from './menubg';
 const PREVIEW = import.meta.env.VITE_PREVIEW === '1';
 startLiving(document.body);
 const adminApi: AdminApi = PREVIEW ? mockAdmin() : serverAdmin;
-let account: { name: string; root: boolean } | null = null;
+let account: { name: string; root: boolean; owner?: boolean } | null = null;
 
 preloadPortraits();
 
@@ -352,6 +352,7 @@ async function adminScreen(flash = '') {
     toast(errorText(e));
     return home();
   }
+  const isOwner = !!account?.owner;
   const when = (s: string) => (s ? new Date(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
   el.innerHTML = `
     <div class="home admin">
@@ -371,13 +372,16 @@ async function adminScreen(flash = '') {
         <ul class="user-list">${rows
           .map(
             (r) => `<li class="${r.disabled ? 'off' : ''}">
-              <div class="u-main"><b>${esc(r.name || r.username)}</b> <small>${r.root ? 'ผู้ดูแล' : `@${esc(r.username)}`}</small>
+              <div class="u-main"><b>${esc(r.name || r.username)}</b> <small>${r.owner ? 'เจ้าของ' : `@${esc(r.username)}`}</small>
+                ${r.root && !r.owner ? '<span class="u-tag root">👑 ผู้ดูแล</span>' : ''}
                 ${r.disabled ? '<span class="u-tag off">ถูกระงับ</span>' : ''}
                 <div class="u-meta">สร้าง ${when(r.created)} · เข้าล่าสุด ${when(r.lastSignIn)}</div></div>
               ${
-                r.root
+                // nobody edits the owner; only the owner edits another root
+                r.owner || (r.root && !isOwner)
                   ? ''
                   : `<div class="u-acts">
+                  ${isOwner ? `<button class="btn small ghost" data-u="${r.root ? 'unroot' : 'root'}" data-uid="${esc(r.uid)}" data-name="${esc(r.name || r.username)}">${r.root ? 'ถอดผู้ดูแล' : '👑 ตั้งเป็นผู้ดูแล'}</button>` : ''}
                   <button class="btn small ghost" data-u="pw" data-uid="${esc(r.uid)}" data-name="${esc(r.username)}">ตั้งรหัสใหม่</button>
                   <button class="btn small ghost" data-u="${r.disabled ? 'on' : 'off'}" data-uid="${esc(r.uid)}">${r.disabled ? 'เปิดใช้' : 'ระงับ'}</button>
                   <button class="btn small ghost danger" data-u="del" data-uid="${esc(r.uid)}" data-name="${esc(r.username)}">ลบ</button>
@@ -426,6 +430,12 @@ async function adminScreen(flash = '') {
           if (!pw) return;
           await adminApi.update(uid, { password: pw });
           return adminScreen(card(b.dataset.name!, pw, `ตั้งรหัสใหม่ให้ ${b.dataset.name} แล้ว`));
+        }
+        if (b.dataset.u === 'root' || b.dataset.u === 'unroot') {
+          const on = b.dataset.u === 'root';
+          if (!confirm(on ? `ตั้ง ${b.dataset.name} เป็นผู้ดูแล? เขาจะเพิ่มสมาชิก ตั้งรหัสใหม่ ระงับ และลบบัญชีผู้เล่นทั่วไปได้` : `ถอด ${b.dataset.name} ออกจากผู้ดูแล?`)) return;
+          await adminApi.setRoot(uid, on);
+          return adminScreen();
         }
         if (b.dataset.u === 'del') {
           if (!confirm(`ลบบัญชี ${b.dataset.name} ถาวร?`)) return;
