@@ -849,7 +849,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
-      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.godForm === 'peng' ? `${p.general}-peng` : p.general)}${g.god ? '<span class="god-badge">เทพ</span>' : ''}${p.godForm ? `<span class="form-badge">${p.godForm === 'peng' ? '🦅 เผิง' : '🐋 คุน'}</span>` : ''}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.godForm === 'peng' ? `${p.general}-peng` : p.general)}${p.godForm ? `<span class="form-badge">${p.godForm === 'peng' ? '🦅 เผิง' : '🐋 คุน'}</span>` : ''}</div>
 
       <div class="p-body">
       <div class="p-head">
@@ -1034,7 +1034,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
   const beads = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : 'off'} ${o.bonus && i === max - 1 ? 'bonus' : ''}"></i>`).join('');
   const meta = [g.rank ? RANK_NAME[g.rank] : '', g.gender === 'f' ? 'หญิง' : 'ชาย'].filter(Boolean).join(' · ');
   return `<div class="gcard ${KINGDOM_CLASS[g.kingdom]}" data-act="zoomCard" data-general="${esc(key)}" title="แตะเพื่อขยายอ่าน">
-    <div class="gc-art">${portraitHtml(key)}${GENERALS[key]?.god ? '<span class="god-badge">เทพ</span>' : ''}</div>
+    <div class="gc-art">${portraitHtml(key)}</div>
     <span class="gc-kingdom" title="ก๊ก${KINGDOM_NAME[g.kingdom]}" aria-label="ก๊ก${KINGDOM_NAME[g.kingdom]}"><img src="${import.meta.env.BASE_URL}art/kingdom-${g.kingdom}.png" alt="" draggable="false"><b class="gc-kname">ก๊ก${KINGDOM_NAME[g.kingdom]}</b></span>
     <span class="gc-hp" title="พลังชีวิต ${hp}/${max}">${beads}</span>
     <span class="gc-zoom" aria-hidden="true">🔍</span>
