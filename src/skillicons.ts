@@ -53,6 +53,11 @@ const BADGES: Record<string, Badge> = {
       `<path d="M6.4 8.4 4.6 12.6H8.2Z M17.6 8.4 15.8 12.6H19.4Z" fill="none" stroke="${W}" stroke-width="1.1" stroke-linejoin="round"/>` +
       `<path d="M4.6 12.6A1.8 1.4 0 0 0 8.2 12.6Z M15.8 12.6A1.8 1.4 0 0 0 19.4 12.6Z" fill="${W}"/>`,
   },
+  // drawback: a warning triangle
+  '⚠️': {
+    bg: '#8a3d1c',
+    glyph: (bg) => `<path d="M12 5.6 18.6 17.6H5.4Z" fill="#ffd36b" stroke="${W}" stroke-width=".7" stroke-linejoin="round"/><path d="M12 9.6V13.6" stroke="${bg}" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15.6" r="1" fill="${bg}"/>`,
+  },
   // gold: an old square-holed coin
   '🪙': {
     bg: '#85631a',

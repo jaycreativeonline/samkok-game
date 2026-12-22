@@ -271,6 +271,15 @@ function answerPrompt(s: GameState, me: Player): Action {
   return matching.length ? { type: 'respond', cardIds: [matching[0].id] } : pass;
 }
 
+/** Which of เล่าปี่เทพ's sword tiers a bot uses (it only counts its own swords). */
+function jadePick(s: GameState, me: Player): string {
+  const t = me.tokens ?? 0;
+  const others = s.players.filter((p) => p.alive && p.id !== me.id);
+  if (t >= 6 && others.filter((p) => isEnemy(s, me, p)).length > others.filter((p) => isFriend(s, me, p)).length) return 'jade6';
+  if (t >= 4 && s.players.some((p) => p.alive && (p.id === me.id || isFriend(s, me, p)) && p.hp <= p.maxHp - 2)) return 'jade4';
+  return 'no';
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function chooseFor(s: GameState, me: Player, key: string, d: any): string {
   const opts = s.prompt!.options ?? [];
@@ -420,6 +429,55 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const f = players.find((p) => isFriend(s, me, p));
       return f?.id ?? opts[0].id;
     }
+    // ขุนพลเทพ
+    case 'lendQi':
+      return isFriend(s, me, getPlayer(s, d.lb)) ? 'yes' : 'no';
+    case 'jadeMenu':
+      return jadePick(s, me);
+    case 'jadeTarget': {
+      const friendly = d.key === 'jade4';
+      const list = players.filter((p) => (friendly ? p.id === me.id || isFriend(s, me, p) : isEnemy(s, me, p)));
+      list.sort((a, b) => a.hp - b.hp);
+      return list[0]?.id ?? 'no';
+    }
+    case 'jade1':
+    case 'jadeSave': {
+      const t = getPlayer(s, d.tgt ?? d.who);
+      return t.id === me.id || isFriend(s, me, t) ? 'yes' : 'no';
+    }
+    case 'qiUnguard':
+    case 'qiGuard':
+    case 'nineLives':
+    case 'tyrantUndying':
+      return 'yes';
+    case 'betrayWorld': {
+      const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
+      return t ? t.id : 'no';
+    }
+    case 'wolfLook':
+      return opts.find((o) => o.id.startsWith('eq:'))?.id ?? (has('hand') ? 'hand' : 'no');
+    case 'kunReturn':
+      return (me.tokens ?? 0) <= 1 ? 'yes' : 'no';
+    case 'chainsPick': {
+      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained)[0] ?? players.find((p) => (p.id === me.id || isFriend(s, me, p)) && p.chained);
+      return t ? t.id : 'recast';
+    }
+    case 'chainsPick2': {
+      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained)[0];
+      return t ? t.id : 'no';
+    }
+    case 'impatientPay':
+      return has('rage') ? 'rage' : 'hp';
+    case 'hulaoB': {
+      const t = players.filter((p) => isEnemy(s, me, p))[0];
+      return t ? t.id : 'no';
+    }
+    case 'twoTigersB': {
+      const t = players.filter((p) => isEnemy(s, me, p))[0] ?? players[0];
+      return t.id;
+    }
+    case 'twoTigersFirst':
+      return opts.map((o) => getPlayer(s, o.id)).sort((a, b) => usable(a).filter((c) => kindOf(c) === 'strike').length - usable(b).filter((c) => kindOf(c) === 'strike').length)[0].id;
     case 'threePlans':
       if (me.hp < me.maxHp - 1) return 'low';
       return usable(me).some((c) => kindOf(c) === 'strike') && me.strikesUsed < strikeLimit(me) ? 'top' : 'mid';
@@ -435,6 +493,24 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
   const take = (cards: Card[]): Action => ({ type: 'respond', cardIds: cards.slice(0, n).map((c) => c.id) });
   const pass: Action = { type: 'respond', cardIds: [] };
   switch (key) {
+    case 'heroesPick':
+      return take(dearest(me, pool));
+    case 'fateStars': {
+      const j = s.stack[s.stack.length - 2];
+      if (j?.t !== 'judge' || !j.card) return pass;
+      const t = getPlayer(s, j.who);
+      const wantGood = t.id === me.id || isFriend(s, me, t);
+      if (judgeGood(j.kind, j.card) === wantGood) return pass;
+      const pick = pool.find((c) => judgeGood(j.kind, c) === wantGood);
+      return pick ? take([pick]) : pass;
+    }
+    case 'fireRaidPay': {
+      const t = getPlayer(s, d.tgt);
+      const c = cheapest(me, pool)[0];
+      return isEnemy(s, me, t) && c && cardValue(me, c) < 8 ? take([c]) : pass;
+    }
+    case 'floodPay':
+      return me.hp <= 2 || usable(me).length >= 4 ? take(cheapest(me, pool)) : pass;
     case 'longPlan': {
       // keep a defensive card in reserve where it can't be stolen
       const best = dearest(me, pool)[0];
@@ -541,7 +617,7 @@ function playTurn(s: GameState, me: Player): Action {
       .filter((p) => isEnemy(s, me, p))
       .sort((a, b) => attitude(s, me, b) - attitude(s, me, a) || a.hp - b.hp);
   const friends = (ids: string[]) => ids.map((id) => getPlayer(s, id)).filter((p) => isFriend(s, me, p));
-  const skills = activeSkills(me);
+  const skills = activeSkills(me, table);
   const skill = (key: string) => skills.find((x) => x.key === key);
 
   // 1. Equipment
@@ -710,8 +786,47 @@ function playTurn(s: GameState, me: Player): Action {
     if (t && c && t.hp <= 2) return { type: 'skill', key: 'escort', cardIds: [c.id], target: t.id };
   }
 
+  // 3b. ขุนพลเทพ
+  {
+    const foesAlive = s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p));
+    const palsAlive = s.players.filter((p) => p.alive && p.id !== me.id && isFriend(s, me, p));
+    const massOk = foesAlive.length > palsAlive.length;
+    if (skill('sevenArmies') && massOk) return { type: 'skill', key: 'sevenArmies', cardIds: [] };
+    if (skill('southStorm') && massOk) return { type: 'skill', key: 'southStorm', cardIds: [] };
+    if (skill('kunpengRise') && usable(me).some((c) => kindOf(c) === 'strike') && (me.tokens ?? 0) >= 4) return { type: 'skill', key: 'kunpengRise', cardIds: [] };
+    for (const key of ['gaopingCoup', 'nineTails']) {
+      const t = pickFoe(key);
+      if (t) return { type: 'skill', key, cardIds: [], target: t.id };
+    }
+    const chain = skill('chainShips');
+    if (chain && (me.tokens ?? 0) >= 2) {
+      const t = enemies(skillTargets(table, me.id, chain))[0];
+      if (t) return { type: 'skill', key: 'chainShips', cardIds: [], target: t.id };
+    }
+    if (skill('redCliffBurn')) {
+      const lit = s.players.filter((p) => p.alive && p.fireChain);
+      if (lit.filter((p) => isEnemy(s, me, p)).length > lit.filter((p) => isFriend(s, me, p) || p.id === me.id).length) return { type: 'skill', key: 'redCliffBurn', cardIds: [] };
+    }
+    const tigers = skill('twoTigers');
+    if (tigers) {
+      const males = skillTargets(table, me.id, tigers).map((id) => getPlayer(s, id));
+      const foes = males.filter((p) => isEnemy(s, me, p));
+      if (foes.length && males.length >= 2) return { type: 'skill', key: 'twoTigers', cardIds: [], target: foes[0].id };
+    }
+    const hulao = skill('hulaoGod');
+    const hs = usable(me).find((c) => kindOf(c) === 'strike');
+    if (hulao && hs) {
+      const t = enemies(skillTargets(table, me.id, hulao))[0];
+      if (t) return { type: 'skill', key: 'hulaoGod', cardIds: [hs.id], target: t.id };
+    }
+    if (skill('jadeSwords') && jadePick(s, me) !== 'no') return { type: 'skill', key: 'jadeSwords', cardIds: [] };
+  }
+
   // 4. Targeted tactics (and skills that act like them)
-  for (const kind of ['confine', 'duel', 'raid', 'sabotage']) {
+  for (const c of byKind('chains')) {
+    if (s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !p.chained).length >= 1) return { type: 'play', cardId: c.id };
+  }
+  for (const kind of ['confine', 'duel', 'raid', 'sabotage', 'fireRaid']) {
     for (const c of byKind(kind)) {
       const target = enemies(validTargets(table, me.id, c))[0];
       if (target) return { type: 'play', cardId: c.id, target: target.id };

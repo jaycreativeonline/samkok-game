@@ -2,6 +2,7 @@ import { createChat } from './chat';
 import {
   CARD_DEFS,
   GENERALS,
+  GOD_TOKENS,
   ROLE_GOAL,
   ROLE_NAMES,
   SUIT_SYMBOL,
@@ -545,7 +546,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return;
     }
     if (act === 'skill') {
-      const spec = activeSkills(me).find((s) => s.key === el.dataset.key);
+      const spec = activeSkills(me, v.players).find((s) => s.key === el.dataset.key);
       if (!spec) return;
       reset();
       skill = spec;
@@ -842,13 +843,13 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
   // on your own box, a skill you can use right now is a button too (not only in the bar above)
-  const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me).map((s) => s.key) : [];
+  const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me, v.players).map((s) => s.key) : [];
   return `
-    <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
+    <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${g.god ? 'god' : ''} ${p.chained ? 'chained' : ''} ${p.fireChain ? 'fire-chained' : ''} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
-      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.general)}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.godForm ? `${p.general}-${p.godForm}` : p.general)}${g.god ? '<span class="god-badge">เทพ</span>' : ''}${p.godForm ? `<span class="form-badge">${p.godForm === 'peng' ? '🦅 เผิง' : '🐋 คุน'}</span>` : ''}</div>
 
       <div class="p-body">
       <div class="p-head">
@@ -884,7 +885,12 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
 function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string {
   const t: string[] = [];
   const tag = (title: string, text: string) => t.push(`<span class="tag" title="${esc(title)}">${esc(text)}</span>`);
-  if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
+  const gt = GOD_TOKENS[p.general];
+  if (gt) t.push(`<span class="tag god-tok" title="${esc(`${gt.name} (สูงสุด ${gt.max})`)}">${gt.icon} ${esc(gt.name)} <b>${p.tokens}/${gt.max}</b></span>`);
+  else if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
+  if (p.godForm) tag(p.godForm === 'peng' ? 'ร่างเผิง: ระยะ −1 · โจมตีเพิ่ม 1 ครั้ง · โจมตีแรก +1 · โจมตีโดนจั่ว 1' : 'ร่างคุน: ผู้อื่นนับระยะ +1 · ดาเมจ −1 (ไม่ต่ำกว่า 1)', p.godForm === 'peng' ? '🦅 ร่างเผิง' : '🐋 ร่างคุน');
+  if (p.chained) tag('โซ่ตรวน: ได้รับความเสียหายไฟหรือไฟฟ้า ลามไปผู้ติดโซ่คนอื่น', '⛓️ โซ่ตรวน');
+  if (p.fireChain) tag('โซ่เพลิง (จิวยี่เทพ): ได้รับความเสียหายไฟ ลามไปผู้ติดโซ่เพลิงคนอื่น', '🔥⛓️ โซ่เพลิง');
   // only he may open his own forms, any time; everyone else just sees how many he holds
   if (p.formCount && p.id === v.you && v.forms.length && !targetable)
     t.push(`<button class="tag tag-form" data-act="myForms" title="แตะเพื่อดูร่างแปลงของคุณ (คนอื่นไม่เห็น)">🂠 ร่างแปลง ${p.formCount} <small>ⓘ</small></button>`);
@@ -938,6 +944,7 @@ export const SKILL_TYPE: Record<string, string> = {
   '🛡️': 'ตอบโต้ — ทำงานเมื่อกำลังจะตาย',
   '🪙': 'อัตโนมัติ — ทองคำ (❌ มีข้อเสียด้วย)',
   '⚖️': 'ดาบสองคม — มีทั้งผลดี ✅ และผลเสีย ❌ ในสกิลเดียว',
+  '⚠️': 'ข้อเสีย — ผลเสียที่ติดตัวขุนพล',
 };
 const RANK_NAME: Record<string, string> = { commander: 'แม่ทัพ', leader: 'ผู้นำ' };
 
@@ -1027,7 +1034,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
   const beads = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : 'off'} ${o.bonus && i === max - 1 ? 'bonus' : ''}"></i>`).join('');
   const meta = [g.rank ? RANK_NAME[g.rank] : '', g.gender === 'f' ? 'หญิง' : 'ชาย'].filter(Boolean).join(' · ');
   return `<div class="gcard ${KINGDOM_CLASS[g.kingdom]}" data-act="zoomCard" data-general="${esc(key)}" title="แตะเพื่อขยายอ่าน">
-    <div class="gc-art">${portraitHtml(key)}</div>
+    <div class="gc-art">${portraitHtml(key)}${GENERALS[key]?.god ? '<span class="god-badge">เทพ</span>' : ''}</div>
     <span class="gc-kingdom" title="ก๊ก${KINGDOM_NAME[g.kingdom]}" aria-label="ก๊ก${KINGDOM_NAME[g.kingdom]}"><img src="${import.meta.env.BASE_URL}art/kingdom-${g.kingdom}.png" alt="" draggable="false"><b class="gc-kname">ก๊ก${KINGDOM_NAME[g.kingdom]}</b></span>
     <span class="gc-hp" title="พลังชีวิต ${hp}/${max}">${beads}</span>
     <span class="gc-zoom" aria-hidden="true">🔍</span>

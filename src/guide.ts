@@ -15,6 +15,7 @@ const KINGDOMS: [string, string][] = [
   ['wei', 'วุย'],
   ['wu', 'ง่อ'],
   ['qun', 'อิสระ'],
+  ['god', '✨ เทพ'],
 ];
 
 function rulesHtml(): string {
@@ -99,7 +100,7 @@ function rulesHtml(): string {
 }
 
 function generalsHtml(kingdom: string): string {
-  const list = Object.keys(GENERALS).filter((k) => kingdom === 'all' || GENERALS[k].kingdom === kingdom);
+  const list = Object.keys(GENERALS).filter((k) => kingdom === 'all' || (kingdom === 'god' ? GENERALS[k].god : GENERALS[k].kingdom === kingdom));
   return `
     <div class="gd-chips">${KINGDOMS.map(([k, n]) => `<button class="gd-chip ${k === kingdom ? 'on' : ''} k-${k}" data-kingdom="${k}">${n}</button>`).join('')}</div>
     <p class="gd-hint">ทั้งหมด ${list.length} คน · แตะการ์ดเพื่อขยายอ่านสกิล</p>

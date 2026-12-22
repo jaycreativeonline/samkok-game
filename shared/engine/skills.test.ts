@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
-import { GENERALS } from './generals';
+import { GENERALS, GOD_TOKENS } from './generals';
 import { activeSkills, distance, handLimit, strikeLimit, targetsFor } from './rules';
 import { playerView, publicView } from './view';
 import type { Card, GameState, Player, Role, SeatInfo } from './types';
@@ -36,6 +36,8 @@ function table(gens: string[], roles?: Role[]): GameState {
     p.gameUsed = [];
     p.strikesUsed = 0;
     p.bonusStrikes = 0;
+    p.tokens = GOD_TOKENS[gens[i]]?.start;
+    p.godForm = gens[i] === 'sunquangod' ? 'kun' : undefined;
     if (roles) p.role = roles[i];
   });
   s.prompt = null;
@@ -1843,5 +1845,185 @@ describe('what players can see', () => {
     const v = playerView(s, 'p1');
     expect(v.puppetOf).toBe('p2');
     expect(v.hand.map((c) => c.id)).toEqual(me(s, 2).hand.map((c) => c.id));
+  });
+});
+
+// ------------------------------------------------------------------ new cards: fire / lightning / chains
+describe('การ์ดไฟและโซ่', () => {
+  it('โจมตีไฟ burns a rattan shield for +1', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 1).equip.armor = card('rattan');
+    s = strike(s, 0, 1, card('fireStrike', 'heart'));
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 2);
+  });
+
+  it('โจมตีไฟฟ้า ignores armor and spreads along iron chains', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 1).equip.armor = card('rhinoArmor');
+    P(s, 1).chained = true;
+    P(s, 3).chained = true;
+    s = strike(s, 0, 1, card('thunderStrike'));
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+    expect(s.players.some((p) => p.chained)).toBe(false);
+  });
+
+  it('โซ่ตรวน chains two players, or recasts for a card', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    const c = card('chains');
+    P(s, 0).hand.push(c);
+    s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+    s = drive(s, any(choose('p0', 'p1'), choose('p0', 'p2')));
+    expect(me(s, 1).chained).toBe(true);
+    expect(me(s, 2).chained).toBe(true);
+    const c2 = card('chains');
+    P(s, 0).hand = [c2];
+    s = applyAction(s, 'p0', { type: 'play', cardId: c2.id });
+    s = drive(s, choose('p0', 'recast'));
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+
+  it('ลอบเผาค่าย: a same-colour card sets the camp on fire', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    const fr = card('fireRaid', 'heart');
+    const red = card('guard', 'diamond');
+    const black = card('guard', 'club');
+    P(s, 0).hand.push(fr, red, black);
+    P(s, 2).hand = [card('strike', 'heart')];
+    s = applyAction(s, 'p0', { type: 'play', cardId: fr.id, target: 'p2' });
+    s = drive(s, give('p0', [red.id], 'cards'));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+  });
+
+  it('a lightning judgment deals lightning damage that spreads', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 1).chained = true;
+    P(s, 2).chained = true;
+    P(s, 1).delayed = [card('lightning')];
+    stack(s, card('strike', 'spade', 5));
+    s = nextTurnOf(s, 1);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 2);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+  });
+});
+
+// ------------------------------------------------------------------ ขุนพลเทพ
+describe('ขุนพลเทพ', () => {
+  it('gods never become จอเจ๋า forms', () => {
+    let s = table(['zuoci', 'zhangliao', 'guojia', 'xuchu']);
+    s = nextTurnOf(s, 0);
+    expect((me(s, 0).forms ?? []).some((g) => GENERALS[g].god)).toBe(false);
+  });
+
+  it('เล่าปี่เทพ: Shu damage gives swords; Guan Yu gives 2', () => {
+    let s = table(['guanyu', 'liubeigod', 'caocao', 'zhaoyun']);
+    s = strike(s, 0, 3);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(2);
+  });
+
+  it('เล่าปี่เทพ: 1 sword cuts damage to anyone by 1', () => {
+    let s = table(['caocao', 'liubeigod', 'zhangliao', 'guojia']);
+    P(s, 1).tokens = 1;
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'yes', 'มังกรหยกพิทักษ์'));
+    expect(me(s, 1).hp).toBe(6);
+    expect(me(s, 1).tokens).toBe(0);
+  });
+
+  it('เล่าปี่เทพ borrows กวนอูเทพ qi with his consent', () => {
+    let s = table(['liubeigod', 'guanyugod', 'caocao', 'zhangliao']);
+    P(s, 0).tokens = 4;
+    P(s, 1).tokens = 2;
+    P(s, 0).hp = 3;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade6'), choose('p1', 'yes', 'ใจเดียว')));
+    expect(me(s, 1).tokens).toBe(0);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    expect(me(s, 0).tokens).toBe(3); // each hit by a Shu general gives a sword back
+  });
+
+  it('กวนอูเทพ: qi on turn start, 3 qi make a strike unguardable', () => {
+    let s = table(['zhangliao', 'guanyugod', 'caocao', 'guojia']);
+    s = nextTurnOf(s, 1);
+    expect(me(s, 1).tokens).toBe(1);
+    P(s, 1).tokens = 3;
+    P(s, 2).hand = [card('guard')];
+    s = strike(s, 1, 2);
+    s = drive(s, any(choose('p1', 'yes', 'ตั้งรับไม่ได้'), give('p2', [P(s, 2).hand[0]?.id ?? 0], 'guard')));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+  });
+
+  it('โจโฉเทพ: seals for HP lost, redirect with 3', () => {
+    let s = table(['zhangliao', 'caocaogod', 'guojia', 'xuchu']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(1);
+    P(s, 1).tokens = 3;
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'p0', 'ทรยศ'));
+    expect(me(s, 1).hp).toBe(5);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - 1);
+  });
+
+  it('สุมาอี้เทพ: stars at turn end, more without striking', () => {
+    let s = table(['simayigod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).hand = [];
+    s = applyAction(s, 'p0', { type: 'endPlay' });
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(2);
+  });
+
+  it('ซุนกวนเทพ: kun cuts big hits, peng strikes harder', () => {
+    let s = table(['zhangliao', 'sunquangod', 'guojia', 'xuchu']);
+    expect(me(s, 1).godForm).toBe('kun');
+    expect(distance(seatsOf(s), 'p0', 'p1')).toBe(2);
+    P(s, 0).equip.horseMinus = card('swiftHorse');
+    P(s, 0).poisoned = true;
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(5); // 2 → 1
+    s = table(['sunquangod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 3;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'kunpengRise', cardIds: [] });
+    expect(me(s, 0).godForm).toBe('peng');
+    expect(strikeLimit(me(s, 0))).toBe(2);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 2);
+  });
+
+  it('จิวยี่เทพ: fire chains spread fire damage', () => {
+    let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 2;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'chainShips', cardIds: [], target: 'p1' });
+    s = applyAction(s, 'p0', { type: 'skill', key: 'chainShips', cardIds: [], target: 'p2' });
+    s = strike(s, 0, 1, card('fireStrike', 'heart'));
+    s = drive(s);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    expect(me(s, 0).tokens).toBe(1); // a red card played
+  });
+
+  it('ลิโป้เทพ: rage from damage, delayed tactics cost extra', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(1);
+    const l = card('lightning');
+    P(s, 0).hand.push(l);
+    s = applyAction(s, 'p0', { type: 'play', cardId: l.id });
+    s = drive(s);
+    expect(me(s, 0).hp).toBe(5);
+  });
+
+  it('เตียวเสี้ยนเทพ: starts with 3 tails, cancels a hit with them', () => {
+    let s = table(['zhangliao', 'diaochangod', 'guojia', 'xuchu']);
+    expect(me(s, 1).tokens).toBe(3);
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'yes', 'เก้าหาง'));
+    expect(me(s, 1).hp).toBe(5);
+    expect(me(s, 1).tokens).toBe(1); // +1 from the strike, −3
   });
 });

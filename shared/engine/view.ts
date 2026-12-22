@@ -31,6 +31,9 @@ export interface PublicPlayer {
   rangeBonus?: number;
   /** Tokens: เบ้งเฮ็ก's ปล่อยตัว, เกียงอุย's ทัพเหนือ. */
   tokens: number;
+  chained?: boolean;
+  fireChain?: boolean;
+  godForm?: 'kun' | 'peng';
   /** จอเจ๋า: the skill he took from a form this turn (public once chosen). */
   borrowed?: { general: string; key: string };
   /** How many forms he holds (which ones only he sees). */
@@ -151,6 +154,9 @@ export function publicView(s: GameState): PublicView {
       freeReach: !!p.freeReach,
       rangeBonus: p.rangeBonus ?? 0,
       tokens: p.tokens ?? 0,
+      chained: p.chained || undefined,
+      fireChain: p.fireChain || undefined,
+      godForm: p.godForm,
       borrowed: p.borrowed,
       formCount: p.forms?.length ?? 0,
       letterCount: p.letters?.length ?? 0,

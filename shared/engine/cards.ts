@@ -14,10 +14,16 @@ export interface CardDef {
   ignoreArmor?: boolean;
   /** Horse: how far it stretches your attack range (default 1). */
   reach?: number;
+  /** Fire / lightning attacks: the element of their damage. */
+  element?: 'fire' | 'thunder';
+  /** Never in the deck (a skill's stand-in). */
+  hidden?: boolean;
 }
 
 export const CARD_DEFS: Record<string, CardDef> = {
   strike: { kind: 'strike', name: 'โจมตี', text: 'โจมตีผู้เล่นในระยะโจมตี 1 คน เป้าหมายต้องตั้งรับ ไม่งั้นเสียพลังชีวิต 1 หน่วย (ปกติเทิร์นละ 1 ครั้ง)', needsTarget: true },
+  fireStrike: { kind: 'strike', element: 'fire', name: 'โจมตีไฟ', text: 'ใช้แทนการ์ดโจมตี (นับโควตาเหมือนกัน) โจมตีโดน = ความเสียหายไฟ · เป้าหมายสวมโล่หวาย ความเสียหาย +1', needsTarget: true },
+  thunderStrike: { kind: 'strike', element: 'thunder', name: 'โจมตีไฟฟ้า', text: 'ใช้แทนการ์ดโจมตี (นับโควตาเหมือนกัน) โจมตีโดน = ความเสียหายไฟฟ้า · ไม่สนเกราะของเป้าหมาย', needsTarget: true },
   guard: { kind: 'guard', name: 'ตั้งรับ', text: 'ใช้ป้องกันการโจมตี หรือการ์ดฝนธนู' },
   elixir: { kind: 'elixir', name: 'ยาวิเศษ', text: 'ในเทิร์นของตัวเอง ฟื้นพลังชีวิต 1 หน่วย ให้ตัวเองหรือผู้เล่นคนใดก็ได้ที่บาดเจ็บ หรือใช้ช่วยผู้ที่กำลังจะตาย', needsTarget: true },
   poison: { kind: 'poison', name: 'ยาพิษ', text: 'ใช้ในเทิร์นตัวเอง: การโจมตีครั้งถัดไปในเทิร์นนี้ +1 ดาเมจ (เทิร์นละครั้ง) หรือเมื่อตัวเองกำลังจะตาย ใช้เพื่อให้พลังชีวิตกลับมาเป็น 1 หน่วย' },
@@ -34,6 +40,10 @@ export const CARD_DEFS: Record<string, CardDef> = {
   /** บู๊ขิวเขียม's face-down ทัพลับ (never in the deck): used as a strike or a guard. */
   secretArmy: { kind: 'strike', name: 'ทัพลับ', text: 'การ์ดคว่ำของบู๊ขิวเขียม: ใช้แทนการ์ดโจมตีหรือการ์ดตั้งรับได้', needsTarget: true },
   confine: { kind: 'confine', name: 'กักบริเวณ', text: 'หน่วงเวลา: วางหน้าผู้เล่นในระยะโจมตี ตอนเริ่มเทิร์นเปิดตัดสิน ถ้าไม่ใช่ ♥ ข้ามทั้งช่วงจั่วและช่วงเล่นการ์ด (ยับยั้งได้เฉพาะตอนวาง)', needsTarget: true },
+  fireRaid: { kind: 'fireRaid', name: 'ลอบเผาค่าย', text: 'เลือกผู้เล่น 1 คน ไม่สนระยะ เขาเปิดการ์ดในมือแบบสุ่ม 1 ใบ คุณทิ้งการ์ดสีเดียวกันได้ 1 ใบ ถ้าทิ้ง เขาได้รับความเสียหายไฟ 1 หน่วย', needsTarget: true },
+  chains: { kind: 'chains', name: 'โซ่ตรวน', text: 'เลือกผู้เล่น 1–2 คน ไม่สนระยะ ติดหรือปลดโซ่ตรวน · ผู้ติดโซ่ได้รับความเสียหายไฟหรือไฟฟ้า ผู้ติดโซ่คนอื่นทุกคนได้รับความเสียหายชนิดเดียวกัน 1 หน่วย แล้วโซ่หลุดทั้งหมด · หรือร้อยใหม่: ทิ้งแล้วจั่ว 1 ใบ' },
+  /** เล่าปี่เทพ's ราชโองการปลดอาวุธ: knocks off one piece of gear (nullify can stop it). */
+  godStrip: { kind: 'godStrip', hidden: true, name: 'ราชโองการปลดอาวุธ', text: 'ถอดอุปกรณ์ 1 ชิ้นของผู้เล่น 1 คน' },
   ironSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'กระบี่เหล็ก', text: 'อาวุธ ระยะ 2 · ปลดอาวุธ: โจมตีโดน เป้าหมายทิ้งการ์ดสุ่มในมือ 1 ใบ' },
   longSpear: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ทวนยาว', text: 'อาวุธ ระยะ 3 · แทงตกม้า: โจมตีโดน เป้าหมายทิ้งม้าที่สวมอยู่' },
   repeater: { kind: 'weapon', slot: 'weapon', range: 1, unlimitedStrikes: true, name: 'หน้าไม้กล', text: 'อาวุธ: ระยะโจมตีเป็น 1 ใช้การ์ดโจมตีได้ไม่จำกัดครั้งในเทิร์นของตน' },
@@ -52,7 +62,9 @@ export const CARD_DEFS: Record<string, CardDef> = {
 
 /** How many copies of each card are in the deck. */
 export const DECK_LIST: [string, number][] = [
-  ['strike', 24],
+  ['strike', 18],
+  ['fireStrike', 4],
+  ['thunderStrike', 2],
   ['guard', 14],
   ['elixir', 8],
   ['poison', 4],
@@ -67,6 +79,8 @@ export const DECK_LIST: [string, number][] = [
   ['alliance', 4],
   ['lightning', 3],
   ['confine', 3],
+  ['fireRaid', 3],
+  ['chains', 3],
   ['ironSword', 2],
   ['longSpear', 2],
   ['repeater', 2],
@@ -103,13 +117,13 @@ export const isRed = (c: Card) => c.suit === 'heart' || c.suit === 'diamond';
 
 export const kindOf = (c: Card) => CARD_DEFS[c.def].kind;
 
-const TACTICS: CardKind[] = ['sabotage', 'raid', 'duel', 'volley', 'barbarian', 'supply', 'feast', 'nullify', 'alliance', 'lightning', 'confine'];
+const TACTICS: CardKind[] = ['sabotage', 'raid', 'duel', 'volley', 'barbarian', 'supply', 'feast', 'nullify', 'alliance', 'lightning', 'confine', 'fireRaid', 'chains', 'godStrip'];
 export const isTacticKind = (k: CardKind) => TACTICS.includes(k);
 export const isDelayedKind = (k: CardKind) => k === 'lightning' || k === 'confine';
 export const isEquipKind = (k: CardKind) => k === 'weapon' || k === 'armor' || k === 'horsePlus' || k === 'horseMinus';
 
 /** Which cards a skill or prompt accepts. */
-export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic' | 'none' | 'horse' | 'sword' | 'nonSword' | 'gear';
+export type CardFilter = 'any' | 'guard' | 'strike' | 'diamond' | 'red' | 'black' | 'heart' | 'spade' | 'club' | 'equip' | 'basic' | 'tactic' | 'none' | 'horse' | 'sword' | 'nonSword' | 'gear';
 
 /** The swords เตียวคับ may wear two of. */
 export const SWORDS = ['ironSword', 'thunderSword', 'bloodSword'];
@@ -137,6 +151,8 @@ export function matchFilter(c: Card, f: CardFilter): boolean {
       return isTacticKind(kindOf(c));
     case 'red':
       return isRed(c);
+    case 'black':
+      return !isRed(c);
     case 'equip':
       return isEquipKind(kindOf(c));
     case 'horse':

@@ -29,9 +29,19 @@ export interface TablePlayer {
   sealed?: { card: number; by: string };
   activeSword?: 'weapon' | 'weapon2';
   tokens?: number;
+  /** ซุนกวนเทพ's form. */
+  godForm?: 'kun' | 'peng';
+  /** จิวยี่เทพ's โซ่เพลิง. */
+  fireChain?: boolean;
   hp: number;
   maxHp: number;
 }
+
+/** ซุนกวนเทพ in his 🦅 peng form (otherwise 🐋 kun). */
+export const inPeng = (p: { general: string; godForm?: string }) => hasSkill(p, 'kunPeng') && p.godForm === 'peng';
+export const inKun = (p: { general: string; godForm?: string }) => hasSkill(p, 'kunPeng') && p.godForm !== 'peng';
+/** ลิโป้เทพ's อสุรโทสะ. */
+const rage = (p: { general: string; tokens?: number }) => (hasSkill(p, 'fourArms') ? (p.tokens ?? 0) : 0);
 
 export type Seated = TablePlayer & { cardCount: number; handCount: number };
 
@@ -50,6 +60,9 @@ export function distance(players: TablePlayer[], fromId: string, toId: string): 
   // กองซุนจ้าน: any horse he rides works both ways
   if ((to.equip.horsePlus || (to.equip.horseMinus && hasSkill(to, 'whiteHorse'))) && !hasSkill(from, 'xiliang')) d += 1;
   if (hasSkill(to, 'retreat') && to.hp <= 2) d += 1;
+  if (inKun(to)) d += 1; // ซุนกวนเทพ's 🐋 kun
+  if (inPeng(from)) d -= 1; // 🦅 peng
+  if (rage(from) >= 2) d -= 1; // ลิโป้เทพ: กิเลนเพลิงเซ็กเธาว์
   // "Attack range +1" is the same as everyone being one step closer.
   if (from.equip.horseMinus) d -= CARD_DEFS[from.equip.horseMinus.def].reach ?? 1;
   else if (from.equip.horsePlus && hasSkill(from, 'whiteHorse')) d -= 1;
@@ -87,6 +100,8 @@ export function strikeLimit(p: TablePlayer): number {
   if (hasSkill(p, 'unbowed') && p.hp <= 2) n++; // บังเต๊ก
   if (hasSkill(p, 'whiteHorse') && hasHorse(p)) n++; // กองซุนจ้าน
   if (hasSkill(p, 'swordPair') && p.equip.weapon && p.equip.weapon2) n++; // เตียวคับ
+  if (inPeng(p)) n++; // ซุนกวนเทพ's 🦅 peng
+  if (rage(p) >= 4) n++; // ลิโป้เทพ: สี่กรอสูร
   return n;
 }
 
@@ -124,6 +139,8 @@ export function targetsFor(players: Seated[], meId: string, kind: CardKind): str
       return targetable.filter((p) => reach(p) && !p.delayed.some((c) => kindOf(c) === 'confine')).map((p) => p.id);
     case 'alliance':
       return targetable.map((p) => p.id);
+    case 'fireRaid':
+      return targetable.filter((p) => p.handCount > 0).map((p) => p.id);
     case 'elixir':
       // yourself or anyone hurt, at any distance
       return players.filter((p) => p.alive && p.hp < p.maxHp).map((p) => p.id);
@@ -199,7 +216,7 @@ export function answersPrompt(
 
 // ---------------------------------------------------------------- active skills
 
-export type SkillTarget = 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | 'gearNear' | 'shuOther' | 'near2' | null;
+export type SkillTarget = 'unchained' | 'gearAny' | 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | 'gearNear' | 'shuOther' | 'near2' | null;
 
 export interface SkillSpec {
   key: string;
@@ -209,6 +226,10 @@ export interface SkillSpec {
   filter: CardFilter;
   zone: 'usable' | 'equipAll';
   target: SkillTarget;
+  /** The skill this action belongs to, when one skill has several actions. */
+  owner?: string;
+  /** Tokens it costs (all of them must be there). */
+  cost?: number;
 }
 
 const SPECS: SkillSpec[] = [
@@ -255,16 +276,48 @@ const SPECS: SkillSpec[] = [
   { key: 'sealPlan', label: 'ผนึกแผนศัตรู (ดูมือ ผนึก 1 ใบ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
   { key: 'secretLetter', label: 'จดหมายลับ (คว่ำการ์ด 1 ใบหน้าผู้เล่น)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'lecture', label: 'บรรยายคัมภีร์ (เปิดการ์ดให้ทุกคนเลือก)', count: 0, filter: 'any', zone: 'usable', target: null },
+  // ขุนพลเทพ
+  { key: 'jadeSwords', cost: 2, label: 'วงกระบี่มังกรหยก (ใช้กระบี่)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'sevenArmies', cost: 5, label: 'ทุ่มน้ำท่วมเจ็ดทัพ (ปราณ 5)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'gaopingCoup', cost: 7, label: 'รัฐประหารสุสานเกาผิง (ดารา 7)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'kunpengRise', cost: 3, label: 'คุนเผิงทะยานฟ้า (พายุ 3: แปลงเป็นร่างเผิง)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'southStorm', cost: 6, label: 'พายุใหญ่ทะเลใต้ (พายุ 6)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'chainShips', cost: 1, label: 'ร้อยโซ่เรือรบ (ขนหงส์ 1: ติดโซ่เพลิง)', count: 0, filter: 'any', zone: 'usable', target: 'unchained' },
+  { key: 'redCliffBurn', cost: 3, label: 'เผาทัพผาแดง (ขนหงส์ 3)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'hulaoGod', cost: 4, label: 'ศึกด่านหูเหลา (โทสะ 4 + การ์ดโจมตี: โจมตี 2 คน)', count: 1, filter: 'strike', zone: 'usable', target: 'strike' },
+  { key: 'twoTigers', cost: 4, label: 'ยุแยงสองพยัคฆ์ (หาง 4: เลือกขุนพลชายคนแรก)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
+  { key: 'nineTails', cost: 9, label: 'เก้าหางคืนร่าง (หาง 9)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
   { key: 'spadeHeal', label: 'ราชันไม่สิ้นชีพ (♠ 2 ใบ = ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'spade', zone: 'usable', target: null },
 ];
 
 export const skillSpec = (key: string) => SPECS.find((s) => s.key === key);
 
+/** Tokens a god can spend: เล่าปี่เทพ may also borrow กวนอูเทพ's qi (ใจเดียวกับพี่ใหญ่). */
+export function spendable(me: TablePlayer, players: TablePlayer[] = []): number {
+  let n = me.tokens ?? 0;
+  if (hasSkill(me, 'jadeSwords')) for (const g of players) if (g.alive && g.id !== me.id && hasSkill(g, 'oneHeart')) n += g.tokens ?? 0;
+  return n;
+}
+
 /** Active skills this player could use now in their play phase (ignores whether they own enough cards). */
-export function activeSkills(me: TablePlayer): SkillSpec[] {
+export function activeSkills(me: TablePlayer, players: TablePlayer[] = []): SkillSpec[] {
   return SPECS.filter((spec) => {
-    if (!hasSkill(me, spec.key as never)) return false;
+    if (!hasSkill(me, (spec.owner ?? spec.key) as never)) return false;
+    if (spec.cost && spendable(me, players) < spec.cost) return false;
     switch (spec.key) {
+      case 'jadeSwords':
+      case 'sevenArmies':
+      case 'southStorm':
+      case 'chainShips':
+        return true;
+      case 'redCliffBurn':
+        return players.some((p) => p.alive && p.fireChain);
+      case 'gaopingCoup':
+        return !me.gameUsed.includes('gaopingCoup');
+      case 'kunpengRise':
+        return inKun(me);
+      case 'hulaoGod':
+        return me.strikesUsed < strikeLimit(me);
       case 'drill':
         return !me.turnUsed.includes('drill') && me.strikesUsed < strikeLimit(me);
       case 'hefei':
@@ -336,6 +389,13 @@ export function skillTargets(players: Seated[], meId: string, spec: SkillSpec): 
       return others.filter((p) => p.handCount > 0 && inRange(players, me, p.id)).map((p) => p.id);
     case 'male':
       return others.filter((p) => !isFemale(p)).map((p) => p.id);
+    case 'unchained':
+      return others.filter((p) => !p.fireChain).map((p) => p.id);
+    case 'gearAny':
+      return players
+        .filter((p) => p.alive && (p.equip.weapon || p.equip.weapon2 || p.equip.armor || p.equip.horsePlus || p.equip.horseMinus))
+        .filter((p) => p.id === meId || !hasSkill(p, 'imperialVault'))
+        .map((p) => p.id);
     case 'strikeFar':
       return others.filter((p) => !(me.noStrikeFemale && isFemale(p))).map((p) => p.id);
     case 'tigerWolf':

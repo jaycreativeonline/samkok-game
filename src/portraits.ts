@@ -324,6 +324,9 @@ const ART_KEYS = [
   'yanyan', 'yuanshu', 'yuejin', 'yuji', 'zhanghe',
   'zhangjiao', 'zhangxiu', 'zhangzhao', 'zhenji', 'zhoufei',
   'zhoutai', 'zhugezhan', 'zhurong', 'zuoci',
+  // ขุนพลเทพ (and ซุนกวนเทพ's two forms)
+  'liubeigod', 'guanyugod', 'caocaogod', 'simayigod', 'sunquangod', 'sunquangod-kun', 'sunquangod-peng',
+  'zhouyugod', 'lubugod', 'diaochangod',
 ];
 /** Our own painted portraits (public/art/<key>.jpg, 3:4). */
 export const ART_PORTRAITS: Record<string, { src: string; pos: string }> = Object.fromEntries(

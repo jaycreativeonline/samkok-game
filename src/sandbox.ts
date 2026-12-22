@@ -12,7 +12,7 @@ const SAVE_KEY = 'samkok.sandbox';
 
 /** Card kinds grouped the way the guide lists them. */
 function cardGroups(): [string, string[]][] {
-  const keys = Object.keys(CARD_DEFS);
+  const keys = Object.keys(CARD_DEFS).filter((k) => !CARD_DEFS[k].hidden && k !== 'secretArmy');
   const by = (f: (k: string) => boolean) => keys.filter(f);
   const kind = (k: string) => CARD_DEFS[k].kind;
   const delayed = ['lightning', 'confine'];

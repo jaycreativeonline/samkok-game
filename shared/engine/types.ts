@@ -16,6 +16,9 @@ export type CardKind =
   | 'alliance'
   | 'lightning'
   | 'confine'
+  | 'fireRaid'
+  | 'chains'
+  | 'godStrip'
   | 'weapon'
   | 'armor'
   | 'horsePlus'
@@ -125,12 +128,21 @@ export interface Player {
   activeSword?: 'weapon' | 'weapon2';
   /** ม้าเท้ง's ม้ารับดาบแทน: damage is capped at 1 until his next turn. */
   horseCap?: boolean;
+  /** ⛓️ โซ่ตรวน (the card): fire or lightning damage spreads to everyone else chained. */
+  chained?: boolean;
+  /** 🔥⛓️ โซ่เพลิง (จิวยี่เทพ): fire damage spreads to everyone else chained. */
+  fireChain?: boolean;
+  /** ซุนกวนเทพ's form: 🐋 kun (defence) or 🦅 peng (attack). */
+  godForm?: 'kun' | 'peng';
 }
+
+/** The element of a damage (fire and lightning spread along chains). */
+export type Element = 'fire' | 'thunder';
 
 /** Where a damage came from. */
 export type Via = 'strike' | 'tactic' | 'loss' | 'skill';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'jadeSeal' | 'haunt';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'jadeSeal' | 'haunt' | 'southStorm';
 
 export interface EffectInfo {
   kind: CardKind;
@@ -138,6 +150,12 @@ export interface EffectInfo {
   tgt?: string;
   /** Lightning / confine being laid down: the only time they can be nullified. */
   place?: boolean;
+  /** The card used (โจโฉเทพ takes the card that hurt him). */
+  cardId?: number;
+  /** godStrip: which piece of gear. */
+  slot?: string;
+  /** โซ่ตรวน's second player. */
+  tgt2?: string;
 }
 
 /** Things the engine must resolve, processed as a stack (last in, first out). */
@@ -185,16 +203,20 @@ export type Task =
       cancelled?: boolean;
       /** Answered ahead of time, when everyone hit by a volley/barbarian was asked at once ([] = no card). */
       pre?: number[];
+      /** Fire / lightning strike. */
+      el?: Element;
+      /** The tactic card behind this (โจโฉเทพ takes it). */
+      card?: number;
     }
   /** duel: the loss of a duel (ไทสูจู้'s วีรชนกตัญญู). */
-  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean; tag?: string }
-  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean; tag?: string }
+  | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean; tag?: string; el?: Element; cards?: number[] }
+  | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean; tag?: string; el?: Element; cards?: number[] }
   /** noSave: เบ้งเฮ็ก without tokens can't be saved at all. */
   | { t: 'dying'; who: string; src: string | null; idx: number; stage: number; noSave?: boolean }
   /** A strike made once the current task underneath resolves (เตียวคับ's counter after parrying). */
-  | { t: 'later'; src: string; tgt: string; note: string }
+  | { t: 'later'; src: string; tgt: string; note: string; cards?: Card[]; need2?: boolean; el?: Element }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
-  | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number }
+  | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number; bait?: string; card?: number }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
   /** Volley / barbarian: everyone it hits is asked for their guard / strike at the same time; the answers are used in turn order. */
   | { t: 'aoeAsk'; kind: 'volley' | 'barbarian'; src: string; targets: string[]; answers: Record<string, number[]>; waiting?: string[]; ask?: number }
@@ -202,7 +224,7 @@ export type Task =
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
   | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
   /** about: who the judgment is aimed at (เตียวก๊ก's ไท่ผิงเต้า). */
-  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string }
+  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string; by?: string; fated?: boolean }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { t: 'choice'; key: string; who: string; data: any };
 
