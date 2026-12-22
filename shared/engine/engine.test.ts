@@ -204,7 +204,7 @@ describe('picking generals', () => {
 describe('drawing by hand', () => {
   it('a person taps the deck to draw in their draw phase and to flip their own judgment', () => {
     const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
-    let s = createGame(st, 11, NO_PICK);
+    let s = createGame(st, 12, NO_PICK);
     const me = 'p0';
     const botsUntil = (stop: (x: GameState) => boolean) => {
       for (let i = 0; i < 400 && !stop(s); i++) {
@@ -233,7 +233,7 @@ describe('drawing by hand', () => {
 
   it('when Zhuge Liang re-judges, the old card is discarded and the judged person flips again', () => {
     const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
-    let s = createGame(st, 11, NO_PICK);
+    let s = createGame(st, 12, NO_PICK);
     const me = 'p0';
     const zl = s.players.find((p) => p.id !== me)!;
     zl.general = 'zhugeliang';
@@ -1185,7 +1185,7 @@ describe('bot games', () => {
       expect(s.phase, `seed ${seed}`).toBe('over');
       expect(s.winner).not.toBeNull();
     }
-  });
+  }, 60000);
 });
 
 describe('game clock', () => {

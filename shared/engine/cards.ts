@@ -62,12 +62,12 @@ export const CARD_DEFS: Record<string, CardDef> = {
 
 /** How many copies of each card are in the deck. */
 export const DECK_LIST: [string, number][] = [
-  ['strike', 18],
-  ['fireStrike', 4],
-  ['thunderStrike', 2],
-  ['guard', 14],
-  ['elixir', 8],
-  ['poison', 4],
+  ['strike', 30],
+  ['fireStrike', 6],
+  ['thunderStrike', 4],
+  ['guard', 24],
+  ['elixir', 12],
+  ['poison', 6],
   ['sabotage', 4],
   ['raid', 4],
   ['duel', 4],
