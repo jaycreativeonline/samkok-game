@@ -427,6 +427,7 @@ export const VIDEO_GENERALS: Record<string, { idle?: string; attack?: string }> 
   zhouyugod: godClips('zhouyugod'),
   lubugod: godClips('lubugod'),
   diaochangod: godClips('diaochangod'),
+  zhaoyungod: godClips('zhaoyungod'),
   caocao: clips('caocao'),
   ganning: clips('ganning'),
   guanyu: clips('guanyu'),
