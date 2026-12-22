@@ -11,7 +11,7 @@
 2. คัดลอก prompt ทั้งกล่องไปวาง
 3. ถ้าเลือกสัดส่วนได้ ให้เลือกแนวตั้ง 9:16 (ระบบจะตัดให้พอดีกรอบเอง)
 4. ดาวน์โหลดเป็นไฟล์ **.mp4**
-5. ตั้งชื่อตามที่ระบุ แล้ว push ไว้ที่ `public/art/video/`
+5. ตั้งชื่อตามที่ระบุ แล้ว push ไว้ที่ `public/art/video-gods/`
 
 **ถ้าผลไม่ตรง สั่งแก้ต่อได้:**
 - ขยับมากไป หรือหน้าเปลี่ยน: `Make the movement much more subtle and keep the face exactly the same.`
@@ -239,4 +239,26 @@ A 3-second epic transformation of the same god, from the first image to the last
 The winged god dives from the stormy sky straight into the sea in a huge splash; his wings fold and melt into water, the feathers turn back into teal scales, the storm eagle above crashes into the waves and surfaces as a giant whale beneath him, and he lands astride its back, raising his left hand as a teal whirl of water forms, ending exactly as the last image.
 Keep his face, beard, horned crown, armor and golden sword the same throughout. A great wall of water at the moment of change.
 No text, no subtitles, no logos, no new people.
+```
+
+## 9. เตียวหยุนเทพ (Zhao Yun, God) · จ๊ก → `zhaoyungod.jpg`
+
+**ท่ายืน → `zhaoyungod-idle.mp4`**
+```
+Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
+Keep the character, pose, face, armor, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
+He holds the low lunging pose, breathing slowly; his very long white hair and torn white cape stream in an icy wind, and his white dragon tail sways slowly behind him. Pale blue light pulses along the dragon carved on his long white spear and glows softly between the dragon scales on his neck and arms. The white-blue spirit dragon behind him breathes and coils, its eyes glowing. Cold mist rolls low over the ground and ice-white particles drift upward.
+The character keeps the same pose and does not walk or speak. The face stays steady and calm, with at most one slow blink.
+The last frame must match the first frame so the video loops seamlessly.
+No text, no subtitles, no logos, no new objects, no new people, no new creatures.
+```
+
+**ท่าไม้ตาย → `zhaoyungod-attack.mp4`**
+```
+Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary warrior.
+Keep the character, face, horns, tail, armor, spear, the spirit dragon, colors and art style exactly the same as the image. He keeps exactly two arms and one spear.
+He whips the long white spear around in one lightning-fast full spin that leaves a ring of white-blue light, then explodes forward and thrusts it straight at the viewer. The white spirit dragon roars and rushes along the spear, bursting out of the blade with its jaws wide open. A blast of ice-white energy tears across the ground, mist and frozen shards exploding outward.
+The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
+End on the character in a strong finishing pose, spear extended, with the energy slowly fading.
+No text, no subtitles, no logos, no new people, no new creatures.
 ```
