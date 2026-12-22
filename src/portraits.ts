@@ -35,6 +35,7 @@ const LOOKS: Record<string, Look> = {
   zhangfei: { bg: SHU, skin: '#6b4a37', hair: '#0d0a08', beard: 'spiky', hat: 'band', hatColor: '#1b1b1b', hatAccent: '#b83a2c', brows: 'fierce', armor: '#3a3a3a', armorAccent: '#8a6a2e', extra: 'none' },
   zhugeliang: { bg: SHU, skin: '#f4d8b6', hair: '#1d1712', beard: 'thin', hat: 'scholar', hatColor: '#2b3a4a', hatAccent: '#e9e2cf', brows: 'calm', armor: '#efe8d6', armorAccent: '#3b5b7a', extra: 'fan' },
   zhaoyun: { bg: SHU, skin: '#f3d2ae', hair: '#1d1712', beard: 'none', hat: 'helmet', hatColor: '#c9ced6', hatAccent: '#b83a2c', brows: 'calm', armor: '#c9ced6', armorAccent: '#2f6a3a', extra: 'none' },
+  zhaoyun2: { bg: SHU, skin: '#f3d2ae', hair: '#1d1712', beard: 'none', hat: 'band', hatColor: '#c9ced6', hatAccent: '#b83a2c', brows: 'fierce', armor: '#c9ced6', armorAccent: '#2f6a3a', extra: 'none' },
   caocao: { bg: WEI, skin: '#ecc79c', hair: '#15110d', beard: 'goatee', hat: 'official', hatColor: '#141414', hatAccent: '#c9a13b', brows: 'fierce', armor: '#2a3f6b', armorAccent: '#c9a13b', extra: 'none' },
   sunquan: { bg: WU, skin: '#efc9a0', hair: '#3a1f3f', beard: 'full', beardColor: '#6b2e78', hat: 'wuCrown', hatColor: '#d9b44a', hatAccent: '#a3322a', brows: 'calm', armor: '#a3322a', armorAccent: '#d9b44a', extra: 'none' },
   lubu: { bg: QUN, skin: '#e9c296', hair: '#120d0a', beard: 'none', hat: 'feathers', hatColor: '#d9b44a', hatAccent: '#b83a2c', brows: 'fierce', armor: '#5a2a24', armorAccent: '#d9b44a', extra: 'none' },

@@ -227,3 +227,14 @@ Style: highly detailed digital painting, dramatic cinematic lighting with strong
 Half-body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
 No animals or creatures of any kind (no dragons, tigers, bears, horses, birds). Only the warrior, magical effects and the battlefield. No text, no letters, no logos, no frame, no border, no watermark.
 ```
+
+## เตียวหยุน (Zhao Yun · จ๊ก) → `zhaoyun2.jpg`
+
+```
+Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy.
+Subject: a fearless young warrior who refuses to die, bareheaded with long black hair whipping in the wind, battered silver armor cracked and glowing from within with emerald light, torn white cape, a thin cut on his cheek, eyes burning with calm defiance. He lunges forward mid-charge, body twisted low, thrusting a long silver spear toward the viewer; the spear leaves a sweeping arc split in two colors, crimson light on one side and black smoke on the other.
+Background: a ruined fantasy battlefield at night, broken banners and shattered spears all around, embers rising, four faint glowing spirit-spears circling behind him.
+Style: highly detailed digital painting, dramatic cinematic lighting with strong rim light, rich saturated colors with emerald glowing magical effects and crimson accents, dynamic low-angle action composition.
+Three-quarter body portrait, centered, head in the upper third, a little space above the head. Vertical portrait image, aspect ratio 3:4.
+No animals or creatures of any kind. Only the warrior, magical effects and the battlefield. No text, no letters, no logos, no frame, no border, no watermark.
+```

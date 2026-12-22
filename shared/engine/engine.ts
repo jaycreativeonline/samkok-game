@@ -517,6 +517,27 @@ function noteUse(s: GameState, p: Player, c: Card) {
   p.lastSuit = c.suit;
 }
 
+/** เตียวหยุน's แดงทลาย ดำฟื้น: any card he uses, in anyone's turn. Red is asked before the card takes effect. */
+function redBlack(s: GameState, p: Player, c: Card) {
+  if (!p.alive || !hasSkill(p, 'redBlack')) return;
+  if (isRed(c)) choice(s, 'spearStrip', p.id);
+  else if (p.hp < p.maxHp) {
+    heal(s, p, 1);
+    log(s, `⭐ ${who(p)} แดงทลาย ดำฟื้น: ใช้การ์ดสีดำ ฟื้นพลังชีวิต 1 หน่วย (→ ${p.hp})`);
+  }
+}
+
+/** The heal of a used elixir on someone who isn't dying (a card, or เตียวหยุน's ♥). */
+function drinkElixir(s: GameState, me: Player, to: Player, how: string) {
+  heal(s, to, 1);
+  log(s, to === me ? `🍑 ${who(me)} ใช้${how} ฟื้นพลังชีวิต (→ ${me.hp})` : `🍑 ${who(me)} ใช้${how}รักษา ${who(to)} ฟื้นพลังชีวิต (→ ${to.hp})`);
+  if (to !== me && (hasSkill(me, 'enemyFriend') || hasSkill(to, 'enemyFriend'))) {
+    draw(s, me, 1);
+    draw(s, to, 1);
+    log(s, `🤝 มิตรในศัตรู: ${who(me)} กับ ${who(to)} จั่วคนละ 1 ใบ`);
+  }
+}
+
 function giveCard(from: Player, to: Player, cardId: number): Card {
   const c = removeCard(from, cardId);
   to.hand.push(c);
@@ -1788,7 +1809,11 @@ function stepAfterDamage(s: GameState, task: Extract<Task, { t: 'afterDamage' }>
 
 function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
   const p = getPlayer(s, task.who);
-  if (!p.alive || p.hp > 0) return pop(s);
+  if (!p.alive || p.hp > 0) {
+    pop(s);
+    if (p.alive && task.stage > 0 && hasSkill(p, 'nearDeath')) drawLog(s, p, 1, 'เฉียดตายไม่หวั่น (รอดจากความตาย):');
+    return;
+  }
   if (task.noSave) {
     // เบ้งเฮ็ก without a token: nothing else can bring him back
     pop(s);
@@ -1799,6 +1824,16 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
     case 0:
       task.stage++;
       log(s, `⚠ ${who(p)} ใกล้ตาย!`);
+      if (hasSkill(p, 'nearDeath')) {
+        const had = p.hand.length;
+        drawLog(s, p, 1, 'เฉียดตายไม่หวั่น:');
+        const got = p.hand[had];
+        if (got && isRed(got)) {
+          p.hp++;
+          fx(s, { kind: 'heal', to: p.id, label: '+1' });
+          log(s, `🔵 ${who(p)} จั่วได้ ${cardLabel(got)} สีแดง ฟื้นพลังชีวิต 1 หน่วย (→ ${p.hp})`);
+        }
+      }
       if (hasSkill(p, 'undying') && !used(p.gameUsed, 'undying')) {
         p.gameUsed.push('undying');
         p.hp = 2;
@@ -3092,6 +3127,19 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (!to.alive || !usable(p).length) return null;
       return { ...base, kind: 'cards', zone: 'usable', filter: 'any', count: 1, reason: `ยุแยงสองพยัคฆ์: คุณชนะ — เลือกการ์ด 1 ใบมอบให้ ${who(to)}` };
     }
+    case 'spearStrip': {
+      const opts = s.players.filter((x) => x.alive && x.id !== p.id && x.hand.length).map((x) => ({ id: x.id, label: `${who(x)} (${x.hand.length} ใบ)` }));
+      if (!opts.length) return null;
+      return { ...base, kind: 'choose', reason: 'แดงทลาย: ทิ้งการ์ดในมือของใคร 1 ใบ?', options: [...opts, { id: 'no', label: 'ไม่ใช้' }] };
+    }
+    case 'spearPick':
+      return {
+        ...base,
+        kind: 'choose',
+        backs: true,
+        reason: `แดงทลาย: เลือกการ์ดของ ${who(getPlayer(s, d.tgt))} ที่จะทิ้ง 1 ใบ`,
+        options: d.order.map((_: number, i: number) => ({ id: `back:${i}`, label: `ใบที่ ${i + 1}` })),
+      };
     case 'tyrantUndying': {
       if (p.hp > 0 || tok(p) < 6) return null;
       return { ...base, kind: 'choose', reason: 'ทรราชไม่มีวันตาย: ทิ้งตรา 6 อัน กลับมามีพลังชีวิต 1 หน่วย ทำดาเมจคนที่ทำให้คุณใกล้ตาย 1 หน่วย แล้วจั่ว 2 ใบ?', options: yesNo('ทิ้งตรา 6 อัน') };
@@ -4063,6 +4111,21 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       fx(s, { kind: 'move', from: me.id, to: to.id, label: 'ยุแยงสองพยัคฆ์' });
       return;
     }
+    case 'spearStrip': {
+      if (!opt || opt === 'no') return;
+      // shuffled, so a card's place says nothing about when it was drawn
+      choice(s, 'spearPick', me.id, { tgt: opt, order: shuffle(s, getPlayer(s, opt).hand.map((c) => c.id)) });
+      return;
+    }
+    case 'spearPick': {
+      const t = getPlayer(s, d.tgt);
+      const c = removeCard(t, d.order[Number(opt!.slice(5))]);
+      s.discard.push(c);
+      adjustHeat(s, me, t);
+      log(s, `⭐ ${who(me)} แดงทลาย: ทิ้ง ${cardLabel(c)} ของ ${who(t)}`);
+      afterLoss(s, t, me, { hand: true, cards: [c] });
+      return;
+    }
     case 'tyrantUndying': {
       if (opt !== 'yes' || me.hp > 0) return;
       spendTok(s, me, 6, 'ทรราชไม่มีวันตาย');
@@ -4202,7 +4265,9 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
     log(s, `${who(me)} จบช่วงเล่นการ์ด`);
     s.stack.push({ t: 'turnEnd', stage: 0 });
   } else if (action.type === 'play') {
+    const used = findUsable(me, action.cardId);
     play(s, me, action.cardId, action.target);
+    redBlack(s, me, used);
   } else if (action.type === 'skill') {
     useSkill(s, me, action.key, action.cardIds ?? [], action.target);
   } else {
@@ -4268,6 +4333,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       task.waiting = undefined; // a new round: everyone (but this player) is asked again
       log(s, `🚫 ${who(me)} ใช้ยับยั้ง${task.cancelled ? '' : ' (ยกเลิกการยับยั้ง)'} — ${task.label}`);
       afterTacticUsed(s, me, 'nullify');
+      redBlack(s, me, card);
     } else {
       task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
     }
@@ -4289,14 +4355,16 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
         dying.hp = 1;
         fx(s, { kind: 'heal', to: dying.id, label: '1' });
         log(s, `☠ ${who(me)} ใช้ยาพิษฝืนลมหายใจ พลังชีวิตกลับมาเป็น 1 หน่วย`);
+        redBlack(s, me, card);
         return;
       }
       dying.hp += 1;
       fx(s, { kind: 'heal', from: me.id, to: dying.id, label: '+1' });
       if (dying.role === 'ruler' && me.id !== dying.id) s.heat[me.id] -= 2;
-      const adou = kindOf(card) !== 'elixir' && !(hasSkill(me, 'fiveBeasts') && isRed(card)) && hasSkill(me, 'protectADou') && card.suit === 'heart';
+      const spear = kindOf(card) !== 'elixir' && hasSkill(me, 'fourSpears');
+      const adou = kindOf(card) !== 'elixir' && !spear && !(hasSkill(me, 'fiveBeasts') && isRed(card)) && hasSkill(me, 'protectADou') && card.suit === 'heart';
       if (adou) me.roundUsed.push('protectADou');
-      const how = kindOf(card) === 'elixir' ? 'ยาวิเศษ' : adou ? `ปกป้องอาเต๊า (${cardLabel(card)})` : `ตำรับห้าสัตว์ (${CARD_DEFS[card.def].name} ${SUIT_SYMBOL[card.suit]})`;
+      const how = kindOf(card) === 'elixir' ? 'ยาวิเศษ' : spear ? `สี่วิถีทวนเงิน (${cardLabel(card)})` : adou ? `ปกป้องอาเต๊า (${cardLabel(card)})` : `ตำรับห้าสัตว์ (${CARD_DEFS[card.def].name} ${SUIT_SYMBOL[card.suit]})`;
       log(s, `🍑 ${who(me)} ใช้${how}ช่วย ${who(dying)} (พลังชีวิต ${dying.hp} หน่วย)`);
       if (me.id !== dying.id) {
         if (kindOf(card) === 'elixir' && (hasSkill(me, 'enemyFriend') || hasSkill(dying, 'enemyFriend'))) {
@@ -4306,6 +4374,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
         }
         if (hasSkill(dying, 'jiangdongTiger') && kingdomOf(me) === 'wu') drawLog(s, me, 1, 'พยัคฆ์กังตั๋ง:');
       }
+      redBlack(s, me, card);
     } else {
       task.idx++;
     }
@@ -4324,6 +4393,8 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
         log(s, `🌉 ${who(me)} สะพานต้นหลิว: ใช้ ${cardLabel(card)} แทนตั้งรับ`);
       } else if (prompt.guardAlso === 'club' && kindOf(card) !== 'guard') {
         log(s, `🌊 ${who(me)} ระบำริมน้ำ: ใช้ ${cardLabel(card)} แทนตั้งรับ`);
+      } else if (hasSkill(me, 'fourSpears') && kindOf(card) !== task.need && card.def !== 'secretArmy') {
+        log(s, `🟡 ${who(me)} สี่วิถีทวนเงิน: ใช้ ${cardLabel(card)} แทน${task.need === 'guard' ? 'ตั้งรับ' : 'โจมตีไฟ'}`);
       } else {
         log(s, `${who(me)} ใช้${CARD_DEFS[card.def].name}${helper ? ` แทน ${who(getPlayer(s, task.who))} (ทัพเรือคุ้มกัน)` : ''}`);
       }
@@ -4332,6 +4403,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       task.used = [...(task.used ?? []), ...cards.filter((c) => kindOf(c) === 'guard').map((c) => c.id)];
       task.left = (task.left ?? 1) - 1;
       if (task.left <= 0) task.blocked = true;
+      if (!alt) redBlack(s, me, card);
     } else if (helper) {
       task.helperIdx = (task.helperIdx ?? 0) + 1;
     } else {
@@ -4345,6 +4417,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       discardFrom(s, me, card.id);
       log(s, `${who(me)} ทิ้งการ์ดโจมตีสู้ต่อ`);
       task.turnOf = task.turnOf === task.src ? task.tgt : task.src;
+      redBlack(s, me, card);
     } else {
       pop(s);
       const other = me.id === task.src ? task.tgt : task.src;
@@ -4404,17 +4477,9 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
       s.stack.push({ t: 'strikeEnd', who: me.id });
       launchStrike(s, me, target!, [card], { quota: true });
       return;
-    case 'elixir': {
-      const to = target ?? me;
-      heal(s, to, 1);
-      log(s, to === me ? `🍑 ${who(me)} ใช้ยาวิเศษ ฟื้นพลังชีวิต (→ ${me.hp})` : `🍑 ${who(me)} ใช้ยาวิเศษรักษา ${who(to)} ฟื้นพลังชีวิต (→ ${to.hp})`);
-      if (to !== me && (hasSkill(me, 'enemyFriend') || hasSkill(to, 'enemyFriend'))) {
-        draw(s, me, 1);
-        draw(s, to, 1);
-        log(s, `🤝 มิตรในศัตรู: ${who(me)} กับ ${who(to)} จั่วคนละ 1 ใบ`);
-      }
+    case 'elixir':
+      drinkElixir(s, me, target ?? me, 'ยาวิเศษ');
       return;
-    }
     case 'poison':
       me.poisoned = true;
       me.poisonUsed = true;
@@ -4544,6 +4609,17 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       s.discard.push(c);
       return;
     }
+    case 'spearElixir':
+      discardFrom(s, me, cards[0].id);
+      drinkElixir(s, me, target!, `สี่วิถีทวนเงิน (${cardLabel(cards[0])} แทนยาวิเศษ)`);
+      redBlack(s, me, cards[0]);
+      return;
+    case 'spearFire':
+      discardFrom(s, me, cards[0].id);
+      s.stack.push({ t: 'strikeEnd', who: me.id });
+      launchStrike(s, me, target!, cards, { quota: true, note: sname, el: 'fire' });
+      redBlack(s, me, cards[0]);
+      return;
     case 'fiveBeasts': {
       discardFrom(s, me, cards[0].id);
       heal(s, me, 1);

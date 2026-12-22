@@ -846,7 +846,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const inRange = dist !== null && dist <= attackRange(me);
   const role = p.id === me.id ? v.myRole : p.role;
   // on your own box, a skill you can use right now is a button too (not only in the bar above)
-  const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me, v.players).map((s) => s.key) : [];
+  const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me, v.players) : [];
   return `
     <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${g.god ? 'god' : ''} ${p.chained ? 'chained' : ''} ${p.fireChain ? 'fire-chained' : ''} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
@@ -861,11 +861,16 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       </div>
       <div class="p-general" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${esc(g.name)} <small>ⓘ</small></div>
       <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
-        .map((s) =>
-          usable.includes(s.key)
-            ? `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(s.key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}<b>ใช้</b></button>`
-            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`,
-        )
+        .map((s) => {
+          const useBtn = (key: string, label: string) =>
+            `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(label)}<b>ใช้</b></button>`;
+          if (usable.some((u) => u.key === s.key)) return useBtn(s.key, s.name);
+          // one skill with several uses (เตียวหยุน's ♥ / ♦): a button for each, named by what is in its brackets
+          const ways = usable.filter((u) => u.owner === s.key);
+          return ways.length
+            ? ways.map((u) => useBtn(u.key, u.label.match(/\((.*)\)/)?.[1] ?? u.label)).join('')
+            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`;
+        })
         .join('')}</div>
       <div class="p-hp">${hearts(p)}</div>
       <div class="p-meta">
@@ -1074,7 +1079,7 @@ function statusHtml(
       return `<div class="ask ${askFresh ? 'fresh' : ''}">
         <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
         <div class="choices">${(myPrompt.options ?? [])
-          .map((o) => `<button class="btn" data-act="choose" data-id="${esc(o.id)}">${esc(o.label)}</button>`)
+          .map((o) => `<button class="btn ${myPrompt.backs ? 'pick-back' : ''}" data-act="choose" data-id="${esc(o.id)}"${myPrompt.backs ? ` aria-label="${esc(o.label)}"` : ''}>${myPrompt.backs ? '' : esc(o.label)}</button>`)
           .join('')}</div>
       </div>`;
     }

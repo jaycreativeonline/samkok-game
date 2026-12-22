@@ -2482,3 +2482,168 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(0);
   });
 });
+
+// ------------------------------------------------------------------ เตียวหยุน (Zhao Yun)
+describe('เตียวหยุน', () => {
+  const yun = (...rest: string[]) => table(['zhaoyun2', ...(rest.length ? rest : ['caocao', 'zhangliao', 'guojia'])]);
+  const foe = () => table(['caocao', 'zhaoyun2', 'zhangliao', 'guojia']);
+
+  it('เฉียดตายไม่หวั่น: a red draw saves him, then surviving draws another', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    const red = card('strike', 'heart');
+    const next = card('strike', 'spade');
+    stack(s, next, red);
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 1).hand.map((c) => c.id)).toEqual([red.id, next.id]);
+  });
+
+  it('เฉียดตายไม่หวั่น: a black draw does not heal, but the card can be used to live', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    stack(s, card('strike', 'spade'));
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).alive).toBe(false);
+
+    s = foe();
+    me(s, 1).hp = 1;
+    const heart = card('strike', 'heart');
+    me(s, 1).hand = [heart];
+    stack(s, card('guard', 'spade'), card('strike', 'spade'));
+    s = drive(strike(s, 0, 1), any(give('p1', [heart.id], 'elixir')));
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 1).hand).toHaveLength(2);
+  });
+
+  it('เฉียดตายไม่หวั่น: one red card is not enough at -1', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    P(s, 0).bonusDmg = 1;
+    stack(s, card('strike', 'heart'));
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).alive).toBe(false);
+  });
+
+  it('เฉียดตายไม่หวั่น: holds 2 more cards than his life', () => {
+    const s = yun();
+    expect(handLimit(me(s, 0), s.players)).toBe(4);
+    me(s, 0).hp = 1;
+    expect(handLimit(me(s, 0), s.players)).toBe(3);
+  });
+
+  it('สี่วิถีทวนเงิน: ♦ is a fire strike that uses the quota', () => {
+    let s = yun();
+    const a = card('guard', 'diamond');
+    const b = card('guard', 'diamond');
+    me(s, 0).hand = [a, b];
+    s = useSkill(s, 0, 'spearFire', [a.id], 1);
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(GENERALS.caocao.hp - 1);
+    expect(s.log.some((l) => JSON.stringify(l).includes('(ไฟ)'))).toBe(true);
+    expect(me(s, 0).strikesUsed).toBe(1);
+    expect(() => useSkill(s, 0, 'spearFire', [b.id], 1)).toThrow();
+  });
+
+  it('สี่วิถีทวนเงิน: ♥ is an elixir for himself or someone else; other suits are refused', () => {
+    let s = yun();
+    me(s, 0).hp = 1;
+    me(s, 1).hp = 2;
+    const [a, b, c] = [card('strike', 'heart'), card('guard', 'heart'), card('guard', 'diamond')];
+    me(s, 0).hand = [a, b, c];
+    expect(() => useSkill(s, 0, 'spearElixir', [c.id], 0)).toThrow();
+    s = drive(useSkill(s, 0, 'spearElixir', [a.id], 0));
+    expect(me(s, 0).hp).toBe(2);
+    s = drive(useSkill(s, 0, 'spearElixir', [b.id], 1));
+    expect(me(s, 1).hp).toBe(3);
+  });
+
+  it('สี่วิถีทวนเงิน + ดำฟื้น: ♣ guards, and the black card heals 1', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    const club = card('strike', 'club');
+    me(s, 1).hand = [club];
+    s = drive(strike(s, 0, 1), any(give('p1', [club.id], 'guard')));
+    expect(me(s, 1).hp).toBe(2);
+    expect(me(s, 1).hand).toHaveLength(0);
+  });
+
+  it('สี่วิถีทวนเงิน: ♠ is not a guard', () => {
+    let s = foe();
+    const spade = card('strike', 'spade');
+    me(s, 1).hand = [spade];
+    s = strike(s, 0, 1);
+    expect(s.prompt?.kind).toBe('guard');
+    expect(() => applyAction(s, 'p1', { type: 'respond', cardIds: [spade.id] })).toThrow();
+  });
+
+  it('สี่วิถีทวนเงิน + ดำฟื้น: ♠ nullifies a tactic, and heals 1', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    const spade = card('guard', 'spade');
+    const keep = card('strike', 'heart');
+    me(s, 1).hand = [spade, keep];
+    const raid = card('raid', 'spade');
+    me(s, 0).hand = [raid];
+    s = applyAction(s, 'p0', { type: 'play', cardId: raid.id, target: 'p1' });
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [spade.id], ask: s.prompt?.ask });
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(2);
+    expect(me(s, 1).hand.map((c) => c.id)).toEqual([keep.id]);
+  });
+
+  it('สี่วิถีทวนเงิน: ♦ answers a duel as a strike', () => {
+    let s = foe();
+    const dia = card('guard', 'diamond');
+    me(s, 1).hand = [dia];
+    const duel = card('duel', 'spade');
+    me(s, 0).hand = [duel];
+    s = applyAction(s, 'p0', { type: 'play', cardId: duel.id, target: 'p1' });
+    s = drive(s, any(give('p1', [dia.id], 'strike')));
+    expect(me(s, 1).hp).toBe(2);
+    expect(me(s, 0).hp).toBe(GENERALS.caocao.hp - 1);
+  });
+
+  it('แดงทลาย: picks anyone, then a face-down card; the backs say nothing about the cards', () => {
+    let s = yun();
+    const mine = card('strike', 'heart');
+    const theirs = [card('guard', 'spade'), card('elixir', 'heart'), card('raid', 'club')];
+    me(s, 0).hand = [mine];
+    me(s, 2).hand = theirs;
+    s = strike(s, 0, 1, mine);
+    // asked before the target answers the strike, and only about people who hold cards
+    expect(s.prompt?.options?.map((o) => o.id)).toEqual(['p2', 'no']);
+    s = applyAction(s, 'p0', { type: 'choose', id: 'p2' });
+    expect(s.prompt?.backs).toBe(true);
+    expect(s.prompt?.options).toHaveLength(3);
+    for (const c of theirs) expect(JSON.stringify(playerView(s, 'p0'))).not.toContain(`"id":${c.id},`);
+    s = applyAction(s, 'p0', { type: 'choose', id: 'back:1' });
+    expect(me(s, 2).hand).toHaveLength(2);
+    expect(s.prompt).toMatchObject({ player: 'p1', kind: 'guard' });
+  });
+
+  it('แดงทลาย: may be declined, and works outside his turn', () => {
+    let s = foe();
+    me(s, 1).hp = 1;
+    const g = card('guard', 'heart');
+    me(s, 1).hand = [g];
+    me(s, 0).hand = [card('guard'), card('guard')];
+    s = drive(strike(s, 0, 1), any(give('p1', [g.id], 'guard'), choose('p1', 'p0', 'แดงทลาย')));
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 0).hand).toHaveLength(1);
+  });
+
+  it('ดำฟื้น: a black card in his own turn heals 1, gear included, never past full', () => {
+    let s = yun();
+    me(s, 0).hp = 1;
+    const sword = card('ironSword', 'spade');
+    const horse = card('swiftHorse', 'club');
+    me(s, 0).hand = [sword, horse];
+    s = drive(applyAction(s, 'p0', { type: 'play', cardId: sword.id }));
+    expect(me(s, 0).hp).toBe(2);
+    s = drive(applyAction(s, 'p0', { type: 'play', cardId: horse.id }));
+    expect(me(s, 0).hp).toBe(2);
+  });
+});

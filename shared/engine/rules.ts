@@ -111,6 +111,7 @@ export function strikeLimit(p: TablePlayer): number {
 export function handLimit(p: TablePlayer, players: TablePlayer[] = []): number {
   let n = p.hp;
   if (hasSkill(p, 'weiDynasty')) n += 2;
+  if (hasSkill(p, 'nearDeath')) n += 2;
   void players;
   return Math.max(0, n);
 }
@@ -189,6 +190,9 @@ export function cannotPlayReason(me: TablePlayer, card: Card): string | null {
   }
 }
 
+/** เตียวหยุน's สี่วิถีทวนเงิน: which suit stands in for which card. */
+const SPEAR_SUIT: Record<string, Card['suit']> = { elixir: 'heart', strike: 'diamond', guard: 'club', nullify: 'spade' };
+
 /** Can this card answer the prompt? (guard / strike / elixir / nullify prompts) */
 export function answersPrompt(
   me: { id: string; general: string; roundUsed?: string[]; sealed?: { card: number } },
@@ -205,6 +209,7 @@ export function answersPrompt(
   // บู๊ขิวเขียม's ทัพลับ stands in for a strike or a guard
   if (card.def === 'secretArmy' && (kind === 'guard' || kind === 'strike')) return true;
   if (k === kind) return true;
+  if (hasSkill(me, 'fourSpears') && SPEAR_SUIT[kind] === card.suit) return true;
   if (kind === 'guard' && guardAlso === 'red' && isRed(card)) return true;
   if (kind === 'guard' && guardAlso === 'club' && card.suit === 'club') return true;
   if (kind === 'elixir') {
@@ -240,6 +245,8 @@ const SPECS: SkillSpec[] = [
   { key: 'redCliff', label: 'ไฟผาแดง (♦ = เผาเสบียง)', count: 1, filter: 'diamond', zone: 'usable', target: 'sabotage' },
   { key: 'raid100', label: 'ร้อยม้าบุกค่าย (โจมตี = ปล้นค่าย)', count: 1, filter: 'strike', zone: 'usable', target: 'raid' },
   { key: 'fiveBeasts', label: 'ตำรับห้าสัตว์ (สีแดง = ยาวิเศษ)', count: 1, filter: 'red', zone: 'usable', target: null },
+  { key: 'spearElixir', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♥ = ยาวิเศษ)', count: 1, filter: 'heart', zone: 'usable', target: 'hurt' },
+  { key: 'spearFire', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♦ = โจมตีไฟ)', count: 1, filter: 'diamond', zone: 'usable', target: 'strike' },
   { key: 'invest', label: 'ลงทุนคน (มอบการ์ด 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'palaceSpy', label: 'สายลับในวัง', count: 0, filter: 'any', zone: 'usable', target: 'spy' },
   { key: 'gift', label: 'ของกำนัลแด่นารี', count: 1, filter: 'any', zone: 'usable', target: 'female' },
@@ -326,6 +333,10 @@ export function activeSkills(me: TablePlayer, players: TablePlayer[] = []): Skil
         return me.strikesUsed < strikeLimit(me);
       case 'fiveBeasts':
         return me.hp < me.maxHp;
+      case 'spearElixir':
+        return players.some((p) => p.alive && p.hp < p.maxHp);
+      case 'spearFire':
+        return me.strikesUsed < strikeLimit(me);
       case 'burnCamps':
         return !me.gameUsed.includes('burnCamps');
       case 'bloodSweep':

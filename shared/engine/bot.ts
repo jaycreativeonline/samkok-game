@@ -94,6 +94,7 @@ const PICK_ORDER = [
 ];
 /** Expansion generals slot in at these ranks (lower = picked sooner). */
 const PICK_RANK: Record<string, number> = {
+  zhaoyun2: 1,
   zhoutai: 2,
   huaxiong: 3,
   machao: 4,
@@ -294,6 +295,13 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const f = [...players].sort((a, b) => attitude(s, me, a) - attitude(s, me, b))[0];
       return f && !isEnemy(s, me, f) ? f.id : 'no';
     }
+    case 'spearStrip': {
+      // whoever is closest to an empty hand among the enemies
+      const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hand.length - b.hand.length)[0];
+      return t?.id ?? 'no';
+    }
+    case 'spearPick':
+      return opts[0].id;
     case 'cottage':
       return 'skill';
     case 'bloodSword': {
@@ -646,6 +654,11 @@ function playTurn(s: GameState, me: Player): Action {
     const red = cheapest(me, usable(me).filter((c) => isRed(c) && kindOf(c) !== 'elixir' && cardValue(me, c) < 8))[0];
     if (red) return { type: 'skill', key: 'fiveBeasts', cardIds: [red.id] };
   }
+  const spearElixir = skill('spearElixir');
+  if (spearElixir && me.hp < me.maxHp) {
+    const heart = cheapest(me, usable(me).filter((c) => c.suit === 'heart' && kindOf(c) !== 'elixir'))[0];
+    if (heart) return { type: 'skill', key: 'spearElixir', cardIds: [heart.id], target: me.id };
+  }
   if (skill('spadeHeal') && me.hp < me.maxHp - 1) {
     const spades = cheapest(me, usable(me).filter((c) => c.suit === 'spade' && kindOf(c) !== 'elixir' && cardValue(me, c) < 8)).slice(0, 2);
     if (spades.length === 2) return { type: 'skill', key: 'spadeHeal', cardIds: spades.map((c) => c.id) };
@@ -916,6 +929,12 @@ function playTurn(s: GameState, me: Player): Action {
     if (blade && heart) {
       const t = enemies(skillTargets(table, me.id, blade))[0];
       if (t) return { type: 'skill', key: 'hiddenBlade', cardIds: [heart.id], target: t.id };
+    }
+    const spear = skill('spearFire');
+    const diamond = spear && cheapest(me, usable(me).filter((c) => c.suit === 'diamond' && kindOf(c) !== 'elixir'))[0];
+    if (spear && diamond) {
+      const t = enemies(skillTargets(table, me.id, spear))[0];
+      if (t) return { type: 'skill', key: 'spearFire', cardIds: [diamond.id], target: t.id };
     }
     const hefei = skill('hefei');
     const guards = usable(me).filter((c) => kindOf(c) === 'guard');

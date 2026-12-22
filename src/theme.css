@@ -1043,3 +1043,7 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .fx-float.fx-thunder { color: #cfe6ff; text-shadow: 0 0 8px #4f8cff, 0 2px 3px #000; font-weight: 700; }
 .fx-float.fx-word { font-size: 24px; white-space: nowrap; -webkit-text-stroke: 0.8px #2a0a06; }
 .fx-float.fx-tokgain { color: #ffe08a; }
+
+/* face-down cards to choose from (เตียวหยุน's แดงทลาย) */
+.ask .choices .btn.pick-back { width: 54px; height: 78px; padding: 0; border-radius: 6px; border: 2px solid #c9a24a; background: #6b1a12 url('/art/card-back.jpg') center / cover; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6); transition: transform 0.15s; }
+.ask .choices .btn.pick-back:hover, .ask .choices .btn.pick-back:focus-visible { transform: translateY(-6px); box-shadow: 0 0 14px rgba(255, 210, 110, 0.8); }

@@ -249,6 +249,8 @@ export interface Prompt {
   list?: Card[];
   /** choose: the buttons. */
   options?: { id: string; label: string }[];
+  /** choose: the options are face-down cards, drawn as card backs. */
+  backs?: boolean;
   /** nullify: everyone who may still answer is asked at once; the first nullify played wins.
    *  guard / strike against a volley or barbarian: everyone hit answers at once, each for themselves. */
   group?: string[];
