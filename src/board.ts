@@ -960,7 +960,7 @@ function generalInfo(v: PlayerView, playerId: string): string {
     <div class="overlay" data-act="closeInfo">
       <div class="g-info gcard-info ${KINGDOM_CLASS[g.kingdom]}" data-act="noop">
         <button class="g-info-close" data-act="closeInfo" aria-label="ปิด">✕</button>
-        ${generalCard(p.general, role, { hp: p.hp, maxHp: p.maxHp })}
+        ${generalCard(p.general, role, { hp: p.hp, maxHp: p.maxHp, art: p.godForm === 'peng' ? `${p.general}-peng` : undefined })}
         <div class="gci-owner" style="--pc:${seatColor(p)}">${p.id === v.you ? '<b>คุณ</b>' : pname(p)}${role ? ` <span class="role-chip role-${role}">${ROLE_NAMES[role]}</span>` : ''}</div>
         ${equipSlots(p, true)}
         ${p.id === v.you && v.forms.length ? formsHtml(v.forms) : ''}
@@ -1030,14 +1030,14 @@ function formsHtml(forms: string[]): string {
  * every skill printed below. `hp` / `maxHp` show current life (empty beads for lost life);
  * `bonus` adds the ruler's extra bead.
  */
-export function generalCard(key: string, role: Role | null | undefined, o: { hp?: number; maxHp?: number; bonus?: boolean } = {}): string {
+export function generalCard(key: string, role: Role | null | undefined, o: { hp?: number; maxHp?: number; bonus?: boolean; art?: string } = {}): string {
   const g = GENERALS[key];
   const max = (o.maxHp ?? g.hp) + (o.bonus ? 1 : 0);
   const hp = o.hp ?? max;
   const beads = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : 'off'} ${o.bonus && i === max - 1 ? 'bonus' : ''}"></i>`).join('');
   const meta = [g.rank ? RANK_NAME[g.rank] : '', g.gender === 'f' ? 'หญิง' : 'ชาย'].filter(Boolean).join(' · ');
   return `<div class="gcard ${KINGDOM_CLASS[g.kingdom]}" data-act="zoomCard" data-general="${esc(key)}" title="แตะเพื่อขยายอ่าน">
-    <div class="gc-art">${portraitHtml(key)}</div>
+    <div class="gc-art">${portraitHtml(o.art ?? key)}</div>
     <span class="gc-kingdom" title="ก๊ก${KINGDOM_NAME[g.kingdom]}" aria-label="ก๊ก${KINGDOM_NAME[g.kingdom]}"><img src="${import.meta.env.BASE_URL}art/kingdom-${g.kingdom}.png" alt="" draggable="false"><b class="gc-kname">ก๊ก${KINGDOM_NAME[g.kingdom]}</b></span>
     <span class="gc-hp" title="พลังชีวิต ${hp}/${max}">${beads}</span>
     <span class="gc-zoom" aria-hidden="true">🔍</span>
