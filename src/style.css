@@ -1190,6 +1190,8 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 /* ⛓️ chains between chained players (src/chains.ts) */
 .chain-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 6; overflow: visible; }
 .chain-layer ellipse { fill: none; }
+.chain-layer .lk-bolt { fill: #3a3f46; stroke-width: 2.4; }
+.chain-layer .lk-bolt.lk-fire { fill: #5a2410; }
 .lk-iron { stroke: #c9d0d8; stroke-width: 2.6; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.85)); }
 .lk-iron.lk-edge { stroke: #8f99a4; stroke-width: 3.2; }
 .lk-fire { stroke: #ffb347; stroke-width: 2.6; filter: url(#lk-glow); }

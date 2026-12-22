@@ -33,26 +33,38 @@ export function drawChains(root: HTMLElement) {
     ['chained', 'lk-iron', 0],
     ['fire-chained', 'lk-fire', 1],
   ];
-  const centre = (p: HTMLElement) => {
-    const r = (p.querySelector('.p-portrait') ?? p).getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  const box = (p: HTMLElement) => p.getBoundingClientRect();
+  /** Where the line from the centre of r toward (tx,ty) leaves r: the chain starts at the box's edge. */
+  const edge = (r: DOMRect, tx: number, ty: number) => {
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dx = tx - cx;
+    const dy = ty - cy;
+    const k = Math.min(dx ? r.width / 2 / Math.abs(dx) : Infinity, dy ? r.height / 2 / Math.abs(dy) : Infinity, 1);
+    return { x: cx + dx * k, y: cy + dy * k };
   };
   let body = '';
   for (const [cls, lk, k] of groups) {
     const list = panels.filter((p) => p.classList.contains(cls)).sort((a, b) => seat(a) - seat(b));
     if (list.length < 2) continue;
-    const pts = list.map(centre);
+    const pts = list.map(box);
     // two kinds of chain on the same players run side by side instead of on top of each other
     const both = panels.some((p) => p.classList.contains('chained')) && panels.some((p) => p.classList.contains('fire-chained'));
     const off = both ? (k === 0 ? -5 : 5) : 0;
     const ring = pts.length > 2 ? [...pts, pts[0]] : pts;
     for (let i = 0; i < ring.length - 1; i++) {
-      const a = ring[i];
-      const b = ring[i + 1];
-      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const nx = (-(b.y - a.y) / len) * off;
-      const ny = ((b.x - a.x) / len) * off;
-      body += `<g class="chain-run ${lk}-run">${linksBetween(a.x + nx, a.y + ny, b.x + nx, b.y + ny, lk)}</g>`;
+      const ra = ring[i];
+      const rb = ring[i + 1];
+      const ca = { x: ra.left + ra.width / 2, y: ra.top + ra.height / 2 };
+      const cb = { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2 };
+      const a = edge(ra, cb.x, cb.y);
+      const b = edge(rb, ca.x, ca.y);
+      const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1;
+      const nx = (-(cb.y - ca.y) / len) * off;
+      const ny = ((cb.x - ca.x) / len) * off;
+      // a hook bolted to each box, then the links across the gap
+      const hook = (q: { x: number; y: number }) => `<circle class="lk-bolt ${lk}" cx="${(q.x + nx).toFixed(1)}" cy="${(q.y + ny).toFixed(1)}" r="4.5"/>`;
+      body += `<g class="chain-run ${lk}-run">${linksBetween(a.x + nx, a.y + ny, b.x + nx, b.y + ny, lk)}${hook(a)}${hook(b)}</g>`;
     }
   }
   if (!body) return;
