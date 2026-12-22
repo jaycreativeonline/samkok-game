@@ -247,7 +247,7 @@ No text, no subtitles, no logos, no new people.
 ```
 Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
 Keep the character, pose, face, armor, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
-He holds the low lunging pose, breathing slowly; his very long white hair and torn white cape stream in an icy wind, and his white dragon tail sways slowly behind him. Pale blue light pulses along the dragon carved on his long white spear and glows softly between the dragon scales on his neck and arms. The white-blue spirit dragon behind him breathes and coils, its eyes glowing. Cold mist rolls low over the ground and ice-white particles drift upward.
+He holds the low crouching pose with his spear drawn back behind him and his white dragon claw stretched toward the viewer just above the ground, breathing slowly like a predator about to strike; the claw's fingers flex very slightly. His very long white hair, blue ribbons and torn white cape stream in an icy wind, and his white-scaled dragon tail sways slowly on the right. The crescent of white-blue light at the bottom shimmers and flows along its curve, and pale blue light pulses in the dragon-head blade. The spirit dragon above him slowly coils and breathes, its whiskers floating and its eyes glowing. Cold mist rolls over the rocks and ice-white sparks drift upward.
 The character keeps the same pose and does not walk or speak. The face stays steady and calm, with at most one slow blink.
 The last frame must match the first frame so the video loops seamlessly.
 No text, no subtitles, no logos, no new objects, no new people, no new creatures.
@@ -256,9 +256,9 @@ No text, no subtitles, no logos, no new objects, no new people, no new creatures
 **ท่าไม้ตาย → `zhaoyungod-attack.mp4`**
 ```
 Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary warrior.
-Keep the character, face, horns, tail, armor, spear, the spirit dragon, colors and art style exactly the same as the image. He keeps exactly two arms and one spear.
-He whips the long white spear around in one lightning-fast full spin that leaves a ring of white-blue light, then explodes forward and thrusts it straight at the viewer. The white spirit dragon roars and rushes along the spear, bursting out of the blade with its jaws wide open. A blast of ice-white energy tears across the ground, mist and frozen shards exploding outward.
+Keep the character, face, horns, tail, armor, spear, the spirit dragon, colors and art style exactly the same as the image. He keeps exactly two arms and one spear, which stays one straight, rigid, unbroken weapon.
+From the low crouch his blue eyes flare and he slams his dragon claw into the ground, cracking it with ice-white light. He springs forward and swings the long white spear from behind his back in one huge, lightning-fast sweep across the frame, the crescent of white-blue light growing into a giant blade of energy that flies at the viewer. The white spirit dragon roars, dives down from above and rushes forward together with the slash, jaws wide open, frozen shards, rocks and broken arrows exploding outward.
 The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
-End on the character in a strong finishing pose, spear extended, with the energy slowly fading.
+End on the character in a strong low finishing pose, spear swept out to the side, with the energy slowly fading.
 No text, no subtitles, no logos, no new people, no new creatures.
 ```
