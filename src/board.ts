@@ -31,6 +31,7 @@ import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { arriving, createDrawPlayer, setDrawOrigin } from './draw';
 import { cardFace } from './cardface';
+import { drawChains, watchChains } from './chains';
 import { bindsHtml, deathHtml } from './binds';
 import { createFxPlayer } from './fx';
 import { openGuide } from './guide';
@@ -730,8 +731,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     `;
     renderLog();
     chat?.refresh();
+    drawChains(root);
   }
 
+  watchChains(root);
   render();
 }
 

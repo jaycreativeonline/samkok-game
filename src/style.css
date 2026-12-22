@@ -1186,3 +1186,14 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .player.chained { outline: 2px dashed #9aa3ad; outline-offset: 2px; }
 .player.fire-chained { outline: 2px dashed #ff7a3a; outline-offset: 2px; }
 .player.chained.fire-chained { outline: 2px dashed #ffb04a; }
+
+/* ⛓️ chains between chained players (src/chains.ts) */
+.chain-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 6; overflow: visible; }
+.chain-layer ellipse { fill: none; }
+.lk-iron { stroke: #c9d0d8; stroke-width: 2.6; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.85)); }
+.lk-iron.lk-edge { stroke: #8f99a4; stroke-width: 3.2; }
+.lk-fire { stroke: #ffb347; stroke-width: 2.6; filter: url(#lk-glow); }
+.lk-fire.lk-edge { stroke: #ff6a2a; stroke-width: 3.2; }
+.lk-fire-run { animation: lk-flicker 0.9s ease-in-out infinite alternate; }
+@keyframes lk-flicker { from { opacity: 0.75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lk-fire-run { animation: none; } }
