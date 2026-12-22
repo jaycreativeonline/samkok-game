@@ -2046,3 +2046,439 @@ describe('ขุนพลเทพ', () => {
     expect(me(s, 1).tokens).toBe(1); // +1 from the strike, −3
   });
 });
+
+// ------------------------------------------------------------------ every god skill, one by one
+describe('ขุนพลเทพ: ทุกสกิล', () => {
+  // --- เล่าปี่เทพ (Liu Bei, God)
+  it('เล่าปี่เทพ สามพี่น้องร่วมสาบาน: 1 for any Shu damage, 2 for Zhang Fei, none for others, up to 6', () => {
+    let s = table(['zhaoyun', 'liubeigod', 'caocao', 'zhangfei']);
+    s = strike(s, 0, 3);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(1);
+    s.current = 3;
+    s = strike(s, 3, 0);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(3);
+    s.current = 2;
+    s = strike(s, 2, 3);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(3); // Cao Cao is not Shu
+    P(s, 1).tokens = 5;
+    s.current = 3;
+    s = strike(s, 3, 2);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(6);
+  });
+
+  it('เล่าปี่เทพ วงกระบี่ 2: a strike at any range that does not count toward the turn’s strikes', () => {
+    let s = table(['liubeigod', 'zhangliao', 'guojia', 'xuchu', 'caocao']);
+    P(s, 0).tokens = 2;
+    expect(distance(seatsOf(s), 'p0', 'p2')).toBeGreaterThan(1);
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade2'), choose('p0', 'p2')));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    expect(me(s, 0).strikesUsed).toBe(0);
+    expect(me(s, 0).tokens).toBe(1); // 2 spent, then 1 back: he is Shu and dealt the damage
+  });
+
+  it('เล่าปี่เทพ วงกระบี่ 4: one player heals 1 and draws 2', () => {
+    let s = table(['liubeigod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 4;
+    P(s, 2).hp = 1;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade4'), choose('p0', 'p2')));
+    expect(me(s, 2).hp).toBe(2);
+    expect(me(s, 2).hand).toHaveLength(2);
+    expect(me(s, 0).tokens).toBe(0);
+  });
+
+  it('เล่าปี่เทพ วงกระบี่ 4 as a peach: saves a dying player', () => {
+    let s = table(['caocao', 'liubeigod', 'zhangliao', 'guojia']);
+    P(s, 1).tokens = 4;
+    P(s, 3).hp = 1;
+    s = strike(s, 0, 3);
+    s = drive(s, choose('p1', 'yes', 'ประทานพร'));
+    expect(me(s, 3).alive).toBe(true);
+    expect(me(s, 3).hp).toBe(1);
+    expect(me(s, 3).hand).toHaveLength(2);
+    expect(me(s, 1).tokens).toBe(0); // Cao Cao is Wei: no sword back
+  });
+
+  it('เล่าปี่เทพ วงกระบี่ 6: strikes everyone else; guards and armour still work', () => {
+    let s = table(['liubeigod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 6;
+    const g = card('guard');
+    P(s, 2).hand = [g];
+    P(s, 3).equip.armor = card('shieldArmor');
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade6'), give('p2', [g.id])));
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+  });
+
+  it('เล่าปี่เทพ 👑 บัลลังก์มังกรหยก: only as ruler, a sword each time he is hurt', () => {
+    let s = table(['caocao', 'liubeigod', 'zhangliao', 'guojia'], ['rebel', 'ruler', 'rebel', 'loyal']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(1);
+    s = table(['caocao', 'liubeigod', 'zhangliao', 'guojia'], ['ruler', 'loyal', 'rebel', 'spy']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).tokens ?? 0).toBe(0);
+  });
+
+  it('เล่าปี่เทพ 👑 3 swords: a player throws a card of their choice from hand', () => {
+    let s = table(['liubeigod', 'zhangliao', 'guojia', 'xuchu'], ['ruler', 'rebel', 'loyal', 'spy']);
+    P(s, 0).tokens = 3;
+    const a = card('strike');
+    const b = card('guard');
+    P(s, 1).hand = [a, b];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade3'), choose('p0', 'p1'), give('p1', [b.id])));
+    expect(me(s, 1).hand.map((c) => c.id)).toEqual([a.id]);
+    expect(s.discard.some((c) => c.id === b.id)).toBe(true);
+    expect(me(s, 0).hand).toHaveLength(0); // thrown, not given
+  });
+
+  it('เล่าปี่เทพ 👑 5 swords: knocks off a piece of gear at any range', () => {
+    let s = table(['liubeigod', 'zhangliao', 'guojia', 'xuchu', 'caocao'], ['ruler', 'rebel', 'loyal', 'spy', 'rebel']);
+    P(s, 0).tokens = 5;
+    P(s, 2).equip.weapon = card('longSpear');
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, any(choose('p0', 'jade5'), choose('p0', 'p2')));
+    expect(me(s, 2).equip.weapon).toBeUndefined();
+    expect(me(s, 0).tokens).toBe(0);
+  });
+
+  // --- กวนอูเทพ (Guan Yu, God)
+  it('กวนอูเทพ สั่งสมปราณ: qi for dealing damage and for a strike that was guarded', () => {
+    let s = table(['guanyugod', 'zhangliao', 'guojia', 'xuchu']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(1);
+    const g = card('guard');
+    P(s, 1).hand = [g];
+    s = strike(s, 0, 1);
+    s = drive(s, give('p1', [g.id]));
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+    expect(me(s, 0).tokens).toBe(2);
+  });
+
+  it('กวนอูเทพ ง้าว: 4 qi stand in for a guard', () => {
+    let s = table(['zhangliao', 'guanyugod', 'guojia', 'xuchu']);
+    P(s, 1).tokens = 4;
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'yes', 'แทนการ์ดตั้งรับ'));
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+    expect(me(s, 1).tokens).toBe(0);
+  });
+
+  it('กวนอูเทพ ทุ่มน้ำท่วมเจ็ดทัพ: 5 qi, everyone else throws 2 cards or loses 1 life', () => {
+    let s = table(['guanyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 5;
+    const two = [card('strike'), card('guard')];
+    P(s, 1).hand = [...two];
+    P(s, 2).hand = [card('strike')];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] });
+    s = drive(s, give('p1', two.map((c) => c.id)));
+    expect(me(s, 0).tokens).toBe(0);
+    expect(me(s, 1).hand).toHaveLength(0);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1); // only one card
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1); // declined
+  });
+
+  it('กวนอูเทพ ใจเดียวกับพี่ใหญ่: without his consent Liu Bei cannot use the qi', () => {
+    let s = table(['liubeigod', 'guanyugod', 'caocao', 'zhangliao']);
+    P(s, 0).tokens = 4;
+    P(s, 1).tokens = 2;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = drive(s, choose('p0', 'jade6'));
+    expect(me(s, 1).tokens).toBe(2);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+  });
+
+  // --- โจโฉเทพ (Cao Cao, God)
+  it('โจโฉเทพ ทมิฬครองแผ่นดิน: from 3 seals on, keeps the card that hurt him', () => {
+    let s = table(['zhangliao', 'caocaogod', 'guojia', 'xuchu']);
+    P(s, 1).tokens = 2;
+    const c = card('strike');
+    s = strike(s, 0, 1, c);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(3);
+    expect(me(s, 1).hand.map((x) => x.id)).toContain(c.id);
+  });
+
+  it('โจโฉเทพ รวบรวมคนเก่งใต้หล้า: 2 seals when anyone dies; from 4 on, takes 2 of the dead player’s cards', () => {
+    let s = table(['caocaogod', 'guanyu', 'guojia', 'xuchu'], ['ruler', 'rebel', 'loyal', 'rebel']);
+    P(s, 0).tokens = 2;
+    P(s, 1).hp = 1;
+    const loot = [card('guard'), card('elixir'), card('strike')];
+    P(s, 1).hand = [...loot];
+    s = strike(s, 0, 1);
+    s = drive(s, give('p0', [loot[0].id, loot[1].id], 'cards'));
+    expect(me(s, 1).alive).toBe(false);
+    expect(me(s, 0).tokens).toBe(4);
+    expect(me(s, 0).hand.map((c) => c.id)).toEqual(expect.arrayContaining([loot[0].id, loot[1].id]));
+  });
+
+  it('โจโฉเทพ 👑 ทรราชไม่มีวันตาย: 6 seals bring him back to 1, hurt the killer, draw 2', () => {
+    let s = table(['zhangliao', 'caocaogod', 'guojia', 'xuchu'], ['rebel', 'ruler', 'loyal', 'spy']);
+    P(s, 1).tokens = 6;
+    P(s, 1).hp = 1;
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'yes', 'ทรราช'));
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(1);
+    expect(me(s, 1).hand.length).toBeGreaterThanOrEqual(2);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - 1);
+  });
+
+  // --- สุมาอี้เทพ (Sima Yi, God)
+  it('สุมาอี้เทพ อดทนรอวัน: only 1 star in a turn he struck', () => {
+    let s = table(['simayigod', 'zhangliao', 'guojia', 'xuchu']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    P(s, 0).hand = [];
+    s = applyAction(s, 'p0', { type: 'endPlay' });
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(1);
+  });
+
+  it('สุมาอี้เทพ ลิขิตชะตาฟ้า: 2 stars pick a judgment card from the top 3', () => {
+    let s = table(['simayigod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 2;
+    P(s, 1).delayed = [card('confine')];
+    const heart = card('strike', 'heart', 9);
+    stack(s, heart, card('strike', 'club', 3), card('strike', 'spade', 4));
+    s = nextTurnOf(s, 1, give('p0', [heart.id], 'cards'));
+    expect(me(s, 0).tokens).toBe(2); // +2 at the end of his own turn, −2 here
+    expect(s.discard.some((c) => c.id === heart.id)).toBe(true);
+    expect(me(s, 1).skipPlay ?? false).toBe(false); // a heart frees him
+  });
+
+  it('สุมาอี้เทพ หมาป่าเหลียวหลัง: 3 stars take a card from whoever hurt him', () => {
+    let s = table(['zhangliao', 'simayigod', 'guojia', 'xuchu']);
+    P(s, 1).tokens = 3;
+    const w = card('longSpear');
+    P(s, 0).equip.weapon = w;
+    s = strike(s, 0, 1);
+    s = drive(s, choose('p1', 'eq:weapon', 'หมาป่า'));
+    expect(me(s, 0).equip.weapon).toBeUndefined();
+    expect(me(s, 1).hand.map((c) => c.id)).toContain(w.id);
+    expect(me(s, 1).tokens).toBe(0);
+  });
+
+  it('สุมาอี้เทพ รัฐประหารสุสานเกาผิง: 7 stars take everything a player holds, and 1 life; once a game', () => {
+    let s = table(['simayigod', 'zhangliao', 'guojia', 'xuchu', 'caocao']);
+    P(s, 0).tokens = 7;
+    P(s, 2).hand = [card('strike'), card('guard')];
+    P(s, 2).equip.armor = card('shieldArmor');
+    s = applyAction(s, 'p0', { type: 'skill', key: 'gaopingCoup', cardIds: [], target: 'p2' });
+    s = drive(s);
+    expect(me(s, 0).hand).toHaveLength(3);
+    expect(me(s, 2).hand).toHaveLength(0);
+    expect(me(s, 2).equip.armor).toBeUndefined();
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    P(s, 0).tokens = 7;
+    expect(activeSkills(me(s, 0), s.players).some((x) => x.key === 'gaopingCoup')).toBe(false);
+  });
+
+  // --- ซุนกวนเทพ (Sun Quan, God)
+  it('ซุนกวนเทพ kun: a storm for being hurt, for guarding, and for his strike being guarded', () => {
+    let s = table(['zhangliao', 'sunquangod', 'guojia', 'xuchu']);
+    P(s, 0).equip.horseMinus = card('swiftHorse');
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(1);
+    const g = card('guard');
+    P(s, 1).hand = [g];
+    s = strike(s, 0, 1);
+    s = drive(s, give('p1', [g.id]));
+    expect(me(s, 1).tokens).toBe(2);
+    s.current = 1;
+    const g2 = card('guard');
+    P(s, 2).hand = [g2];
+    s = strike(s, 1, 2);
+    s = drive(s, give('p2', [g2.id]));
+    expect(me(s, 1).tokens).toBe(3);
+  });
+
+  it('ซุนกวนเทพ peng: draws on damage, no new storms, loses one at turn end and falls back to kun at 0', () => {
+    let s = table(['sunquangod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 4;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'kunpengRise', cardIds: [] });
+    expect(me(s, 0).tokens).toBe(1);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 0).hand).toHaveLength(1); // drew 1
+    expect(me(s, 0).tokens).toBe(1);
+    P(s, 0).hand = [];
+    s = applyAction(s, 'p0', { type: 'endPlay' });
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(0);
+    expect(me(s, 0).godForm).toBe('kun');
+  });
+
+  it('ซุนกวนเทพ คุนเผิงทะยานฟ้า: may turn back into kun for free at turn start', () => {
+    let s = table(['zhangliao', 'sunquangod', 'guojia', 'xuchu']);
+    P(s, 1).godForm = 'peng';
+    P(s, 1).tokens = 3;
+    s = nextTurnOf(s, 1, choose('p1', 'yes', 'ร่างคุน'));
+    expect(me(s, 1).godForm).toBe('kun');
+    expect(me(s, 1).tokens).toBe(3);
+  });
+
+  it('ซุนกวนเทพ พายุใหญ่ทะเลใต้: black loses 1 life, red throws a card', () => {
+    let s = table(['sunquangod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 6;
+    P(s, 2).hand = [card('strike')];
+    // judged in seat order: p1, p2, p3 (the last card given is revealed first)
+    stack(s, card('guard', 'club'), card('guard', 'heart'), card('guard', 'spade'));
+    s = applyAction(s, 'p0', { type: 'skill', key: 'southStorm', cardIds: [] });
+    s = drive(s);
+    expect(me(s, 0).tokens).toBe(0);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 2).hand).toHaveLength(0);
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+  });
+
+  // --- จิวยี่เทพ (Zhou Yu, God)
+  it('จิวยี่เทพ เพลงพิณเพลิง: a feather per red card in his turn, at most 3 a turn', () => {
+    let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).hp = 1;
+    for (let i = 0; i < 4; i++) {
+      const e = card('elixir', 'heart');
+      P(s, 0).hand.push(e);
+      P(s, 0).hp = 1;
+      s = applyAction(s, 'p0', { type: 'play', cardId: e.id });
+      s = drive(s);
+    }
+    expect(me(s, 0).tokens).toBe(3);
+  });
+
+  it('จิวยี่เทพ เผาทัพผาแดง: 3 feathers burn everyone in a fire chain, then the chains drop', () => {
+    let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 3;
+    P(s, 1).fireChain = true;
+    P(s, 3).fireChain = true;
+    P(s, 1).hand = [card('guard')];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'redCliffBurn', cardIds: [] });
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1); // can't be guarded
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+    expect(s.players.some((p) => p.fireChain)).toBe(false);
+    expect(me(s, 0).tokens).toBe(0);
+  });
+
+  it('จิวยี่เทพ หงส์คืนชีพจากเถ้า: with 3 feathers, comes back at 2 life once a game', () => {
+    let s = table(['zhangliao', 'zhouyugod', 'guojia', 'xuchu']);
+    P(s, 1).tokens = 3;
+    P(s, 1).hp = 1;
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).alive).toBe(true);
+    expect(me(s, 1).hp).toBe(2);
+    expect(me(s, 1).tokens).toBe(0);
+    P(s, 1).tokens = 3;
+    P(s, 1).hp = 1;
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).alive).toBe(false);
+  });
+
+  // --- ลิโป้เทพ (Lü Bu, God)
+  it('ลิโป้เทพ เลือดอสูร: rage for taking damage too', () => {
+    let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
+    s = strike(s, 0, 1);
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(1);
+  });
+
+  it('ลิโป้เทพ อสูรสี่กรตื่น: 2 rage −1 distance, 4 an extra strike, 6 needs two guards', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu', 'caocao']);
+    const d0 = distance(seatsOf(s), 'p0', 'p2');
+    P(s, 0).tokens = 2;
+    expect(distance(seatsOf(s), 'p0', 'p2')).toBe(d0 - 1);
+    expect(strikeLimit(me(s, 0))).toBe(1);
+    P(s, 0).tokens = 4;
+    expect(strikeLimit(me(s, 0))).toBe(2);
+    P(s, 0).tokens = 6;
+    const g = card('guard');
+    P(s, 1).hand = [g];
+    s = strike(s, 0, 1);
+    expect(s.prompt?.player).toBe('p1');
+    expect(s.prompt?.reason).toContain('1/2');
+    s = drive(s, any(give('p1', [g.id], 'guard'))); // the first guard; the second is declined
+    expect(me(s, 1).hand).toHaveLength(0);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1); // one guard is not enough
+  });
+
+  it('ลิโป้เทพ ศึกด่านหูเหลา: 4 rage, one strike hits two players, each needing two guards', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 4;
+    const sc = card('strike');
+    P(s, 0).hand = [sc];
+    const g = card('guard');
+    P(s, 1).hand = [g];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'hulaoGod', cardIds: [sc.id], target: 'p1' });
+    s = drive(s, any(choose('p0', 'p3'), give('p1', [g.id])));
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+  });
+
+  it('ลิโป้เทพ ⚠️ ใจร้อนรอไม่เป็น: a delayed tactic can be paid for with 2 rage', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 3;
+    const l = card('lightning');
+    P(s, 0).hand = [l];
+    s = applyAction(s, 'p0', { type: 'play', cardId: l.id });
+    s = drive(s, choose('p0', 'rage'));
+    expect(me(s, 0).tokens).toBe(1);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp);
+  });
+
+  // --- เตียวเสี้ยนเทพ (Diaochan, God)
+  it('เตียวเสี้ยนเทพ เสน่ห์ล่มเมือง: a tail when a man uses a tactic on her, and when a man dies', () => {
+    let s = table(['zhangliao', 'diaochangod', 'guojia', 'xuchu'], ['rebel', 'loyal', 'ruler', 'rebel']);
+    const r = card('sabotage');
+    P(s, 0).hand = [r];
+    P(s, 1).hand = [card('strike')];
+    s = applyAction(s, 'p0', { type: 'play', cardId: r.id, target: 'p1' });
+    s = drive(s);
+    expect(me(s, 1).tokens).toBe(4);
+    P(s, 3).hp = 1;
+    s = strike(s, 0, 3);
+    s = drive(s);
+    expect(me(s, 3).alive).toBe(false);
+    expect(me(s, 1).tokens).toBe(5);
+  });
+
+  it('เตียวเสี้ยนเทพ ยุแยงสองพยัคฆ์: two men trade strikes, she picks who goes first, the winner pays her', () => {
+    let s = table(['diaochangod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 4;
+    const a = card('strike');
+    const gift = card('guard');
+    P(s, 1).hand = [a, gift];
+    P(s, 2).hand = [];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'twoTigers', cardIds: [], target: 'p1' });
+    s = drive(s, any(choose('p0', 'p2'), choose('p0', 'p1', 'ออกการ์ดโจมตีก่อน'), give('p1', [a.id]), give('p1', [gift.id])));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+    expect(me(s, 0).hand.map((c) => c.id)).toContain(gift.id);
+    expect(me(s, 0).tokens).toBe(0);
+  });
+
+  it('เตียวเสี้ยนเทพ เก้าหางคืนร่าง: 9 tails, a man hands over his whole hand and draws 1', () => {
+    let s = table(['diaochangod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 9;
+    P(s, 2).hand = [card('strike'), card('guard'), card('elixir')];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'nineTails', cardIds: [], target: 'p2' });
+    s = drive(s);
+    expect(me(s, 0).hand).toHaveLength(3);
+    expect(me(s, 2).hand).toHaveLength(1);
+    expect(me(s, 0).tokens).toBe(0);
+  });
+});
