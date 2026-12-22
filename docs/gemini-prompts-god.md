@@ -130,3 +130,18 @@ Style: ultra-detailed epic fantasy digital painting, mature realistic rendering,
 Pose: a dynamic aerial attack pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
+
+## 9. เตียวหยุนเทพ (Zhao Yun, God) · จ๊ก · ลูกครึ่งมังกรขาว → `zhaoyungod.jpg`
+
+```
+Original high-fantasy god card art for a card game. A mythic deity, the White Dragon Spear God, a half-human, half-white-dragon warrior who cannot be killed. Epic, badass, larger-than-life; fantasy design, not a historical soldier, not anime.
+Character: a strikingly handsome young man with a sharp jawline, a calm fearless gaze and very long flowing pure-white hair, no beard. He is half human, half white dragon: two elegant white dragon horns sweep back from his head, pearl-white dragon scales run along his temples, neck and forearms, his hands end in white dragon claws, his icy blue eyes have slit dragon pupils, and a long powerful white dragon tail curls behind him. His face stays human and beautiful.
+Armor: ornate white dragon-scale plate armor with a faint icy-blue tint, silver engraved edges, layered white cloth and a long torn white cape with subtle pale-blue flowing dragon and cloud patterns.
+Weapon: a very long white spear, its whole shaft carved with a coiling dragon, the silver blade emerging from the dragon's open jaws, glowing pale blue.
+Action: bursting straight out of an explosion of ice-white energy in a low spinning lunge, one clawed hand almost touching the ground, body twisted, the long spear sweeping across the frame in a huge crescent arc of white-blue light, hair, cape and tail whipping around him, shattered spears and arrows flying away from him.
+Beast: the white-blue energy trailing behind his spear takes the shape of a colossal white eastern dragon with glowing blue eyes, roaring over his shoulder.
+Background: a dark stormy battlefield at night with broken banners and cold mist, so that his white figure stands out brilliantly.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, white, silver and pale icy-blue palette, glowing pale-blue magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, drifting ice-white particles. Clean, readable silhouette.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
+```

@@ -206,6 +206,8 @@ describe('drawing by hand', () => {
     const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
     let s = createGame(st, 12, NO_PICK);
     const me = 'p0';
+    // fixed generals: the seed's own pick changes whenever a general is added
+    for (const p of s.players) p.general = 'zhangfei';
     const botsUntil = (stop: (x: GameState) => boolean) => {
       for (let i = 0; i < 400 && !stop(s); i++) {
         // a group question waiting only on the person: they pass
@@ -235,6 +237,8 @@ describe('drawing by hand', () => {
     const st = seats(4).map((x, i) => ({ ...x, isBot: i !== 0 }));
     let s = createGame(st, 12, NO_PICK);
     const me = 'p0';
+    // fixed generals: the seed's own pick changes whenever a general is added
+    for (const p of s.players) p.general = 'zhangfei';
     const zl = s.players.find((p) => p.id !== me)!;
     zl.general = 'zhugeliang';
     for (let i = 0; i < 400 && !(s.prompt?.player === me && s.prompt.tap === 'draw'); i++) s = currentActor(s) ? applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!)) : applyAction(s, s.prompt!.player, { type: 'respond', cardIds: [] });

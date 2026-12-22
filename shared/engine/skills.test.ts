@@ -2485,8 +2485,8 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
 
 // ------------------------------------------------------------------ เตียวหยุน (Zhao Yun)
 describe('เตียวหยุน', () => {
-  const yun = (...rest: string[]) => table(['zhaoyun2', ...(rest.length ? rest : ['caocao', 'zhangliao', 'guojia'])]);
-  const foe = () => table(['caocao', 'zhaoyun2', 'zhangliao', 'guojia']);
+  const yun = (...rest: string[]) => table(['zhaoyungod', ...(rest.length ? rest : ['caocao', 'zhangliao', 'guojia'])]);
+  const foe = () => table(['caocao', 'zhaoyungod', 'zhangliao', 'guojia']);
 
   it('เฉียดตายไม่หวั่น: a red draw saves him, then surviving draws another', () => {
     let s = foe();

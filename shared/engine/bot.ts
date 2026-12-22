@@ -94,7 +94,7 @@ const PICK_ORDER = [
 ];
 /** Expansion generals slot in at these ranks (lower = picked sooner). */
 const PICK_RANK: Record<string, number> = {
-  zhaoyun2: 1,
+  zhaoyungod: 1,
   zhoutai: 2,
   huaxiong: 3,
   machao: 4,
