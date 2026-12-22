@@ -325,7 +325,7 @@ const ART_KEYS = [
   'zhangjiao', 'zhangxiu', 'zhangzhao', 'zhenji', 'zhoufei',
   'zhoutai', 'zhugezhan', 'zhurong', 'zuoci',
   // ขุนพลเทพ (and ซุนกวนเทพ's two forms)
-  'liubeigod', 'guanyugod', 'caocaogod', 'simayigod', 'sunquangod', 'sunquangod-kun', 'sunquangod-peng',
+  'liubeigod', 'guanyugod', 'caocaogod', 'simayigod', 'sunquangod', 'sunquangod-peng',
   'zhouyugod', 'lubugod', 'diaochangod',
 ];
 /** Our own painted portraits (public/art/<key>.jpg, 3:4). */

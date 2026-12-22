@@ -849,7 +849,7 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
       <span class="seat-no" title="ลำดับการเล่น">${p.seat + 1}</span>
       ${isCurrent ? `<span class="turn-flag">▶ ${p.id === me.id ? 'ตาของคุณ' : 'กำลังเล่น'}</span>` : ''}
-      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.godForm ? `${p.general}-${p.godForm}` : p.general)}${g.god ? '<span class="god-badge">เทพ</span>' : ''}${p.godForm ? `<span class="form-badge">${p.godForm === 'peng' ? '🦅 เผิง' : '🐋 คุน'}</span>` : ''}</div>
+      <div class="p-portrait" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${portraitHtml(p.godForm === 'peng' ? `${p.general}-peng` : p.general)}${g.god ? '<span class="god-badge">เทพ</span>' : ''}${p.godForm ? `<span class="form-badge">${p.godForm === 'peng' ? '🦅 เผิง' : '🐋 คุน'}</span>` : ''}</div>
 
       <div class="p-body">
       <div class="p-head">
