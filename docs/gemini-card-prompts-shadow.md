@@ -342,3 +342,13 @@ Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a fl
 Square image, aspect ratio 1:1, the subject large and filling the image, centered.
 No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
+
+## 33. โซ่ตรวน → `chains.jpg`
+
+```
+Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Iron Chains".
+Subject: heavy iron chains with large ornate links binding together the bows of two wooden warship prows side by side, a big padlock-shaped iron clasp in the middle, small cut-out waves beneath, the chains made of translucent black and dark indigo leather with amber highlights.
+Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
+Square image, aspect ratio 1:1, the subject large and filling the image, centered.
+No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+```
