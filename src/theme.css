@@ -1022,3 +1022,24 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .in-game .status.my-turn .turn-main > div { white-space: nowrap; }
 /* not enough room for both on one line: drop the end-turn hint (the button is right there) */
 @media (max-width: 1200px) { .in-game .status.my-turn .end-hint { display: none; } }
+
+/* 🔥 fire and ⚡ thunder strikes */
+.fx-qi.fx-fireball {
+  width: 22px; height: 70px;
+  background: linear-gradient(to bottom, rgba(255,80,20,0), rgba(255,90,20,.6) 40%, #ffb030 75%, #fff2b0);
+  box-shadow: 0 0 18px 8px rgba(255,90,20,.7), 0 0 40px 14px rgba(255,50,10,.35);
+}
+.fx-qi.fx-sparkball {
+  width: 16px; height: 70px;
+  background: linear-gradient(to bottom, rgba(90,160,255,0), rgba(120,190,255,.6) 45%, #dff0ff 85%, #fff);
+  box-shadow: 0 0 16px 6px rgba(110,170,255,.8), 0 0 34px 12px rgba(80,130,255,.35);
+}
+.fx-bolt.blue svg .halo { stroke: rgba(110,170,255,.7); }
+.fx-bolt.blue svg .core { stroke: #f2f8ff; filter: drop-shadow(0 0 6px #9fd0ff) drop-shadow(0 0 18px #4f8cff); }
+.fx-bolt.blue svg .twig { stroke: #cfe6ff; filter: drop-shadow(0 0 5px #6fa8ff); }
+.fx-flash.fire { background: radial-gradient(circle, rgba(255,170,60,.85), rgba(255,70,20,.45) 60%, transparent 78%) !important; }
+.fx-flash.thunder { background: radial-gradient(circle, rgba(230,245,255,.9), rgba(110,170,255,.45) 60%, transparent 78%) !important; }
+.fx-float.fx-fire { color: #ffb347; text-shadow: 0 0 8px #ff4a10, 0 2px 3px #000; font-weight: 700; }
+.fx-float.fx-thunder { color: #cfe6ff; text-shadow: 0 0 8px #4f8cff, 0 2px 3px #000; font-weight: 700; }
+.fx-float.fx-word { font-size: 24px; white-space: nowrap; -webkit-text-stroke: 0.8px #2a0a06; }
+.fx-float.fx-tokgain { color: #ffe08a; }

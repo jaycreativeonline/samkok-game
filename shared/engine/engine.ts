@@ -1297,7 +1297,7 @@ function launchStrike(
   const hulao = hasSkill(src, 'hulao') || rebelBone || rage6 || !!opts.need2;
   const twoName = opts.need2 ? 'ศึกด่านหูเหลา' : rebelBone && !hasSkill(src, 'hulao') ? 'กระดูกกบฏ' : rage6 && !hasSkill(src, 'hulao') ? 'เทพสงครามไร้เทียมทาน' : 'ศึกด่านหูเหลา';
   const elName = el === 'fire' ? ' 🔥 ไฟ' : el === 'thunder' ? ' ⚡ ไฟฟ้า' : '';
-  fx(s, { kind: 'strike', from: src.id, to: tgt.id, gear: weaponOf(src)?.def });
+  fx(s, { kind: 'strike', from: src.id, to: tgt.id, gear: weaponOf(src)?.def, el });
   log(
     s,
     `⚔ ${who(src)} โจมตี${elName} ${who(tgt)}${opts.note ? ` (${opts.note})` : ''}${hulao ? ` — ${twoName}: ต้องตั้งรับ 2 ใบ` : ''}${poison ? ' 🧪 ยาพิษ +1 ดาเมจ' : ''}${extra ? ` 💢 ${extras.join(', ')} +${extra} ดาเมจ` : ''}`,
@@ -1645,7 +1645,7 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
     }
   }
   real.hp -= task.n;
-  fx(s, { kind: 'damage', from: task.src ?? undefined, to: real.id, label: `-${task.n}` });
+  fx(s, { kind: 'damage', from: task.src ?? undefined, to: real.id, label: `-${task.n}`, el: task.el });
   const src = task.src ? getPlayer(s, task.src) : null;
   log(s, `💥 ${who(real)} เสียพลังชีวิต ${task.n} หน่วย${task.el === 'fire' ? ' (ไฟ)' : task.el === 'thunder' ? ' (ไฟฟ้า)' : ''}${src ? ` จาก ${who(src)}` : ''} (เหลือ ${real.hp})`);
   // fire / lightning spreads along chains once this damage is over

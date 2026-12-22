@@ -1091,6 +1091,7 @@ fireBurst(L, to, paced(1100), at);
     const gearMode = e.kind === 'strike' ? 'strike' : e.kind === 'guard' ? 'guard' : e.kind === 'gear' ? (e.label?.startsWith('สวม') ? 'equip' : ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '') ? 'guard' : 'strike') : null;
     // a judgment that goes wrong sounds like what it brings: the lightning strikes, the chains close
     const judged: Sfx = e.good ? 'judgeGood' : e.label === 'ฟ้าผ่า' ? 'lightning' : e.label === 'กักบริเวณ' ? 'confine' : 'judgeBad';
+    if (e.kind === 'strike' && e.el === 'thunder') sfx('lightning');
     if (!(gearMode && e.gear && gearSfx(e.gear, gearMode)))
       sfx(e.kind === 'judge' ? judged : e.kind === 'gear' ? 'click' : e.kind === 'tactic' ? tacticSfx(e.tactic) : sound[e.kind]);
     if (!to) return 0;
@@ -1122,8 +1123,11 @@ fireBurst(L, to, paced(1100), at);
         if (from && style === 'repeater') [0, 1].forEach((i) => shoot(from, to, paced(300), i * gap, 'fx-arrow fx-bolt-small', 14));
         else if (from && style === 'bow' && great) greatShot(from, to, paced(380));
         else if (from && style === 'bow') [-1, 0, 1].forEach((k) => shoot(from, to, fly, 0, 'fx-arrow fx-shot', 0, k * 60));
+        else if (from && e.el && !style) shoot(from, to, fly, 0, e.el === 'fire' ? 'fx-qi fx-fireball' : 'fx-qi fx-sparkball');
         else if (from && e.gear) travel(gearArt(e.gear, 'flying'), 'fx-icon', fly);
         else if (from) shoot(from, to, fly, 0, 'fx-qi');
+        // a fire strike leaves a trail of flame behind its weapon, a thunder strike crackles
+        if (from && e.el && style) shoot(from, to, fly, 0, e.el === 'fire' ? 'fx-qi fx-fireball' : 'fx-qi fx-sparkball');
         const land = from ? (style === 'repeater' ? paced(300) : style === 'bow' && great ? paced(380) : fly) : 0;
         setTimeout(() => {
           const away = from ? Math.atan2(to.top - from.top, to.left - from.left) : undefined;
@@ -1166,6 +1170,18 @@ fireBurst(L, to, paced(1100), at);
               if (reduced) slashes(to, [-28, 24], 'steel', paced(140));
               else crossCut(to, '255,255,255', away);
           }
+          if (e.el === 'fire') {
+            // the blow bursts into flame
+            if (!style) crossCut(to, '255,120,40', away);
+            if (!reduced) fireBurst(L, to, paced(800));
+            glow(e.to, 'rgba(255,90,30,0.9)');
+            floatText(to, '🔥 ไฟ', 'fx-word fx-fire');
+          } else if (e.el === 'thunder') {
+            if (!style) crossCut(to, '140,200,255', away);
+            if (!reduced) bolt(to, paced(120), 'blue');
+            glow(e.to, 'rgba(120,180,255,0.9)');
+            floatText(to, '⚡ ไฟฟ้า', 'fx-word fx-thunder');
+          }
           if (e.gear) gearTag(to, e.gear, gearName(e.gear), 'weapon', paced(900));
           shake(e.to, style === 'polearm' ? 13 : 10);
         }, land);
@@ -1202,7 +1218,7 @@ fireBurst(L, to, paced(1100), at);
         if (!e.gear) {
           // a mark without a piece of gear behind it (god tokens, forms, chains): just its words
           if (!e.label) return 0;
-          floatText(to, e.label, e.good === false ? 'fx-dmg' : 'fx-heal');
+          floatText(to, e.label, `fx-word ${e.good === false ? 'fx-dmg' : 'fx-tokgain'}`);
           glow(e.to, e.good === false ? 'rgba(255,90,74,.8)' : 'rgba(217,180,74,.8)');
           return paced(700);
         }
@@ -1214,7 +1230,10 @@ fireBurst(L, to, paced(1100), at);
         return paced(900);
       }
       case 'damage': {
-        const flash = spawn('fx-flash', '', to);
+        // fire and thunder damage from anything (a fire raid, chains catching, Zhou Yu's skills)
+        if (e.el === 'fire' && !reduced) fireBurst(L, to, paced(700));
+        if (e.el === 'thunder' && !reduced) bolt(to, 0, 'blue');
+        const flash = spawn(`fx-flash ${e.el ?? ''}`, '', to);
         flash.style.width = `${to.width}px`;
         flash.style.height = `${to.height}px`;
         done(flash, flash.animate([{ opacity: 0.85 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0 }], { duration: paced(700) }));

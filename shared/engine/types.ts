@@ -368,4 +368,6 @@ export interface Fx {
   gear?: string;
   /** A clip to play in the player's portrait (e.g. ซุนกวนเทพ changing form). */
   clip?: string;
+  /** Fire or thunder: a fire or thunder strike, or damage of that element. */
+  el?: Element;
 }
