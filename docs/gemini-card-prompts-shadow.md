@@ -310,3 +310,35 @@ Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a fl
 Square image, aspect ratio 1:1, the subject large and filling the image, centered.
 No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. The horse is the only creature, also a leather shadow puppet; no rider, no other animals. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
 ```
+
+# การ์ดใหม่ · ไฟ และ ไฟฟ้า
+
+## 30. โจมตีไฟ → `fireStrike.jpg`
+
+```
+Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Fire Attack".
+Subject: a curved sword wreathed in cut-out flames, the blade slashing diagonally with a sweeping arc of fire trailing behind it, curling flame tongues and flying embers made of translucent red and amber leather.
+Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
+Square image, aspect ratio 1:1, the subject large and filling the image, centered.
+No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+```
+
+## 31. โจมตีไฟฟ้า → `thunderStrike.jpg`
+
+```
+Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Lightning Attack".
+Subject: a straight double-edged sword thrust forward, jagged cut-out lightning bolts crackling along the blade and branching out from its tip, small sparks and storm-cloud swirls made of translucent indigo and pale gold leather.
+Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
+Square image, aspect ratio 1:1, the subject large and filling the image, centered.
+No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+```
+
+## 32. ลอบเผาค่าย → `fireRaid.jpg`
+
+```
+Original card illustration for a card game inspired by the Chinese Three Kingdoms era. Card: "Camp Fire Raid".
+Subject: a burning flaming arrow striking the roof of an army tent, flames bursting up from the tent and a supply cart beside it, a war banner on a pole catching fire, smoke curls and embers, all made of translucent red, amber and black leather.
+Style: traditional Chinese shadow puppet theatre (皮影戏). Everything is a flat cut-out shadow-puppet prop made of translucent dyed leather, with intricate punched lace-like patterns and visible rivets at the joints. Colors are rich but translucent: deep red, black, indigo, jade green and amber, glowing because a warm lantern lights them from behind. The props are pressed against a softly glowing parchment-white paper screen with a warm amber vignette, slight paper texture and a faint soft shadow edge.
+Square image, aspect ratio 1:1, the subject large and filling the image, centered.
+No control rods, no sticks, no wires or strings attached to anything. No people, no puppet figures, no faces, no hands, no human shapes. No animals or creatures of any kind. No photographs, no 3D rendering: only flat leather shadow-puppet props. No text, no letters, no Chinese characters, no logos, no frame, no border, no watermark.
+```
