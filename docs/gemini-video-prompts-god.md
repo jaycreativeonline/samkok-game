@@ -107,27 +107,9 @@ End on the character in a strong finishing pose with the energy slowly fading.
 No text, no subtitles, no logos, no new people, no new creatures.
 ```
 
-## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ → `sunquangod.jpg`
+## 5. ซุนกวนเทพ (Sun Quan, God) · ง่อ
 
-**ท่ายืน → `sunquangod-idle.mp4`**
-```
-Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
-Keep the character, pose, face, armor, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
-He hovers above the stormy sea, breathing, his crimson-and-teal wings flexing slightly. His reddish beard and cape whip in the wind. Red lightning flickers across the clouds and along his gauntlets. The giant whale behind him in the sky swims slowly, waves churn and spray below.
-The character keeps the same pose and does not walk or speak. The face stays steady and fierce, with at most one slow blink.
-The last frame must match the first frame so the video loops seamlessly.
-No text, no subtitles, no logos, no new objects, no new people, no new creatures.
-```
-
-**ท่าไม้ตาย → `sunquangod-attack.mp4`**
-```
-Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary warrior.
-Keep the character, face, armor, weapon, the spirit beast, colors and art style exactly the same as the image.
-He beats his giant wings once and raises both arms; a huge spiralling waterspout rises from the sea, red lightning runs through it, the giant whale breaches and crashes down, and the storm of water and lightning blasts toward the viewer.
-The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
-End on the character in a strong finishing pose with the energy slowly fading.
-No text, no subtitles, no logos, no new people, no new creatures.
-```
+มี 2 ร่าง ใช้รูปคนละรูป · ดูหัวข้อ **5a–5c** ท้ายไฟล์
 
 ## 6. จิวยี่เทพ (Zhou Yu, God) · ง่อ → `zhouyugod.jpg`
 
@@ -195,46 +177,66 @@ End on the character in a strong finishing pose with the energy slowly fading.
 No text, no subtitles, no logos, no new people, no new creatures.
 ```
 
-## 5a. ซุนกวนเทพ ร่างคุน → `sunquangod-kun.jpg`
+## 5a. ซุนกวนเทพ ร่างคุน 🐋 (ร่างหลัก) → แนบ `sunquangod.jpg`
 
-**ท่ายืน → `sunquangod-kun-idle.mp4`**
+**ท่ายืน → `sunquangod-idle.mp4`**
 ```
 Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
 Keep the character, pose, face, armor, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
-He stands on the giant whale's back in the stormy sea, breathing, holding the teal water barrier in his raised hand; the water swirls and glows. His beard and hair blow in the wind, the huge teal wave behind him curls and churns, sea spray and foam fly, water drips from his armor. The whale's eye blinks slowly.
+The bearded sea god sits astride the giant whale in the stormy sea, breathing slowly, the golden sword lowered in his right hand. His raised left hand holds a glowing teal whirl of water that spins slowly and sparkles. His long dark-red hair and beard blow in the wind, water keeps streaming off his scale armor and the whale's back. The huge teal wave behind him curls and churns, sea spray and foam fly, faint lightning flickers in the dark clouds. The whale's red eye blinks once, its body rises and sinks gently with the waves.
 The character keeps the same pose and does not walk or speak. The face stays steady and fierce, with at most one slow blink.
 The last frame must match the first frame so the video loops seamlessly.
 No text, no subtitles, no logos, no new objects, no new people, no new creatures.
 ```
 
-## 5b. ซุนกวนเทพ ร่างเผิง → `sunquangod-peng.jpg`
+**ท่าไม้ตาย → `sunquangod-attack.mp4`**
+```
+Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary warrior.
+Keep the character, face, armor, sword, the whale, colors and art style exactly the same as the image.
+He thrusts his left hand forward: the teal water whirl explodes into a giant spiralling wave that crashes toward the viewer, the whale surges up under him and slams its tail, the huge wave behind him breaks over the scene, and he swings the golden sword down through the wall of water with a flash of lightning.
+The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
+End on the character back on the whale in a strong finishing pose, the water calming and the glow slowly fading.
+No text, no subtitles, no logos, no new people, no new creatures.
+```
+
+## 5b. ซุนกวนเทพ ร่างเผิง 🦅 → แนบ `sunquangod-peng.jpg`
 
 **ท่ายืน → `sunquangod-peng-idle.mp4`**
 ```
 Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
 Keep the character, pose, face, armor, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
-He holds the diving pose in the stormy sky, his big wings flexing, feathers ruffling in the wind. Red lightning crackles along the sword. The giant storm bird above him slowly beats its wings, lightning flashes in the clouds, loose feathers drift past.
+The winged god hovers in the stormy sky above the sea, holding the golden sword low across his body, his great crimson-and-teal wings beating slowly, feathers ruffling in the wind. Red lightning crackles along the sword blade and his clawed hand. The giant crimson storm eagle above him slowly beats its wings, red lightning branches through the clouds, loose feathers and sparks drift past, his hair, beard and torn cape whip in the wind.
 The character keeps the same pose and does not walk or speak. The face stays steady and fierce, with at most one slow blink.
 The last frame must match the first frame so the video loops seamlessly.
 No text, no subtitles, no logos, no new objects, no new people, no new creatures.
 ```
 
-## 5c. คลิปแปลงร่าง (ใช้ภาพเริ่มต้นและภาพจบ)
+**ท่าไม้ตาย → `sunquangod-peng-attack.mp4`**
+```
+Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary warrior.
+Keep the character, face, armor, sword, wings, the storm eagle, colors and art style exactly the same as the image.
+He beats his wings once and dives at the viewer at blinding speed, slashing the golden sword in a wide arc of red lightning; the storm eagle screams and dives beside him, a storm of razor feathers and lightning bolts blasts outward.
+The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
+End on the character hovering again in a strong finishing pose, wings spread, the lightning slowly fading.
+No text, no subtitles, no logos, no new people, no new creatures.
+```
 
-ถ้าเครื่องมือให้ใส่ทั้งภาพแรกและภาพสุดท้ายได้ ให้ใส่ตามที่บอก ถ้าใส่ได้แค่ภาพเดียว ให้แนบภาพแรก
+## 5c. คลิปแปลงร่าง (ใช้ภาพแรกและภาพสุดท้าย)
 
-**คุน → เผิง → `sunquangod-to-peng.mp4`** (ภาพแรก `sunquangod-kun.jpg` · ภาพสุดท้าย `sunquangod-peng.jpg`)
+ถ้าเครื่องมือใส่ได้ทั้งภาพแรกและภาพสุดท้าย ให้ใส่ตามที่บอก ถ้าใส่ได้ภาพเดียว ให้แนบภาพแรก
+
+**คุน → เผิง → `sunquangod-to-peng.mp4`** (ภาพแรก `sunquangod.jpg` · ภาพสุดท้าย `sunquangod-peng.jpg`)
 ```
 A 3-second epic transformation of the same god, from the first image to the last image.
-The god on the whale's back crouches, the sea erupts around him in a towering column of water; teal scales on his body burst into crimson and teal feathers, two enormous wings tear open from his back, the whale beneath him turns into a giant storm bird of red lightning, and he launches upward into the stormy sky, ending exactly as the last image.
-Keep his face, beard, crown and armor design the same throughout. Dramatic lightning flash at the moment of change.
+The god riding the whale raises his sword; the sea erupts around him in a towering column of water and red lightning. The teal scales on his arms and chest burst into crimson-and-teal feathers, two enormous feathered wings tear open from his back, the whale beneath him dives and rises again from the spray as a giant crimson storm eagle, and he launches upward into the stormy sky, ending exactly as the last image.
+Keep his face, beard, horned crown, armor and golden sword the same throughout. Bright lightning flash at the moment of change.
 No text, no subtitles, no logos, no new people.
 ```
 
-**เผิง → คุน → `sunquangod-to-kun.mp4`** (ภาพแรก `sunquangod-peng.jpg` · ภาพสุดท้าย `sunquangod-kun.jpg`)
+**เผิง → คุน → `sunquangod-to-kun.mp4`** (ภาพแรก `sunquangod-peng.jpg` · ภาพสุดท้าย `sunquangod.jpg`)
 ```
 A 3-second epic transformation of the same god, from the first image to the last image.
-The god dives from the stormy sky straight down into the sea in a huge splash; his wings fold and dissolve into water, feathers become teal scales, the storm bird above crashes into the waves and rises as a giant whale beneath him, and he stands on its back raising a barrier of water, ending exactly as the last image.
-Keep his face, beard, crown and armor design the same throughout. Big wall of water at the moment of change.
+The winged god dives from the stormy sky straight into the sea in a huge splash; his wings fold and melt into water, the feathers turn back into teal scales, the storm eagle above crashes into the waves and surfaces as a giant whale beneath him, and he lands astride its back, raising his left hand as a teal whirl of water forms, ending exactly as the last image.
+Keep his face, beard, horned crown, armor and golden sword the same throughout. A great wall of water at the moment of change.
 No text, no subtitles, no logos, no new people.
 ```
