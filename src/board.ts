@@ -16,6 +16,7 @@ import {
   isRed,
   kindOf,
   matchFilter,
+  redBlackLeft,
   skillTargets,
   strikeLimit,
   validTargets,
@@ -963,6 +964,10 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
     t.push(`<button class="tag tag-form tag-star" data-act="myStars" title="แตะเพื่อดูดวงดาวของคุณ (คนอื่นไม่เห็น)">🌟 ดวงดาว ${p.starCount}/${MAX_STARS} <small>ⓘ</small></button>`);
   else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของจูกัดเหลียงเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
   if (p.roundUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของผู้เล่นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
+  if (p.alive && GENERALS[p.general]?.skills.some((x) => x.key === 'redBlack')) {
+    const [r, b] = [redBlackLeft(p, 'red'), redBlackLeft(p, 'black')];
+    tag(`แดงทลาย ดำฟื้น: รอบนี้เหลือ แดง ${r} ครั้ง ดำ ${b} ครั้ง`, `⭐ แดง ${r} · ดำ ${b}`);
+  }
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
   if (p.duo && DUO[p.duo] && (p.general === 'yanliang' || p.general === 'zhangzhao')) tag('ใครออกหน้าเทิร์นนี้', DUO[p.duo]);

@@ -2863,6 +2863,38 @@ describe('เตียวหยุน', () => {
     expect(me(s, 0).hand).toHaveLength(1);
   });
 
+  it('แดงทลาย: twice a round, counting only the times it was used; a new round from his next turn', () => {
+    let s = yun();
+    /** Plays a red supply; was he asked whose card to throw? */
+    const red = (answer: string) => {
+      const c = card('supply', 'heart');
+      me(s, 0).hand = [c];
+      me(s, 2).hand = [card('guard'), card('guard')];
+      let asked = false;
+      s = drive(applyAction(s, 'p0', { type: 'play', cardId: c.id }), any((st) => ((asked ||= !!st.prompt?.reason?.includes('ทิ้งการ์ดในมือของใคร')), undefined), choose('p0', answer, 'ของใคร')));
+      expect(me(s, 2).hand).toHaveLength(asked && answer !== 'no' ? 1 : 2);
+      return asked;
+    };
+    expect([red('no'), red('p2'), red('p2'), red('p2')]).toEqual([true, true, true, false]);
+    s = nextTurnOf(s, 0);
+    expect(red('p2')).toBe(true);
+  });
+
+  it('ดำฟื้น: twice a round, counting only the times it healed; red and black are counted apart', () => {
+    let s = yun();
+    const black = (hp: number) => {
+      const c = card('supply', 'spade');
+      me(s, 0).hand = [c];
+      me(s, 0).hp = hp;
+      s = drive(applyAction(s, 'p0', { type: 'play', cardId: c.id }));
+      return me(s, 0).hp;
+    };
+    me(s, 0).roundUsed = ['redBlack:red', 'redBlack:red'];
+    expect([black(2), black(1), black(1), black(1)]).toEqual([2, 2, 2, 1]);
+    s = nextTurnOf(s, 0);
+    expect(black(1)).toBe(2);
+  });
+
   it('ดำฟื้น: a black card in his own turn heals 1, gear included, never past full', () => {
     let s = yun();
     me(s, 0).hp = 1;
