@@ -1,7 +1,7 @@
 import { buildDeck, CARD_DEFS, SWORDS, cardLabel, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter, SUIT_SYMBOL } from './cards';
 import { GENERALS, GOD_TOKENS, MAX_STARS, hasSkill, isFemale, kingdomOf, skillDef, type SkillKey } from './generals';
 import { randInt, shuffle } from './rng';
-import { activeSkills, answersPrompt, cannotPlayReason, distance, weaponOf, handLimit, inKun, inPeng, inRange, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets, redReady } from './rules';
+import { activeSkills, answersPrompt, cannotPlayReason, distance, weaponOf, handLimit, inKun, inPeng, inRange, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets, redBlackLeft } from './rules';
 import type {
   EquipSlot,
   Element, Fx, Action, Card, CardKind, Suit, EffectInfo, GameState, JudgeKind, Player, Prompt, Role, SeatInfo, Task, Timers, Winner } from './types';
@@ -535,13 +535,14 @@ function noteUse(s: GameState, p: Player, c: Card) {
   p.lastSuit = c.suit;
 }
 
-/** เตียวหยุน's แดงทลาย ดำฟื้น: any card he uses, in anyone's turn; red once a round.
- *  Red is asked before the card takes effect, and saying no does not count. */
+/** เตียวหยุน's แดงทลาย ดำฟื้น: any card he uses, in anyone's turn; red once a round, black twice.
+ *  Red is asked before the card takes effect; saying no, or black at full life, does not count. */
 function redBlack(s: GameState, p: Player, c: Card) {
   if (!p.alive || !hasSkill(p, 'redBlack')) return;
   if (isRed(c)) {
-    if (redReady(p)) choice(s, 'spearStrip', p.id);
-  } else if (p.hp < p.maxHp) {
+    if (redBlackLeft(p, 'red') > 0) choice(s, 'spearStrip', p.id);
+  } else if (p.hp < p.maxHp && redBlackLeft(p, 'black') > 0) {
+    p.roundUsed.push('redBlack:black');
     heal(s, p, 1);
     log(s, `⭐ ${who(p)} แดงทลาย ดำฟื้น: ใช้การ์ดสีดำ ฟื้นพลังชีวิต 1 หน่วย (→ ${p.hp})`);
   }
@@ -3376,7 +3377,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     }
     case 'spearStrip': {
       const opts = s.players.filter((x) => x.alive && x.id !== p.id && x.hand.length).map((x) => ({ id: x.id, label: `${who(x)} (${x.hand.length} ใบ)` }));
-      if (!opts.length || !redReady(p)) return null;
+      if (!opts.length || redBlackLeft(p, 'red') < 1) return null;
       return { ...base, kind: 'choose', reason: 'แดงทลาย: ทิ้งการ์ดในมือของใคร 1 ใบ? (รอบละครั้ง)', options: [...opts, { id: 'no', label: 'ไม่ใช้' }] };
     }
     case 'spearPick':
@@ -4365,7 +4366,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     }
     case 'spearStrip': {
       if (!opt || opt === 'no') return;
-      me.roundUsed.push('redBlack');
+      me.roundUsed.push('redBlack:red');
       // shuffled, so a card's place says nothing about when it was drawn
       choice(s, 'spearPick', me.id, { tgt: opt, order: shuffle(s, getPlayer(s, opt).hand.map((c) => c.id)) });
       return;

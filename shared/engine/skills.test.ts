@@ -2880,7 +2880,7 @@ describe('เตียวหยุน', () => {
     expect(red('p2')).toBe(true);
   });
 
-  it('ดำฟื้น: heals as often as he likes, also after red has been used', () => {
+  it('ดำฟื้น: twice a round, counting only the times it healed, and apart from red', () => {
     let s = yun();
     const black = (hp: number) => {
       const c = card('supply', 'spade');
@@ -2889,8 +2889,10 @@ describe('เตียวหยุน', () => {
       s = drive(applyAction(s, 'p0', { type: 'play', cardId: c.id }));
       return me(s, 0).hp;
     };
-    me(s, 0).roundUsed = ['redBlack'];
-    expect([black(2), black(1), black(1), black(1), black(1)]).toEqual([2, 2, 2, 2, 2]);
+    me(s, 0).roundUsed = ['redBlack:red'];
+    expect([black(2), black(1), black(1), black(1)]).toEqual([2, 2, 2, 1]);
+    s = nextTurnOf(s, 0);
+    expect(black(1)).toBe(2);
   });
 
   it('ดำฟื้น: a black card in his own turn heals 1, gear included, never past full', () => {
