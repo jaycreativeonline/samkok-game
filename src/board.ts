@@ -769,7 +769,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${v.phase === 'over' ? overlay(v) : ''}
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
-      ${Date.now() < formPickHold ? '' : formPick(myPrompt, (formSwap = formSwap.filter((g) => formGroups(myPrompt)?.some(([x]) => x === g))))}
+      ${Date.now() < formPickHold ? '' : formPick(myPrompt, (formSwap = formSwap.filter((g) => formGroups(myPrompt)?.some(([x]) => x === g))), GENERALS[me.borrowed?.general ?? '']?.skills.find((x) => x.key === me.borrowed!.key)?.name)}
       ${starsOpen && !myPrompt && v.stars.length && v.phase !== 'over' ? starsBox(v, myTurn, starSel) : ''}
       ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? v.timers.tap * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
@@ -1036,7 +1036,7 @@ function formGroups(prompt: PlayerView['prompt']): [string, { id: string; label:
 }
 
 /** จอเจ๋า's เวทแปลงกาย: his forms laid out as full general cards, a button under each for each skill he may take, and a way to take none. */
-function formPick(prompt: PlayerView['prompt'], marked: string[] = []): string {
+function formPick(prompt: PlayerView['prompt'], marked: string[] = [], keep = ''): string {
   const groups = formGroups(prompt);
   if (!groups) return '';
   // throwing two away for a fresh one: offered only while the general deck still has cards
@@ -1045,7 +1045,7 @@ function formPick(prompt: PlayerView['prompt'], marked: string[] = []): string {
   return `<div class="overlay form-pick">
     <div class="fp-box">
       <div class="fp-title">🎭 เวทแปลงกาย</div>
-      <div class="fp-sub">เลือกสกิลจากร่างแปลงมาใช้จนถึงเริ่มเทิร์นถัดไป — ร่างที่เลือกจะถูกทิ้งไปเลย</div>
+      <div class="fp-sub">${keep ? `ตอนนี้ใช้สกิล <b>${esc(keep)}</b> อยู่ — เลือกสกิลใหม่มาแทนได้` : 'เลือกสกิลจากร่างแปลงมาใช้ สกิลอยู่จนกว่าจะเลือกอันใหม่มาแทน'} · ร่างที่เลือกจะถูกทิ้งไปเลย</div>
       <div class="fp-cards">${groups
         .map(
           ([g, opts]) => `<div class="fp-item">
@@ -1063,7 +1063,7 @@ function formPick(prompt: PlayerView['prompt'], marked: string[] = []): string {
       </div>`
           : ''
       }
-      <button class="btn ghost fp-skip" data-act="choose" data-id="no">ไม่ใช้ (เก็บร่างแปลงไว้)</button>
+      <button class="btn ghost fp-skip" data-act="choose" data-id="no">${keep ? `ใช้ ${esc(keep)} ต่อ` : 'ไม่ใช้'} (เก็บร่างแปลงไว้)</button>
     </div>
   </div>`;
 }
@@ -1686,7 +1686,7 @@ function formSkillCard(general: string, key: string, v: PlayerView, pid?: string
   const sk = GENERALS[general].skills.find((x) => x.key === key);
   const note = document.createElement('div');
   note.className = 'gzoom-note';
-  note.innerHTML = `🎭 ${who ? `${pname(who)}${who.id === v.you ? ' (คุณ)' : ''}` : 'จอเจ๋า'} แปลงเป็น<b>${esc(GENERALS[general].name)}</b> ใช้สกิล <b>${esc(sk?.name ?? '')}</b> จนถึงเริ่มเทิร์นถัดไป`;
+  note.innerHTML = `🎭 ${who ? `${pname(who)}${who.id === v.you ? ' (คุณ)' : ''}` : 'จอเจ๋า'} แปลงเป็น<b>${esc(GENERALS[general].name)}</b> ใช้สกิล <b>${esc(sk?.name ?? '')}</b> จนกว่าจะเลือกสกิลใหม่`;
   box.insertBefore(note, box.querySelector('.gcard'));
 }
 

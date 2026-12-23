@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
 import { botAction } from './bot';
-import { GENERALS, GOD_TOKENS } from './generals';
+import { GENERALS, GOD_TOKENS, hasSkill } from './generals';
 import { activeSkills, distance, skillTargets, handLimit, strikeLimit, targetsFor } from './rules';
 import { playerView, publicView } from './view';
 import type { Card, GameState, Player, Role, SeatInfo } from './types';
@@ -1256,7 +1256,7 @@ describe('จอเจ๋า (reworked)', () => {
     s = drive(strike(s, 0, 1));
     expect(me(s, 1).forms).toHaveLength(3);
   });
-  it('เวทแปลงกาย: a chosen form skill works until his next turn', () => {
+  it('เวทแปลงกาย: a chosen form skill is his and the form is gone', () => {
     let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
     me(s, 1).forms = ['zhangfei'];
     s = nextTurnOf(s, 1, (st) => (st.prompt?.player === 'p1' && st.prompt.reason?.includes('เวทแปลงกาย') ? { type: 'choose', id: st.prompt.options![0].id } : undefined));
@@ -1283,6 +1283,37 @@ describe('จอเจ๋า (reworked)', () => {
     expect(f).not.toContain('guanyu');
     expect(me(s, 1).spentForms).toEqual(['zhangfei', 'guanyu']);
     expect(me(s, 1).borrowed).toBeUndefined();
+  });
+  const take = (id: string): Handler => (st) =>
+    st.prompt?.player === 'p1' && st.prompt.reason?.includes('เวทแปลงกาย') ? { type: 'choose', id } : undefined;
+  it('เวทแปลงกาย: the skill stays turn after turn until another takes its place', () => {
+    let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
+    me(s, 1).forms = ['zhangfei', 'liushan'];
+    const first = GENERALS.zhangfei.skills.find((x) => x.type === 'main' && x.icon !== '⚖️')!.key;
+    s = nextTurnOf(s, 1, take(`zhangfei:${first}`));
+    expect(me(s, 1).borrowed).toEqual({ general: 'zhangfei', key: first });
+    s = nextTurnOf(s, 1, take('no')); // keeps it, and the form not used
+    expect(me(s, 1).borrowed?.key).toBe(first);
+    expect(me(s, 1).forms).toEqual(['liushan']);
+    me(s, 1).hp = 1;
+    s = nextTurnOf(s, 1, any(take('liushan:happyHere'), choose('p1', 'heal')));
+    // the new one replaces it, and works at the start of this very turn
+    expect(me(s, 1).borrowed).toEqual({ general: 'liushan', key: 'happyHere' });
+    expect(hasSkill(me(s, 1), first)).toBe(false);
+    expect(me(s, 1).hp).toBe(2);
+    // no forms left: nothing is asked about forms, the skill is still there
+    let asked = false;
+    s = nextTurnOf(s, 1, (st) => ((asked ||= !!st.prompt?.reason?.includes('เวทแปลงกาย')), undefined));
+    expect(asked).toBe(false);
+    expect(me(s, 1).borrowed?.key).toBe('happyHere');
+  });
+  it('เวทแปลงกาย: two forms may be thrown for a fresh one while he still has a skill', () => {
+    let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
+    me(s, 1).forms = ['guanyu', 'caocao'];
+    me(s, 1).borrowed = { general: 'liushan', key: 'happyHere' };
+    s = nextTurnOf(s, 1, any(take('swap:guanyu+caocao'), take('no')));
+    expect(me(s, 1).forms).toHaveLength(1);
+    expect(me(s, 1).borrowed?.key).toBe('happyHere');
   });
 });
 

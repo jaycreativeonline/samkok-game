@@ -919,7 +919,6 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       p.freeReach = false;
       p.rageNext = false;
       // things that last "until your next turn"
-      p.borrowed = undefined;
       p.sick = false;
       p.calendar = undefined;
       p.horseCap = false;
@@ -938,6 +937,8 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       p.poisoned = false;
       p.poisonUsed = false;
       log(s, `— เทิร์นที่ ${s.turn}: ${who(p)} (${gname(p)})`);
+      // จอเจ๋า changes form before anything else, so a skill that works at the start of a turn works in this one
+      if (hasSkill(p, 'shapeshift') && p.forms?.length) choice(s, 'shapeshift', p.id);
       return;
     }
     case 1: {
@@ -959,7 +960,6 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       if (hasSkill(p, 'twinPillars')) choice(s, 'twinPillars', p.id);
       if (hasSkill(p, 'twinGenerals')) choice(s, 'twinGenerals', p.id);
       for (const l of [...(p.letters ?? [])].reverse()) choice(s, 'letterGuess', p.id, { card: l.id });
-      if (hasSkill(p, 'shapeshift') && p.forms?.length) choice(s, 'shapeshift', p.id);
       return;
     }
     case 2: {
@@ -2999,7 +2999,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       // or, while not yet transformed, throw two forms away to deal one fresh one
       const f = p.forms ?? [];
       const swaps = f.flatMap((a, i) => f.slice(i + 1).map((b) => ({ id: `swap:${a}+${b}`, label: `ทิ้ง ${GENERALS[a].name} กับ ${GENERALS[b].name} แล้วสุ่มร่างใหม่ 1 ใบ` })));
-      return { ...base, kind: 'choose', reason: 'เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้จนถึงเทิร์นหน้า (ร่างที่เลือกจะถูกทิ้งไป)', options: [...opts, ...(generalDeck(s).length ? swaps : []), { id: 'no', label: 'ไม่ใช้' }] };
+      return { ...base, kind: 'choose', reason: `เวทแปลงกาย: เลือกสกิลจากร่างแปลงมาใช้ (ร่างที่เลือกจะถูกทิ้งไป)${p.borrowed ? ` แทน ${skillDef(p.borrowed.general, p.borrowed.key as SkillKey)?.name} ที่ใช้อยู่` : ''}`, options: [...opts, ...(generalDeck(s).length ? swaps : []), { id: 'no', label: p.borrowed ? 'ใช้สกิลเดิมต่อ' : 'ไม่ใช้' }] };
     }
     case 'arrange': {
       if (!d.ids) {
@@ -3838,7 +3838,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'shapeshift':
       if (opt?.startsWith('swap:')) {
         const [a, b] = opt.slice(5).split('+');
-        if (a === b || !me.forms?.includes(a) || !me.forms.includes(b) || me.borrowed || !generalDeck(s).length) throw new GameError('ตัวเลือกไม่ถูกต้อง');
+        if (a === b || !me.forms?.includes(a) || !me.forms.includes(b) || !generalDeck(s).length) throw new GameError('ตัวเลือกไม่ถูกต้อง');
         me.forms = me.forms.filter((g) => g !== a && g !== b);
         (me.spentForms ??= []).push(a, b);
         fx(s, { kind: 'formsBurn', to: me.id, label: '2' });
@@ -3851,12 +3851,13 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (opt && opt !== 'no') {
         const [general, key] = opt.split(':');
         if (!me.forms?.includes(general) || !borrowable(general).some((x) => x.key === key)) throw new GameError('ตัวเลือกไม่ถูกต้อง');
-        me.borrowed = { general, key };
+        me.borrowed = { general, key }; // until another takes its place
+        me.duo = undefined;
         // the form is spent: it is thrown away for good
         me.forms = me.forms.filter((g) => g !== general);
         (me.spentForms ??= []).push(general);
         fx(s, { kind: 'formSpent', to: me.id, label: general });
-        log(s, `🎭 ${who(me)} เวทแปลงกาย: แปลงเป็น${GENERALS[general].name} ใช้สกิล ${skillDef(general, key as SkillKey)?.name} จนถึงเทิร์นหน้า แล้วทิ้งร่างแปลงนั้นไป (เหลือ ${me.forms.length} ใบ)`);
+        log(s, `🎭 ${who(me)} เวทแปลงกาย: แปลงเป็น${GENERALS[general].name} ใช้สกิล ${skillDef(general, key as SkillKey)?.name} แล้วทิ้งร่างแปลงนั้นไป (เหลือ ${me.forms.length} ใบ)`);
       }
       return;
     case 'arrange': {

@@ -397,6 +397,9 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       return has('wen') && (strikes >= 2 || !has('yan')) ? 'wen' : opts[0].id;
     }
     case 'shapeshift':
+      // keeps a skill that still works, unless he has no room for more forms
+      if (me.borrowed && !me.gameUsed.includes(me.borrowed.key) && (me.forms?.length ?? 0) < 4) return 'no';
+      return opts.find((o) => o.id !== 'no')?.id ?? opts[0].id;
     case 'letterGuess':
     case 'pickSword':
       return opts.find((o) => o.id !== 'no')?.id ?? opts[0].id;
