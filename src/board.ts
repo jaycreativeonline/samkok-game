@@ -73,6 +73,8 @@ function poolFor(v: PlayerView, me: PublicPlayer, zone: CardZone | undefined, li
       return equipOf(me);
     case 'plans':
       return v.plans;
+    case 'stars':
+      return v.stars;
     case 'reveal':
       return v.reveal;
     case 'list':
@@ -212,7 +214,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return {
         count: skill.count,
         pool: filtered(poolFor(v, me, skill.zone), skill.filter),
-        tray: skill.zone === 'equipAll',
+        tray: skill.zone === 'equipAll' || skill.zone === 'stars',
+        title: skill.zone === 'stars' ? 'ดวงดาวของคุณ — เลือกใบที่จะทิ้ง' : undefined,
         optional: false,
         label: 'ใช้สกิล',
       };
@@ -957,7 +960,7 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   if (p.starCount && p.id === v.you && !v.puppetOf && !targetable)
     t.push(`<button class="tag tag-form tag-star" data-act="myStars" title="แตะเพื่อดูดวงดาวของคุณ (คนอื่นไม่เห็น)">🌟 ดวงดาว ${p.starCount}/${MAX_STARS} <small>ⓘ</small></button>`);
   else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของขงเบ้งเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
-  if (p.turnUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนจบเทิร์นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
+  if (p.roundUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของผู้เล่นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
   if (p.duo && DUO[p.duo] && (p.general === 'yanliang' || p.general === 'zhangzhao')) tag('ใครออกหน้าเทิร์นนี้', DUO[p.duo]);

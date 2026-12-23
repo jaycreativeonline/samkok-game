@@ -236,7 +236,7 @@ export type Task =
 export type PromptKind = 'guard' | 'strike' | 'elixir' | 'nullify' | 'discard' | 'pick' | 'choose' | 'cards' | 'role';
 
 /** Where a 'cards' prompt picks from. */
-export type CardZone = 'hand' | 'usable' | 'equipAll' | 'equipped' | 'plans' | 'reveal' | 'list';
+export type CardZone = 'hand' | 'usable' | 'equipAll' | 'equipped' | 'plans' | 'reveal' | 'list' | 'stars';
 
 export interface Prompt {
   player: string;

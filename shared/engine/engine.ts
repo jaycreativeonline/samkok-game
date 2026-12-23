@@ -1281,7 +1281,7 @@ const AT_ONCE = new Set([
   // a strike on its way
   'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
   // damage about to land
-  'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives', 'starShield',
+  'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
   // after damage
   'counter', 'wolfLook', 'unity', 'feign',
   // someone dying
@@ -1786,9 +1786,9 @@ function attackStopped(s: GameState, task: Extract<Task, { t: 'need' }>) {
 function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
   const tgt = getPlayer(s, task.tgt);
   if (!tgt.alive) return pop(s);
-  if (starsStop(task) && used(tgt.turnUsed, 'starShield')) {
+  if (starsStop(task) && used(tgt.roundUsed, 'starShield')) {
     pop(s);
-    log(s, `🌟 ${who(tgt)} ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนจบเทิร์นนี้`);
+    log(s, `🌟 ${who(tgt)} ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายในรอบนี้`);
     fx(s, { kind: 'guard', to: tgt.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
     return;
   }
@@ -1822,8 +1822,6 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
       if (hasSkill(tgt, 'betrayWorld') && tok(tgt) >= 3 && alivePlayers(s).some((x) => x.id !== tgt.id && inRange(tableFor(s), tgt, x.id))) choice(s, 'betrayWorld', tgt.id, { tgt: tgt.id });
       // เตียวเสี้ยนเทพ's เก้าหางเก้าชีวิต
       if (hasSkill(tgt, 'nineLives') && tok(tgt) >= 3) choice(s, 'nineLives', tgt.id, { tgt: tgt.id });
-      // ขงเบ้งเทพ's ฟ้าคุ้มมังกรหลับ
-      if (hasSkill(tgt, 'starShield') && tgt.stars?.length && starsStop(task)) choice(s, 'starShield', tgt.id, { tgt: tgt.id });
     }
     return;
   }
@@ -3292,16 +3290,6 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (!dmg || tok(p) < 3) return null;
       return { ...base, kind: 'choose', reason: `เก้าหางเก้าชีวิต: คุณจะได้รับความเสียหาย ${dmg.n} หน่วย — ใช้หาง 3 อัน ยกเลิก? (มี ${tok(p)} อัน)`, options: yesNo('ใช้หาง 3 อัน') };
     }
-    case 'starShield': {
-      const dmg = liveDamage(s, p.id);
-      if (!dmg || !p.stars?.length) return null;
-      return {
-        ...base,
-        kind: 'choose',
-        reason: `ฟ้าคุ้มมังกรหลับ: คุณจะได้รับความเสียหาย ${dmg.n} หน่วย — ทิ้งดวงดาวใบไหน เพื่อไม่ได้รับความเสียหายจนจบเทิร์นนี้? (มี ${p.stars.length} ใบ)`,
-        options: [...p.stars.map((c) => ({ id: String(c.id), label: cardLabel(c) })), { id: 'no', label: 'ไม่ใช้' }],
-      };
-    }
     case 'wolfLook': {
       const t = getPlayer(s, d.src);
       if (!t.alive || tok(p) < 3) return null;
@@ -4261,18 +4249,6 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       log(s, `🦊 ${who(me)} เก้าหางเก้าชีวิต: ยกเลิกความเสียหาย`);
       return;
     }
-    case 'starShield': {
-      const dmg = liveDamage(s, me.id);
-      const i = (me.stars ?? []).findIndex((c) => String(c.id) === opt);
-      if (i < 0 || !dmg) return;
-      const [c] = me.stars!.splice(i, 1);
-      s.discard.push(c);
-      me.turnUsed.push('starShield');
-      dmg.cancelled = true;
-      fx(s, { kind: 'guard', to: me.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
-      log(s, `🌟 ${who(me)} ฟ้าคุ้มมังกรหลับ: ทิ้งดวงดาว ${cardLabel(c)} (เหลือ ${me.stars!.length}) ไม่ได้รับความเสียหายจนจบเทิร์นนี้ ยกเว้นสายฟ้า`);
-      return;
-    }
     case 'wolfLook': {
       if (!opt || opt === 'no') return;
       const t = getPlayer(s, d.src);
@@ -4770,7 +4746,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
   if (!spec || !activeSkills(me, tableFor(s)).some((x) => x.key === key)) throw new GameError('ใช้สกิลนี้ตอนนี้ไม่ได้');
   if (key === 'starSwap') return swapStars(s, me, cardIds);
   if (new Set(cardIds).size !== cardIds.length || cardIds.length !== spec.count) throw new GameError(`ต้องเลือกการ์ด ${spec.count} ใบ`);
-  const pool = spec.zone === 'equipAll' ? [...usable(me), ...equipCards(me)] : usable(me);
+  const pool = spec.zone === 'stars' ? (me.stars ?? []) : spec.zone === 'equipAll' ? [...usable(me), ...equipCards(me)] : usable(me);
   const cards = cardIds.map((id) => {
     const c = pool.find((x) => x.id === id);
     if (!c) throw new GameError('ไม่มีการ์ดใบนี้');
@@ -4948,6 +4924,14 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       s.stack.push({ t: 'aoeAsk', kind: 'sweep', src: me.id, targets: hit.map((p) => p.id), answers: {}, note: 'กวาดล้างโลหิต' });
       // the price is paid first
       s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
+      return;
+    }
+    case 'starShield': {
+      me.roundUsed.push('starShield');
+      me.stars = me.stars!.filter((c) => c.id !== cards[0].id);
+      s.discard.push(cards[0]);
+      fx(s, { kind: 'guard', to: me.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
+      log(s, `🌟 ${who(me)} ฟ้าคุ้มมังกรหลับ: ทิ้งดวงดาว ${cardLabel(cards[0])} (เหลือ ${me.stars.length}) รอบนี้ไม่ได้รับความเสียหาย ยกเว้นสายฟ้า`);
       return;
     }
     case 'spadeHeal': {

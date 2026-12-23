@@ -234,7 +234,7 @@ export interface SkillSpec {
   /** Cards to pay / convert. */
   count: number;
   filter: CardFilter;
-  zone: 'usable' | 'equipAll';
+  zone: 'usable' | 'equipAll' | 'stars';
   target: SkillTarget;
   /** The skill this action belongs to, when one skill has several actions. */
   owner?: string;
@@ -251,6 +251,7 @@ const SPECS: SkillSpec[] = [
   { key: 'spearElixir', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♥ = ยาวิเศษ)', count: 1, filter: 'heart', zone: 'usable', target: 'hurt' },
   { key: 'spearFire', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♦ = โจมตีไฟ)', count: 1, filter: 'diamond', zone: 'usable', target: 'strike' },
   { key: 'starSwap', owner: 'sevenStars', label: 'โคมเจ็ดดาว (แลกดวงดาวกับการ์ดในมือ)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'starShield', label: 'ฟ้าคุ้มมังกรหลับ (ทิ้งดวงดาว 1 ใบ)', count: 1, filter: 'any', zone: 'stars', target: null },
   { key: 'invest', label: 'ลงทุนคน (มอบการ์ด 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'palaceSpy', label: 'สายลับในวัง', count: 0, filter: 'any', zone: 'usable', target: 'spy' },
   { key: 'gift', label: 'ของกำนัลแด่นารี', count: 1, filter: 'any', zone: 'usable', target: 'female' },
@@ -325,6 +326,8 @@ export function activeSkills(me: TablePlayer, players: TablePlayer[] = []): Skil
         return true;
       case 'starSwap':
         return (me.stars?.length ?? me.starCount ?? 0) > 0;
+      case 'starShield':
+        return !me.roundUsed.includes('starShield') && (me.stars?.length ?? me.starCount ?? 0) > 0;
       case 'redCliffBurn':
         return players.some((p) => p.alive && p.fireChain);
       case 'gaopingCoup':

@@ -197,6 +197,9 @@ function cardValue(me: Player, c: Card): number {
   }
 }
 
+/** ขงเบ้งเทพ under ฟ้าคุ้มมังกรหลับ: only lightning hurts him. */
+const shielded = (p: Player) => p.roundUsed.includes('starShield');
+
 /** What a card is worth to ขงเบ้งเทพ in hand rather than among his stars (does not depend on the rest of the hand). */
 function starValue(me: Player, c: Card): number {
   const slot = CARD_DEFS[c.def].slot;
@@ -466,11 +469,6 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     case 'nineLives':
     case 'tyrantUndying':
       return 'yes';
-    case 'starShield': {
-      // the least useful star goes
-      const c = [...(me.stars ?? [])].sort((a, b) => starValue(me, a) - starValue(me, b))[0];
-      return c ? String(c.id) : 'no';
-    }
     case 'betrayWorld': {
       const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
       return t ? t.id : 'no';
@@ -636,7 +634,8 @@ function playTurn(s: GameState, me: Player): Action {
     ids
       .map((id) => getPlayer(s, id))
       .filter((p) => isEnemy(s, me, p))
-      .sort((a, b) => attitude(s, me, b) - attitude(s, me, a) || a.hp - b.hp);
+      // whoever cannot be hurt this round comes last
+      .sort((a, b) => Number(shielded(a)) - Number(shielded(b)) || attitude(s, me, b) - attitude(s, me, a) || a.hp - b.hp);
   const friends = (ids: string[]) => ids.map((id) => getPlayer(s, id)).filter((p) => isFriend(s, me, p));
   const skills = activeSkills(me, table);
   const skill = (key: string) => skills.find((x) => x.key === key);
@@ -648,6 +647,12 @@ function playTurn(s: GameState, me: Player): Action {
     const n = stars.findIndex((c, i) => !hand[i] || starValue(me, c) <= starValue(me, hand[i]));
     const pairs = n < 0 ? stars.length : n;
     if (pairs) return { type: 'skill', key: 'starSwap', cardIds: [...stars.slice(0, pairs), ...hand.slice(0, pairs)].map((c) => c.id) };
+  }
+
+  // ...then the least useful star left keeps him from harm until his next turn
+  if (skill('starShield')) {
+    const c = [...me.stars!].sort((a, b) => starValue(me, a) - starValue(me, b))[0];
+    return { type: 'skill', key: 'starShield', cardIds: [c.id] };
   }
 
   // 1. Equipment
@@ -936,6 +941,7 @@ function playTurn(s: GameState, me: Player): Action {
   // 7. Strike
   for (const c of byKind('strike')) {
     let target = enemies(validTargets(table, me.id, c))[0];
+    if (target && shielded(target) && c.def !== 'thunderStrike') continue;
     // Late in the game a ruler-side bot with no leads strikes an unknown player rather than stalling.
     if (!target && s.turn > 25 && (me.role === 'ruler' || me.role === 'loyal')) {
       target = s.players
