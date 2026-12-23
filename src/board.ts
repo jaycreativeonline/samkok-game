@@ -205,7 +205,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         label: pr.kind === 'discard' ? 'ทิ้งการ์ด' : 'ยืนยัน',
         // a revealed hand is shown in full; only the cards that fit the filter can be picked
         shown: zone === 'reveal' ? all : undefined,
-        title: zone === 'reveal' ? `การ์ดในมือที่คุณเห็น (${all.length} ใบ) — เลือกได้เฉพาะใบที่ไม่จาง` : undefined,
+        title: zone === 'reveal' ? `การ์ดในมือที่คุณเห็น (${all.length} ใบ) — เลือกได้เฉพาะใบที่ไม่จาง` : zone === 'stars' ? 'ดวงดาวของคุณ (คนอื่นไม่เห็น) — เลือกใบที่จะใช้' : undefined,
       };
     }
     if (pr && altMode && pr.alt) {
@@ -215,8 +215,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       return {
         count: skill.count,
         pool: filtered(poolFor(v, me, skill.zone), skill.filter),
-        tray: skill.zone === 'equipAll' || skill.zone === 'stars',
-        title: skill.zone === 'stars' ? 'ดวงดาวของคุณ — เลือกใบที่จะทิ้ง' : undefined,
+        tray: skill.zone === 'equipAll',
         optional: false,
         label: 'ใช้สกิล',
       };
@@ -963,7 +962,7 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   if (p.starCount && p.id === v.you && !v.puppetOf && !targetable)
     t.push(`<button class="tag tag-form tag-star" data-act="myStars" title="แตะเพื่อดูดวงดาวของคุณ (คนอื่นไม่เห็น)">🌟 ดวงดาว ${p.starCount}/${MAX_STARS} <small>ⓘ</small></button>`);
   else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของจูกัดเหลียงเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
-  if (p.roundUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของผู้เล่นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
+  if (p.starShield) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของจูกัดเหลียงเทพ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
   if (p.alive && GENERALS[p.general]?.skills.some((x) => x.key === 'redBlack')) {
     const [r, b] = [redBlackLeft(p, 'red'), redBlackLeft(p, 'black')];
     tag(`แดงทลาย ดำฟื้น: รอบนี้เหลือ แดง ${r} ครั้ง ดำ ${b} ครั้ง`, `⭐ แดง ${r} · ดำ ${b}`);

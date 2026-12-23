@@ -197,8 +197,8 @@ function cardValue(me: Player, c: Card): number {
   }
 }
 
-/** จูกัดเหลียงเทพ under ฟ้าคุ้มมังกรหลับ: only lightning hurts him. */
-const shielded = (p: Player) => p.roundUsed.includes('starShield');
+/** Under จูกัดเหลียงเทพ's ฟ้าคุ้มมังกรหลับ: only lightning hurts them. */
+const shielded = (p: Player) => !!p.starShield;
 
 /** What a card is worth to จูกัดเหลียงเทพ in hand rather than among his stars (does not depend on the rest of the hand). */
 function starValue(me: Player, c: Card): number {
@@ -322,6 +322,15 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     case 'bloodSword': {
       const t = getPlayer(s, d.tgt);
       return me.hp >= 3 && isEnemy(s, me, t) && t.hp <= 2 ? 'yes' : 'no';
+    }
+    case 'starShield': {
+      // himself, and with stars to spare the friends (his ruler first) who are close to death
+      const left = me.stars!.length - d.picked.length;
+      const weak = s.players
+        .filter((p) => p.alive && p.id !== me.id && isFriend(s, me, p) && p.hp <= (p.role === 'ruler' ? 3 : 2))
+        .sort((a, b) => Number(b.role === 'ruler') - Number(a.role === 'ruler') || a.hp - b.hp);
+      const want = [...(me.hp <= 3 || left >= 4 ? [me.id] : []), ...(left >= 2 ? weak.map((p) => p.id) : [])];
+      return want.find((id) => !d.picked.includes(id)) ?? 'no';
     }
     case 'eastWind': {
       const j = s.stack[s.stack.length - 2];
@@ -521,6 +530,16 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
   switch (key) {
     case 'heroesPick':
       return take(dearest(me, pool));
+    case 'starShieldPay':
+      return take([...pool].sort((a, b) => starValue(me, a) - starValue(me, b)));
+    case 'starOmen': {
+      const j = s.stack[s.stack.length - 2];
+      if (j?.t !== 'judge' || !j.card) return pass;
+      const t = getPlayer(s, j.who);
+      const friend = t.id === me.id || isFriend(s, me, t);
+      if (judgeGood(j.kind, j.card) === friend || (!friend && !isEnemy(s, me, t))) return pass;
+      return take([...pool].sort((a, b) => starValue(me, a) - starValue(me, b)).filter((c) => judgeGood(j.kind, c) === friend));
+    }
     case 'fateStars': {
       const j = s.stack[s.stack.length - 2];
       if (j?.t !== 'judge' || !j.card) return pass;
@@ -654,12 +673,6 @@ function playTurn(s: GameState, me: Player): Action {
     const n = stars.findIndex((c, i) => !hand[i] || starValue(me, c) <= starValue(me, hand[i]));
     const pairs = n < 0 ? stars.length : n;
     if (pairs) return { type: 'skill', key: 'starSwap', cardIds: [...stars.slice(0, pairs), ...hand.slice(0, pairs)].map((c) => c.id) };
-  }
-
-  // ...then the least useful star left keeps him from harm until his next turn
-  if (skill('starShield')) {
-    const c = [...me.stars!].sort((a, b) => starValue(me, a) - starValue(me, b))[0];
-    return { type: 'skill', key: 'starShield', cardIds: [c.id] };
   }
 
   // 1. Equipment

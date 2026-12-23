@@ -396,6 +396,18 @@ function gainStars(s: GameState, p: Player, n: number, why: string) {
   fx(s, { kind: 'gear', to: p.id, label: `🌟 +${got} ดวงดาว`, good: true });
 }
 
+/** ฟ้าคุ้มมังกรหลับ: the stars go, and each chosen player is safe until his next turn starts. */
+function shieldWithStars(s: GameState, me: Player, ids: string[], stars: Card[]) {
+  const thrown = [...stars];
+  me.stars = me.stars!.filter((c) => !thrown.some((x) => x.id === c.id));
+  s.discard.push(...thrown);
+  for (const id of ids) {
+    getPlayer(s, id).starShield = me.id;
+    fx(s, { kind: 'guard', to: id, from: id === me.id ? undefined : me.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
+  }
+  log(s, `🌟 ${who(me)} ฟ้าคุ้มมังกรหลับ: ทิ้งดวงดาว ${thrown.map(cardLabel).join(', ')} (เหลือ ${me.stars.length}) คุ้มครอง ${ids.map((id) => who(getPlayer(s, id))).join(', ')} จนถึงเทิร์นหน้าของ ${who(me)} ยกเว้นสายฟ้า`);
+}
+
 /** Damage จูกัดเหลียงเทพ's stars can stop: anything but lightning (a loss of life is not damage). */
 const starsStop = (t: Extract<Task, { t: 'damage' }>) => t.via !== 'loss' && t.el !== 'thunder' && t.tag !== 'bolt';
 
@@ -919,6 +931,7 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       for (const x of s.players) {
         x.turnUsed = [];
         x.rangeBonus = 0;
+        if (x.starShield === p.id) x.starShield = undefined; // the round จูกัดเหลียงเทพ kept them safe for is over
       }
       p.roundUsed = [];
       p.strikesUsed = 0;
@@ -1097,6 +1110,9 @@ function stepTurnEnd(s: GameState, task: Extract<Task, { t: 'turnEnd' }>) {
         drawLog(s, p, 2, 'บทเพลงครบสี่ดอก (ใช้/ทิ้งครบ ♠♥♣♦): ฟื้นพลังชีวิต 1 หน่วย และ');
       }
       return;
+    case 5:
+      if (hasSkill(p, 'starShield') && p.stars?.length) choice(s, 'starShield', p.id, { picked: [] });
+      return;
     default:
       pop(s);
       nextTurn(s);
@@ -1135,6 +1151,8 @@ function kill(s: GameState, p: Player, killerId: string | null) {
   p.delayed = [];
   p.letters = [];
   p.stars = [];
+  p.starShield = undefined;
+  for (const x of s.players) if (x.starShield === p.id) x.starShield = undefined; // no next turn of his to end it
   p.chained = false;
   p.fireChain = false;
   for (const x of s.players) if (x.controlledBy === p.id) x.controlledBy = undefined;
@@ -1802,7 +1820,7 @@ function attackStopped(s: GameState, task: Extract<Task, { t: 'need' }>) {
 function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
   const tgt = getPlayer(s, task.tgt);
   if (!tgt.alive) return pop(s);
-  if (starsStop(task) && used(tgt.roundUsed, 'starShield')) {
+  if (starsStop(task) && tgt.starShield) {
     pop(s);
     log(s, `🌟 ${who(tgt)} ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายในรอบนี้`);
     fx(s, { kind: 'guard', to: tgt.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
@@ -2230,6 +2248,15 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
     const sy = holders(s, 'fateStars').find((x) => tok(x) >= 2);
     if (sy) {
       choice(s, 'fateStars', sy.id, { who: p.id });
+      return;
+    }
+  }
+  // จูกัดเหลียงเทพ's ดาราพลิกชะตาฟ้า: a star of his in place of a lightning result
+  if (task.kind === 'lightning' && !task.omen) {
+    task.omen = true;
+    const zg = holders(s, 'starOmen').find((x) => x.stars?.length);
+    if (zg) {
+      choice(s, 'starOmen', zg.id, { who: p.id });
       return;
     }
   }
@@ -3333,6 +3360,33 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       const n = Math.min(2, list.length);
       return { ...base, kind: 'cards', zone: 'list', list, filter: 'any', count: n, optional: true, reason: `รวบรวมคนเก่งใต้หล้า: เลือกการ์ด ${n} ใบจากผู้ที่เพิ่งตาย` };
     }
+    case 'starShield': {
+      const picked = d.picked as string[];
+      const left = fromCurrent(s).filter((x) => x.alive && !picked.includes(x.id)); // himself first
+      if (!p.alive || !left.length || picked.length >= (p.stars?.length ?? 0)) return null;
+      return {
+        ...base,
+        kind: 'choose',
+        reason: `ฟ้าคุ้มมังกรหลับ: คุ้มครองใคร? ใช้ดวงดาวคนละ 1 ใบ (มี ${p.stars!.length} ใบ${picked.length ? ` · เลือกแล้ว: ${picked.map((id) => (id === p.id ? 'ตัวเอง' : who(getPlayer(s, id)))).join(', ')}` : ''})`,
+        options: [...left.map((x) => ({ id: x.id, label: x.id === p.id ? '🌟 ตัวเอง' : `🌟 ${who(x)}` })), { id: 'no', label: picked.length ? `พอแล้ว (ทิ้งดาว ${picked.length} ใบ)` : 'ไม่ใช้' }],
+      };
+    }
+    case 'starShieldPay':
+      return { ...base, kind: 'cards', zone: 'stars', filter: 'any', count: d.picked.length, reason: `ฟ้าคุ้มมังกรหลับ: เลือกดวงดาวที่จะทิ้ง ${d.picked.length} ใบ` };
+    case 'starOmen': {
+      const j = s.stack[s.stack.length - 2];
+      if (j?.t !== 'judge' || !j.card || !p.stars?.length) return null;
+      const t = getPlayer(s, j.who);
+      return {
+        ...base,
+        kind: 'cards',
+        zone: 'stars',
+        filter: 'any',
+        count: 1,
+        optional: true,
+        reason: `ดาราพลิกชะตาฟ้า: ${t.id === p.id ? 'คุณ' : who(t)} เปิดตัดสินฟ้าผ่าได้ ${cardLabel(j.card)} (${judgeGood(j.kind, j.card) ? 'ฟ้าไม่ผ่า' : 'ฟ้าผ่า!'}) ใช้ดวงดาว 1 ใบแทนผลนี้ไหม? (♠ = ฟ้าผ่า)`,
+      };
+    }
     case 'fateStars': {
       const j = s.stack[s.stack.length - 2];
       if (j?.t !== 'judge' || !j.card || tok(p) < 2) return null;
@@ -4306,6 +4360,30 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       }
       if (cards.length) log(s, `⚜️ ${who(me)} รวบรวมคนเก่งใต้หล้า: เก็บ ${cards.map(cardLabel).join(', ')}`);
       return;
+    case 'starShield': {
+      const picked = [...(d.picked as string[])];
+      if (opt && opt !== 'no') picked.push(opt);
+      if (!picked.length) return;
+      const more = opt !== 'no' && picked.length < me.stars!.length && alivePlayers(s).some((x) => !picked.includes(x.id));
+      if (more) choice(s, 'starShield', me.id, { picked });
+      else if (picked.length < me.stars!.length) choice(s, 'starShieldPay', me.id, { picked });
+      else shieldWithStars(s, me, picked, me.stars!);
+      return;
+    }
+    case 'starShieldPay':
+      shieldWithStars(s, me, d.picked, cards);
+      return;
+    case 'starOmen': {
+      const j = s.stack[s.stack.length - 1];
+      if (!cards.length || j?.t !== 'judge' || !j.card) return;
+      const c = cards[0];
+      me.stars = me.stars!.filter((x) => x.id !== c.id);
+      s.discard.push(c);
+      log(s, `🌟 ${who(me)} ดาราพลิกชะตาฟ้า: เปลี่ยนผลตัดสินฟ้าผ่าของ ${who(getPlayer(s, j.who))} จาก ${cardLabel(j.card)} เป็น ${cardLabel(c)} (ดวงดาวเหลือ ${me.stars.length})`);
+      fx(s, { kind: 'judge', to: j.who, label: '🌟 ดาราพลิกชะตาฟ้า: ฟ้าผ่า', card: c, good: judgeGood(j.kind, c) });
+      j.card = c;
+      return;
+    }
     case 'fateStars': {
       const j = s.stack[s.stack.length - 1];
       if (!cards.length || j?.t !== 'judge' || !j.card) return;
@@ -4440,6 +4518,8 @@ export function zoneCards(s: GameState, me: Player, prompt: Prompt): Card[] {
       return equipCards(me);
     case 'plans':
       return me.plans;
+    case 'stars':
+      return me.stars ?? [];
     case 'reveal':
       return s.reveal?.player === me.id ? s.reveal.cards : [];
     case 'list':
@@ -4763,7 +4843,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
   if (!spec || !activeSkills(me, tableFor(s)).some((x) => x.key === key)) throw new GameError('ใช้สกิลนี้ตอนนี้ไม่ได้');
   if (key === 'starSwap') return swapStars(s, me, cardIds);
   if (new Set(cardIds).size !== cardIds.length || cardIds.length !== spec.count) throw new GameError(`ต้องเลือกการ์ด ${spec.count} ใบ`);
-  const pool = spec.zone === 'stars' ? (me.stars ?? []) : spec.zone === 'equipAll' ? [...usable(me), ...equipCards(me)] : usable(me);
+  const pool = spec.zone === 'equipAll' ? [...usable(me), ...equipCards(me)] : usable(me);
   const cards = cardIds.map((id) => {
     const c = pool.find((x) => x.id === id);
     if (!c) throw new GameError('ไม่มีการ์ดใบนี้');
@@ -4957,14 +5037,6 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       s.stack.push({ t: 'aoeAsk', kind: 'sweep', src: me.id, targets: hit.map((p) => p.id), answers: {}, note: 'กวาดล้างโลหิต' });
       // the price is paid first
       s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
-      return;
-    }
-    case 'starShield': {
-      me.roundUsed.push('starShield');
-      me.stars = me.stars!.filter((c) => c.id !== cards[0].id);
-      s.discard.push(cards[0]);
-      fx(s, { kind: 'guard', to: me.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
-      log(s, `🌟 ${who(me)} ฟ้าคุ้มมังกรหลับ: ทิ้งดวงดาว ${cardLabel(cards[0])} (เหลือ ${me.stars.length}) รอบนี้ไม่ได้รับความเสียหาย ยกเว้นสายฟ้า`);
       return;
     }
     case 'spadeHeal': {

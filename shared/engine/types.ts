@@ -126,6 +126,8 @@ export interface Player {
   letters?: Card[];
   /** จูกัดเหลียงเทพ's ดวงดาว: cards kept apart from the hand (only the owner sees them). */
   stars?: Card[];
+  /** Safe from any damage but lightning until this player's (จูกัดเหลียงเทพ's) next turn starts. */
+  starShield?: string;
   /** เตียวคับ: which sword's effect is in use. */
   activeSword?: 'weapon' | 'weapon2';
   /** ม้าเท้ง's ม้ารับดาบแทน: damage is capped at 1 until his next turn. */
@@ -228,7 +230,7 @@ export type Task =
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
   | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
   /** about: who the judgment is aimed at (เตียวก๊ก's ไท่ผิงเต้า). */
-  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string; by?: string; fated?: boolean }
+  | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string; by?: string; fated?: boolean; omen?: boolean }
   /** ask: set once it is put to its player together with other players' questions. pre: their answer, kept until everyone has answered. retry: someone else got the card first. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { t: 'choice'; key: string; who: string; data: any; ask?: number; pre?: { cardIds?: number[]; id?: string }; retry?: boolean };

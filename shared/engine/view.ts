@@ -42,6 +42,7 @@ export interface PublicPlayer {
   letterCount: number;
   /** จูกัดเหลียงเทพ: how many stars he holds (which cards only he sees), and whether they protect him this turn. */
   starCount?: number;
+  starShield?: string;
   /** Who of a pair is out this turn (yan / wen, hong / zhao). */
   duo?: string;
   /** ลิบอง's แสร้งป่วย is up. */
@@ -166,6 +167,7 @@ export function publicView(s: GameState): PublicView {
       formCount: p.forms?.length ?? 0,
       letterCount: p.letters?.length ?? 0,
       starCount: p.stars?.length ?? 0,
+      starShield: p.starShield,
       duo: p.duo,
       sick: !!p.sick,
       escorted: !!p.escorted,
