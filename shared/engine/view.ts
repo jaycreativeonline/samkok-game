@@ -213,7 +213,8 @@ export function privateView(s: GameState, playerId: string): PrivateView {
 export function combineView(pub: PublicView, priv: PrivateView, you: string): PlayerView {
   const players = pub.players.map((p) => (p.id === you && !p.general ? { ...p, general: priv.general } : p));
   // a question put to several players at once reads as your own question if you are one of them
-  const prompt = pub.prompt?.group?.includes(you) ? { ...pub.prompt, player: you } : pub.prompt;
+  const own = pub.prompt?.asks?.[you];
+  const prompt = own ? { ...own, player: you, group: pub.prompt!.group } : pub.prompt?.group?.includes(you) ? { ...pub.prompt, player: you } : pub.prompt;
   return {
     ...pub,
     prompt,

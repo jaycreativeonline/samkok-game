@@ -2714,3 +2714,174 @@ describe('เตียวหยุน', () => {
     expect(me(s, 0).hp).toBe(2);
   });
 });
+
+describe('ถามผู้เล่นพร้อมกัน', () => {
+  const pass = (s: GameState, id: string) => applyAction(s, id, { type: 'respond', cardIds: [], ask: playerView(s, id).prompt!.ask });
+  const choose = (s: GameState, id: string, opt: string) => applyAction(s, id, { type: 'choose', id: opt, ask: playerView(s, id).prompt!.ask });
+  const until = (s: GameState, stop: (s: GameState) => boolean) => {
+    for (let i = 0; i < 40 && s.prompt && !stop(s); i++) s = drive(s, undefined, 1);
+    return s;
+  };
+
+  it('someone dying: everyone is asked for an elixir at once, and the first one given saves them', () => {
+    let s = table(['caocao', 'xuchu', 'guojia', 'zhenji']);
+    const e1 = card('elixir');
+    const e2 = card('elixir');
+    me(s, 1).hp = 1;
+    me(s, 1).hand = [e1];
+    me(s, 3).hand = [e2];
+    s = until(strike(s, 0, 1), (x) => x.prompt?.kind === 'elixir');
+    expect(s.prompt!.group).toEqual(['p0', 'p1', 'p2', 'p3']);
+    expect(playerView(s, 'p1').prompt!.reason).toContain('คุณกำลังจะตาย');
+    expect(playerView(s, 'p2').prompt!.reason).toContain('P1');
+    const old = playerView(s, 'p1').prompt!.ask;
+    s = pass(s, 'p2');
+    expect(s.prompt!.group).toEqual(['p0', 'p1', 'p3']);
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [e2.id] });
+    expect(me(s, 1)).toMatchObject({ alive: true, hp: 1 });
+    // the dying player pressed at the same moment: too late, and the elixir is kept
+    expect(() => applyAction(s, 'p1', { type: 'respond', cardIds: [e1.id], ask: old })).toThrow('คำถามนี้ผ่านไปแล้ว');
+    expect(me(s, 1).hand).toHaveLength(1);
+  });
+
+  it('someone two below: a first elixir is not enough, those still in are asked again; all pass means death', () => {
+    let s = table(['caocao', 'xuchu', 'guojia', 'zhenji']);
+    const e = card('elixir');
+    me(s, 1).hp = 1;
+    me(s, 3).hand = [e];
+    P(s, 0).bonusDmg = 1;
+    s = until(strike(s, 0, 1), (x) => x.prompt?.kind === 'elixir');
+    s = pass(s, 'p2');
+    const ask = s.prompt!.ask;
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [e.id] });
+    expect(s.prompt!.group).toEqual(['p0', 'p1', 'p3']);
+    expect(s.prompt!.ask).not.toBe(ask);
+    for (const id of ['p3', 'p0', 'p1']) s = pass(s, id);
+    expect(me(s, 1).alive).toBe(false);
+  });
+
+  it('rescue skills and elixirs are offered together, each player seeing their own question', () => {
+    let s = table(['zhangfei', 'guojia', 'dianwei', 'caocao']);
+    const holder = Object.keys(GENERALS).find((k) => GENERALS[k].skills.some((x) => x.key === 'guardLord'))!;
+    P(s, 2).general = holder;
+    P(s, 2).hp = 3;
+    me(s, 1).hp = 1;
+    s = until(strike(s, 0, 1), (x) => !!x.prompt?.asks?.p2);
+    expect(s.prompt!.group!.sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
+    expect(playerView(s, 'p2').prompt).toMatchObject({ kind: 'choose', player: 'p2' });
+    expect(playerView(s, 'p1').prompt).toMatchObject({ kind: 'elixir', player: 'p1' });
+    // someone answers the elixir question lying below the skill question
+    s = pass(s, 'p3');
+    expect(s.prompt!.group!.sort()).toEqual(['p0', 'p1', 'p2']);
+    const no = choose(s, 'p2', 'no');
+    expect(playerView(no, 'p2').prompt).toMatchObject({ kind: 'elixir', player: 'p2' }); // then his own elixir question
+    s = choose(s, 'p2', 'yes');
+    expect(me(s, 1)).toMatchObject({ alive: true, hp: 1 });
+    expect(me(s, 2).hp).toBe(2);
+    expect(s.prompt).toBeNull();
+  });
+
+  it('several Shu generals may take the blow for Liu Shan: all asked at once, one takes it, the rest are let go', () => {
+    let s = table(['caocao', 'liushan', 'zhangfei', 'machao'], ['rebel', 'ruler', 'loyal', 'spy']);
+    s = until(strike(s, 0, 1), (x) => x.prompt?.reason.startsWith('ขุนนางค้ำบัลลังก์') ?? false);
+    expect(s.prompt!.group).toEqual(['p2', 'p3']);
+    const hp = me(s, 3).hp;
+    s = choose(s, 'p3', 'yes'); // the later seat answers first
+    s = drive(s);
+    expect(me(s, 3).hp).toBe(hp - 1);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+  });
+
+  it('ทัพเรือคุ้มกัน: every Wu general is asked at once to guard for Sun Quan', () => {
+    let s = table(['caocao', 'sunquan', 'zhouyu', 'huanggai'], ['rebel', 'ruler', 'loyal', 'spy']);
+    const g = card('guard');
+    me(s, 3).hand = [g];
+    s = until(strike(s, 0, 1), (x) => x.prompt?.kind === 'guard');
+    expect(s.prompt).toMatchObject({ about: 'p1', group: ['p2', 'p3'] });
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [g.id], ask: s.prompt!.ask });
+    expect(s.prompt?.kind).not.toBe('guard');
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+    expect(me(s, 3).hand).toHaveLength(0);
+  });
+
+  it('เล่าปี่เทพ’s storm of swords: everyone is asked for a guard at once, armor still judges before a card is spent', () => {
+    let s = table(['liubeigod', 'xuchu', 'guojia', 'zhenji']);
+    P(s, 0).tokens = 6;
+    const [g1, g2] = [card('guard'), card('guard')];
+    me(s, 1).hand = [g1];
+    me(s, 2).hand = [g2];
+    me(s, 2).equip.armor = card('rhinoArmor');
+    stack(s, card('strike', 'heart'));
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = applyAction(s, 'p0', { type: 'choose', id: 'jade6' });
+    expect(s.prompt).toMatchObject({ kind: 'guard', group: ['p1', 'p2', 'p3'] });
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [] });
+    s = applyAction(s, 'p2', { type: 'respond', cardIds: [g2.id] });
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [g1.id] });
+    s = drive(s);
+    expect(me(s, 1)).toMatchObject({ hp: me(s, 1).maxHp, hand: [] });
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 2).hand.map((c) => c.id)).toContain(g2.id); // the armor held: the guard card stays
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+  });
+
+  it('a strike that takes two guards asks each target for the second card straight away', () => {
+    let s = table(['lubugod', 'xuchu', 'guojia', 'zhenji']);
+    P(s, 0).tokens = 4;
+    P(s, 0).equip.weapon = card('greatBow');
+    const k = card('strike');
+    P(s, 0).hand = [k];
+    const gs = [card('guard'), card('guard'), card('guard')];
+    me(s, 1).hand = gs.slice(0, 2);
+    me(s, 2).hand = gs.slice(2);
+    s = applyAction(s, 'p0', { type: 'skill', key: 'hulaoGod', cardIds: [k.id], target: 'p1' });
+    s = applyAction(s, 'p0', { type: 'choose', id: 'p2' });
+    expect(s.prompt).toMatchObject({ kind: 'guard', group: ['p1', 'p2'] });
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [gs[0].id] });
+    expect(s.prompt!.group).toEqual(['p1', 'p2']);
+    expect(playerView(s, 'p1').prompt!.reason).toContain('ใบที่ 2/2');
+    expect(() => applyAction(s, 'p1', { type: 'respond', cardIds: [gs[0].id] })).toThrow('ใช้ไปแล้ว');
+    s = applyAction(s, 'p2', { type: 'respond', cardIds: [gs[2].id] });
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [gs[1].id] });
+    s = pass(s, 'p2');
+    s = drive(s);
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
+    expect(s.discard.map((c) => c.id)).toEqual(expect.arrayContaining(gs.map((c) => c.id)));
+  });
+
+  it('ทุ่มน้ำท่วมเจ็ดทัพ: everyone decides at once; nothing happens until all have', () => {
+    let s = table(['guanyugod', 'xuchu', 'zhangfei', 'machao']);
+    P(s, 0).tokens = 5;
+    const pay = [card('guard'), card('strike')];
+    me(s, 2).hand = [...pay];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] });
+    expect(s.prompt!.group).toEqual(['p1', 'p2', 'p3']);
+    const only = playerView(s, 'p1').prompt!.options![0].id;
+    s = choose(s, 'p3', only);
+    s = applyAction(s, 'p2', { type: 'respond', cardIds: pay.map((c) => c.id) });
+    expect(me(s, 2).hand).toHaveLength(2);
+    expect(me(s, 3).hp).toBe(me(s, 3).maxHp);
+    s = drive(choose(s, 'p1', only));
+    expect(me(s, 2)).toMatchObject({ hp: me(s, 2).maxHp, hand: [] });
+    expect([1, 3].map((i) => me(s, i).maxHp - me(s, i).hp)).toEqual([1, 1]);
+  });
+
+  it('บรรยายคัมภีร์: all choose at once; two want the same card, the earlier seat gets it and only the other chooses again', () => {
+    const holder = Object.keys(GENERALS).find((k) => GENERALS[k].skills.some((x) => x.key === 'lecture'))!;
+    let s = table([holder, 'caocao', 'xuchu', 'machao']);
+    s = applyAction(s, 'p0', { type: 'skill', key: 'lecture', cardIds: [] });
+    expect(s.prompt!.group).toEqual(['p0', 'p1', 'p2', 'p3']);
+    const [a, b, c, d] = s.table!.map((x) => x.id);
+    const take = (id: string, cardId: number) => (s = applyAction(s, id, { type: 'respond', cardIds: [cardId] }));
+    take('p1', a);
+    take('p2', b);
+    take('p3', c);
+    take('p0', a);
+    expect(s.prompt).toMatchObject({ player: 'p1', kind: 'cards' });
+    expect(s.prompt!.list!.map((x) => x.id)).toEqual([d]);
+    take('p1', d);
+    expect([0, 1, 2, 3].map((i) => me(s, i).hand.map((x) => x.id))).toEqual([[a], [d], [b], [c]]);
+    expect(s.prompt).toBeNull();
+  });
+});

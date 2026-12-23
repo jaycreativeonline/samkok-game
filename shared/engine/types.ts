@@ -186,8 +186,9 @@ export type Task =
       tag?: string;
       /** Part of a volley / barbarian (โลติด draws when it is fended off). */
       aoe?: boolean;
-      /** Sun Quan's ruler skill: which helper we are asking. */
-      helperIdx?: number;
+      /** Sun Quan's ruler skill: the helpers who may still step in (all asked at once). */
+      helpers?: string[];
+      helpAsk?: number;
       /** How many cards are still needed to fend this off (Lu Bu needs 2 guards). Missing = 1. */
       left?: number;
       /** Blood sword: this strike cannot be guarded. */
@@ -201,8 +202,8 @@ export type Task =
       used?: number[];
       blocked?: boolean;
       cancelled?: boolean;
-      /** Answered ahead of time, when everyone hit by a volley/barbarian was asked at once ([] = no card). */
-      pre?: number[];
+      /** Answered ahead of time, when everyone hit was asked at once: one entry per answer ([] = no card). */
+      pre?: number[][];
       /** Fire / lightning strike. */
       el?: Element;
       /** The tactic card behind this (โจโฉเทพ takes it). */
@@ -212,21 +213,23 @@ export type Task =
   | { t: 'damage'; src: string | null; tgt: string; n: number; via: Via; asked?: boolean; cancelled?: boolean; duel?: boolean; noArmor?: boolean; tag?: string; el?: Element; cards?: number[] }
   | { t: 'afterDamage'; src: string | null; tgt: string; n: number; via: Via; stage: number; duel?: boolean; tag?: string; el?: Element; cards?: number[] }
   /** noSave: เบ้งเฮ็ก without tokens can't be saved at all. */
-  | { t: 'dying'; who: string; src: string | null; idx: number; stage: number; noSave?: boolean }
+  | { t: 'dying'; who: string; src: string | null; stage: number; noSave?: boolean; waiting?: string[]; ask?: number }
   /** A strike made once the current task underneath resolves (เตียวคับ's counter after parrying). */
-  | { t: 'later'; src: string; tgt: string; note: string; cards?: Card[]; need2?: boolean; el?: Element }
+  | { t: 'later'; src: string; tgt: string; note: string; cards?: Card[]; need2?: boolean; el?: Element; pre?: number[][] }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
   | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number; bait?: string; card?: number }
-  | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[] }
-  /** Volley / barbarian: everyone it hits is asked for their guard / strike at the same time; the answers are used in turn order. */
-  | { t: 'aoeAsk'; kind: 'volley' | 'barbarian'; src: string; targets: string[]; answers: Record<string, number[]>; waiting?: string[]; ask?: number }
+  | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[][] }
+  /** Several players hit at once (volley, barbarian, strikes on many): all are asked for their guard / strike at the
+   *  same time; the answers are used in turn order. two: the strikes take two guards each. */
+  | { t: 'aoeAsk'; kind: 'volley' | 'barbarian' | 'sweep' | 'strikes'; src: string; targets: string[]; answers: Record<string, number[][]>; waiting?: string[]; ask?: number; again?: Record<string, number>; note?: string; two?: boolean }
   /** Ask everyone holding a nullify whether to cancel the effect underneath. */
   /** `skip`: whoever played the last thing on the window (the tactic's user, then each nullifier) is not asked to cancel it. */
   | { t: 'window'; eff: EffectInfo; label: string; idx: number; cancelled: boolean; skip?: string; waiting?: string[]; ask?: number }
   /** about: who the judgment is aimed at (เตียวก๊ก's ไท่ผิงเต้า). */
   | { t: 'judge'; who: string; kind: JudgeKind; card: Card | null; asked: boolean; delayed?: Card; tapped?: boolean; again?: boolean; about?: string; by?: string; fated?: boolean }
+  /** ask: set once it is put to its player together with other players' questions. pre: their answer, kept until everyone has answered. retry: someone else got the card first. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  | { t: 'choice'; key: string; who: string; data: any };
+  | { t: 'choice'; key: string; who: string; data: any; ask?: number; pre?: { cardIds?: number[]; id?: string }; retry?: boolean };
 
 export type PromptKind = 'guard' | 'strike' | 'elixir' | 'nullify' | 'discard' | 'pick' | 'choose' | 'cards' | 'role';
 
@@ -254,6 +257,10 @@ export interface Prompt {
   /** nullify: everyone who may still answer is asked at once; the first nullify played wins.
    *  guard / strike against a volley or barbarian: everyone hit answers at once, each for themselves. */
   group?: string[];
+  /** With a group whose members are asked different things: each one's own question (the fields above repeat the first). */
+  asks?: Record<string, Prompt>;
+  /** Cards already promised to the first half of this question (a strike that takes two guards). */
+  taken?: number[];
   /** Which round of asking this is, so an answer to an older question is refused. */
   ask?: number;
   /** choose: a human draws this themselves by tapping the deck (draw phase / own judgment). */
@@ -341,7 +348,7 @@ export type Action =
   /** Answer the current prompt with cards. Empty list = pass (where allowed). */
   | { type: 'respond'; cardIds: number[]; ask?: number }
   /** Answer a 'choose' prompt. */
-  | { type: 'choose'; id: string }
+  | { type: 'choose'; id: string; ask?: number }
   /** Use an active skill in your play phase. */
   | { type: 'skill'; key: string; cardIds: number[]; target?: string };
 

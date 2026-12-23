@@ -1053,3 +1053,4 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .fx-gear-tag.off { border-color: #8b8478; color: #cfc8ba; background: #26221d; }
 .fx-gear-tag.off .fx-gear-art { position: relative; border-color: #8b8478; box-shadow: none; filter: grayscale(1) brightness(0.65); }
 .fx-gear-tag.off .fx-gear-art::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; }
+.ask-clock { text-align: center; }

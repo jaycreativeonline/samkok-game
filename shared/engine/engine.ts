@@ -798,6 +798,7 @@ function doJade(s: GameState, lb: Player, act: JadeAct) {
         if (x.alive) hit.push(x);
       }
       for (const x of [...hit].reverse()) s.stack.push({ t: 'later', src: lb.id, tgt: x.id, note: name });
+      s.stack.push({ t: 'aoeAsk', kind: 'strikes', src: lb.id, targets: hit.map((x) => x.id), answers: {}, note: name, two: twoGuards(s, lb) });
       return;
     }
   }
@@ -1218,7 +1219,7 @@ function step(s: GameState, task: Task) {
       pop(s);
       const a = s.players.find((x) => x.id === task.src);
       const b = s.players.find((x) => x.id === task.tgt);
-      if (a?.alive && b?.alive) launchStrike(s, a, b, task.cards ?? [], { quota: false, note: task.note, need2: task.need2, el: task.el });
+      if (a?.alive && b?.alive) launchStrike(s, a, b, task.cards ?? [], { quota: false, note: task.note, need2: task.need2, el: task.el, pre: task.pre });
       return;
     }
     case 'need':
@@ -1242,12 +1243,183 @@ function step(s: GameState, task: Task) {
     case 'choice': {
       const p = s.players.find((x) => x.id === task.who);
       if (!p || !p.alive) return pop(s);
+      if (AT_ONCE.has(task.key) || GATHERED.has(task.key)) return stepTogether(s, task);
       const prompt = choicePrompt(s, task, p);
       if (!prompt) return pop(s);
       s.prompt = prompt;
       return;
     }
   }
+}
+
+// ---------------------------------------------------------------- questions to several players at once
+
+type ChoiceTask = Extract<Task, { t: 'choice' }>;
+type DyingTask = Extract<Task, { t: 'dying' }>;
+
+/** Skills that answer the same event: everyone who has one is asked at once, and whoever acts first goes first. */
+const AT_ONCE = new Set([
+  // a strike on its way
+  'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
+  // damage about to land
+  'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
+  // after damage
+  'counter', 'wolfLook', 'unity', 'feign',
+  // someone dying
+  'flee', 'peachOath', 'teacherGive', 'yieldOrDie', 'jadeSave', 'guardLord',
+]);
+/** Things several players each have to do: all choose at once, and the choices are carried out in order when everyone has. */
+const GATHERED = new Set(['floodPay', 'burnPick', 'lecturePick', 'forceDiscard', 'gatherTalent', 'heroesPick']);
+
+function newAsk(s: GameState) {
+  s.askN = (s.askN ?? 0) + 1;
+  return s.askN;
+}
+
+interface OpenAsk {
+  who: string;
+  prompt: Prompt;
+  /** The choice behind it (none: an elixir for someone dying). */
+  task?: ChoiceTask;
+}
+
+/** Everything that can be asked right now: one question per player, from the run of questions on top of the stack. */
+function openAsks(s: GameState): OpenAsk[] {
+  const out: OpenAsk[] = [];
+  const busy = new Set<string>();
+  const top = s.stack[s.stack.length - 1];
+  const keys = top?.t === 'choice' && GATHERED.has(top.key) ? GATHERED : AT_ONCE;
+  const settling = top?.t === 'choice' && !!top.pre;
+  let i = s.stack.length - 1;
+  for (; i >= 0; i--) {
+    const t = s.stack[i];
+    if (t.t !== 'choice' || !keys.has(t.key)) break;
+    if (t.retry && settling) continue; // chooses again once the answers already in have been carried out
+    if (busy.has(t.who)) continue; // one question at a time each
+    if (!t.pre) {
+      const prompt = choicePrompt(s, t, getPlayer(s, t.who));
+      if (!prompt) {
+        s.stack.splice(i, 1); // no longer matters
+        continue;
+      }
+      out.push({ who: t.who, prompt, task: t });
+    }
+    busy.add(t.who);
+  }
+  const below = s.stack[i];
+  if (keys === AT_ONCE && below?.t === 'dying') for (const a of elixirAsks(s, below)) if (!busy.has(a.who)) out.push(a);
+  return out;
+}
+
+/** Who may still give someone dying an elixir (nobody until the skills that come before have been dealt with). */
+function elixirAsks(s: GameState, task: DyingTask): OpenAsk[] {
+  const p = getPlayer(s, task.who);
+  if (task.stage < 5 || !p.alive || p.hp > 0) return [];
+  task.waiting = (task.waiting ?? fromCurrent(s).map((x) => x.id)).filter((id) => getPlayer(s, id).alive);
+  task.ask ??= newAsk(s);
+  return task.waiting.map((id) => ({
+    who: id,
+    prompt: {
+      player: id,
+      kind: 'elixir',
+      about: p.id,
+      reason:
+        id === p.id
+          ? `คุณกำลังจะตาย (พลังชีวิต ${p.hp} หน่วย)! ใช้ยาวิเศษหรือยาพิษช่วยตัวเองไหม?`
+          : `${who(p)} กำลังจะตาย (พลังชีวิต ${p.hp} หน่วย) ใช้ยาวิเศษช่วยไหม?`,
+      ask: task.ask,
+    },
+  }));
+}
+
+function askTogether(s: GameState, asks: OpenAsk[]) {
+  for (const a of asks) if (a.task) a.prompt.ask = a.task.ask ??= newAsk(s);
+  s.prompt = {
+    ...asks[0].prompt,
+    player: asks[0].who,
+    group: asks.map((a) => a.who),
+    asks: Object.fromEntries(asks.map((a) => [a.who, a.prompt])),
+  };
+}
+
+function stepTogether(s: GameState, task: ChoiceTask) {
+  const asks = openAsks(s);
+  if (asks.length === 1 && asks[0].task === task && !task.ask) {
+    s.prompt = asks[0].prompt; // nobody else to ask: an ordinary question
+    return;
+  }
+  if (asks.length) return askTogether(s, asks);
+  if (s.stack[s.stack.length - 1] !== task || !task.pre) return;
+  // everyone has answered: carry the answers out one by one
+  const pre = task.pre;
+  const me = getPlayer(s, task.who);
+  task.pre = undefined;
+  const prompt = choicePrompt(s, task, me);
+  if (!prompt) return pop(s);
+  s.prompt = prompt;
+  try {
+    if (pre.id !== undefined) chooseOption(s, me, pre.id);
+    else respond(s, me, pre.cardIds ?? []);
+  } catch (e) {
+    if (!(e instanceof GameError)) throw e;
+    // someone before took that card: this player chooses again, after the others who have already chosen
+    s.prompt = null;
+    task.ask = newAsk(s);
+    task.retry = true;
+    pop(s);
+    let i = s.stack.length;
+    for (let t = s.stack[i - 1]; i > 0 && t?.t === 'choice' && GATHERED.has(t.key) && t.pre && t.who !== me.id; t = s.stack[i - 1]) i--;
+    s.stack.splice(i, 0, task);
+  }
+}
+
+/** Where the question a group member is answering sits on the stack. */
+function askIndex(s: GameState, id: string): number {
+  for (let i = s.stack.length - 1; i >= 0; i--) {
+    const t = s.stack[i];
+    if (t.t !== 'choice') return i;
+    if (t.who === id && !t.pre) return i;
+  }
+  return -1;
+}
+
+/** The game as one member of a group question sees it: their own question on top. */
+export function askedState(s: GameState, id: string): GameState {
+  const own = s.prompt?.asks?.[id];
+  if (!own) return s;
+  const i = askIndex(s, id);
+  return { ...s, prompt: own, stack: [...s.stack.slice(0, i), ...s.stack.slice(i + 1), s.stack[i]] };
+}
+
+/** One member of a group answers their own question. */
+function answerTogether(s: GameState, me: Player, action: Extract<Action, { type: 'respond' | 'choose' }>) {
+  const own = s.prompt!.asks![me.id];
+  const i = askIndex(s, me.id);
+  const task = s.stack[i];
+  if (task?.t === 'choice' && GATHERED.has(task.key)) {
+    if (action.type === 'choose') {
+      if (own.kind !== 'choose' || !own.options?.some((o) => o.id === action.id)) throw new GameError('ตัวเลือกไม่ถูกต้อง');
+      task.pre = { id: action.id };
+    } else {
+      if (own.kind === 'choose') throw new GameError('ต้องเลือกตัวเลือก');
+      checkCards(s, me, own, action.cardIds);
+      task.pre = { cardIds: action.cardIds };
+    }
+    s.prompt = null;
+    return;
+  }
+  const answer = () => (action.type === 'choose' ? chooseOption(s, me, action.id) : respond(s, me, action.cardIds));
+  s.prompt = own;
+  if (task?.t === 'choice') {
+    s.stack.splice(i, 1);
+    s.stack.push(task);
+    answer();
+    return;
+  }
+  // the elixir (or guard) question lies under the skills others are still thinking about
+  const above = s.stack.splice(i + 1);
+  answer();
+  s.stack.splice(s.stack.indexOf(task) + 1, 0, ...above);
 }
 
 // ---------------------------------------------------------------- strikes & needs
@@ -1258,7 +1430,7 @@ function launchStrike(
   src: Player,
   tgt: Player,
   cards: Card[],
-  opts: { quota: boolean; note?: string; base?: number; heartOnly?: boolean; need2?: boolean; el?: Element },
+  opts: { quota: boolean; note?: string; base?: number; heartOnly?: boolean; need2?: boolean; el?: Element; pre?: number[][] },
 ) {
   if (opts.quota) src.strikesUsed++;
   src.struck = true;
@@ -1312,10 +1484,10 @@ function launchStrike(
     feigned = true;
   }
   adjustHeat(s, src, tgt);
-  const rebelBone = hasSkill(src, 'rebelBone') && s.players.every((x) => !x.alive || x.id === src.id || x.hp > src.hp);
+  const rebelBone = boneActive(s, src);
   // ลิโป้เทพ with 6 rage: เทพสงครามไร้เทียมทาน
   const rage6 = hasSkill(src, 'fourArms') && tok(src) >= 6;
-  const hulao = hasSkill(src, 'hulao') || rebelBone || rage6 || !!opts.need2;
+  const hulao = twoGuards(s, src) || !!opts.need2;
   const twoName = opts.need2 ? 'ศึกด่านหูเหลา' : rebelBone && !hasSkill(src, 'hulao') ? 'กระดูกกบฏ' : rage6 && !hasSkill(src, 'hulao') ? 'เทพสงครามไร้เทียมทาน' : 'ศึกด่านหูเหลา';
   const elName = el === 'fire' ? ' 🔥 ไฟ' : el === 'thunder' ? ' ⚡ ไฟฟ้า' : '';
   fx(s, { kind: 'strike', from: src.id, to: tgt.id, gear: weaponOf(src)?.def, el });
@@ -1339,6 +1511,7 @@ function launchStrike(
     noArmor: noArmor || undefined,
     heartOnly: opts.heartOnly || undefined,
     unguardable: feigned || undefined,
+    pre: opts.pre,
     tag,
     el,
   });
@@ -1369,6 +1542,16 @@ function launchStrike(
   // เตียวคับ with two swords picks whose effect this strike uses
   if (src.equip.weapon && src.equip.weapon2) choice(s, 'pickSword', src.id, { tgt: tgt.id });
   else weaponOnLaunch(s, src, tgt);
+}
+
+/** อุยเอี๋ยน's กระดูกกบฏ: on while he has the lowest HP. */
+function boneActive(s: GameState, src: Player) {
+  return hasSkill(src, 'rebelBone') && s.players.every((x) => !x.alive || x.id === src.id || x.hp > src.hp);
+}
+
+/** Do this player's strikes take two guards? */
+function twoGuards(s: GameState, src: Player) {
+  return hasSkill(src, 'hulao') || boneActive(s, src) || (hasSkill(src, 'fourArms') && tok(src) >= 6);
 }
 
 /** Weapons that act as the strike goes out (pushed after the need, so they happen first). */
@@ -1477,18 +1660,34 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
   }
   // Sun Quan as ruler may ask other Wu generals to guard for him.
   if (isStrike && task.need === 'guard' && hasSkill(p, 'navalGuard')) {
-    const helpers = fromCurrent(s).filter((x) => x.id !== p.id && kingdomOf(x) === 'wu');
-    task.helperIdx ??= 0;
-    if (task.helperIdx < helpers.length) {
-      const h = helpers[task.helperIdx];
-      s.prompt = { player: h.id, kind: 'guard', about: p.id, reason: `ทัพเรือคุ้มกัน: ${who(p)} ขอให้คุณใช้ตั้งรับแทน` };
+    task.helpers = (task.helpers ?? fromCurrent(s).filter((x) => x.id !== p.id && kingdomOf(x) === 'wu').map((x) => x.id)).filter((id) => getPlayer(s, id).alive);
+    if (task.helpers.length) {
+      task.helpAsk ??= newAsk(s);
+      s.prompt = { player: task.helpers[0], kind: 'guard', about: p.id, group: [...task.helpers], ask: task.helpAsk, reason: `ทัพเรือคุ้มกัน: ${who(p)} ขอให้คุณใช้ตั้งรับแทน` };
       return;
     }
   }
   // Always ask, card or not: skipping the question would tell everyone this player has no answer.
+  const prompt = needPrompt(s, task, p, src);
+  s.prompt = prompt;
+  if (task.pre?.length) {
+    // already answered when everyone was asked at once
+    const pre = [task.pre.shift()!].flat();
+    try {
+      respond(s, p, pre);
+    } catch (e) {
+      if (!(e instanceof GameError)) throw e;
+      task.pre = undefined;
+      s.prompt = prompt; // that card is gone by now: ask again
+    }
+  }
+}
+
+/** The question "guard or strike, or be hit". */
+function needPrompt(s: GameState, task: Extract<Task, { t: 'need' }>, p: Player, src: Player): Prompt {
+  const isStrike = task.via === 'strike';
   const alt = task.need === 'guard' && !task.heartOnly ? thickSkinAlt(p) : undefined;
-  const left = task.left ?? 1;
-  const prompt: Prompt = { player: p.id, kind: task.need, reason: needReason(task, left), alt };
+  const prompt: Prompt = { player: p.id, kind: task.need, reason: needReason(task, task.left ?? 1), alt };
   if (task.heartOnly) {
     prompt.heartOnly = true;
     prompt.reason += ' (ซ่อนกระบี่: ต้องใช้การ์ดตั้งรับ ♥ เท่านั้น)';
@@ -1499,18 +1698,7 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
     prompt.guardAlso = 'club';
     prompt.reason += ' (ระบำริมน้ำ: ใช้การ์ด ♣ แทนได้)';
   }
-  s.prompt = prompt;
-  if (task.pre) {
-    // already answered when everyone was asked at once
-    const pre = task.pre;
-    task.pre = undefined;
-    try {
-      respond(s, p, pre);
-    } catch (e) {
-      if (!(e instanceof GameError)) throw e;
-      s.prompt = prompt; // that card is gone by now: ask again
-    }
-  }
+  return prompt;
 }
 
 function failNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
@@ -1673,13 +1861,28 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
   // fire / lightning spreads along chains once this damage is over
   spreadChains(s, real, task.el, task.src);
   s.stack.push({ t: 'afterDamage', src: task.src, tgt: real.id, n: task.n, via: task.via, stage: 0, duel: task.duel, tag: task.tag, el: task.el, cards: task.cards });
-  if (real.hp <= 0) s.stack.push({ t: 'dying', who: real.id, src: task.src, idx: 0, stage: 0 });
+  if (real.hp <= 0) s.stack.push({ t: 'dying', who: real.id, src: task.src, stage: 0 });
 }
 
 function stepAfterDamage(s: GameState, task: Extract<Task, { t: 'afterDamage' }>) {
   const tgt = getPlayer(s, task.tgt);
   const src = task.src ? getPlayer(s, task.src) : null;
   const fromOther = !!src && src.id !== tgt.id;
+  if (task.stage === 3) {
+    // what the wounded and the onlookers may do about it (stages 3 to 6) is asked in one go
+    const base = s.stack.length;
+    const asks = [3, 4, 5, 6].map((stage) => {
+      afterDamageStage(s, { ...task, stage }, tgt, src, fromOther);
+      return s.stack.splice(base);
+    });
+    for (const q of asks.reverse()) s.stack.push(...q);
+    task.stage = 7;
+    return;
+  }
+  afterDamageStage(s, task, tgt, src, fromOther);
+}
+
+function afterDamageStage(s: GameState, task: Extract<Task, { t: 'afterDamage' }>, tgt: Player, src: Player | null, fromOther: boolean) {
   switch (task.stage++) {
     case 0: // things that happen to the one who got hurt
       if (!tgt.alive) return;
@@ -1868,15 +2071,13 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
       }
       return;
     case 1:
-      task.stage++;
-      if (hasSkill(p, 'flee') && !used(p.gameUsed, 'flee') && equipCards(p).length > 0) choice(s, 'flee', p.id);
-      return;
     case 2:
-      task.stage++;
+      task.stage = 3;
       if (kingdomOf(p) === 'shu') {
         const lb = holders(s, 'peachOath').find((x) => !used(x.roundUsed, 'peachOath') && usable(x).length >= 2);
         if (lb) choice(s, 'peachOath', lb.id, { who: p.id });
       }
+      if (hasSkill(p, 'flee') && !used(p.gameUsed, 'flee') && equipCards(p).length > 0) choice(s, 'flee', p.id);
       return;
     case 3: {
       task.stage++;
@@ -1893,7 +2094,7 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
     }
     case 4: {
       task.stage++;
-      // pushed in reverse: asked bottom to top, each only while p is still dying
+      // asked together with everyone's elixirs, each only while p is still dying
       for (const l of holders(s, 'teacherCare')) {
         if (l.id === p.id) continue;
         drawLog(s, l, 1, `ครูไม่ทิ้งศิษย์ (${who(p)} กำลังจะตาย):`);
@@ -1908,23 +2109,10 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
       return;
     }
   }
-  const order = fromCurrent(s);
-  while (task.idx < order.length && !order[task.idx].alive) task.idx++;
-  if (task.idx >= order.length) {
-    pop(s);
-    kill(s, p, task.src);
-    return;
-  }
-  const asker = order[task.idx];
-  s.prompt = {
-    player: asker.id,
-    kind: 'elixir',
-    about: p.id,
-    reason:
-      asker.id === p.id
-        ? `คุณกำลังจะตาย (พลังชีวิต ${p.hp} หน่วย)! ใช้ยาวิเศษหรือยาพิษช่วยตัวเองไหม?`
-        : `${who(p)} กำลังจะตาย (พลังชีวิต ${p.hp} หน่วย) ใช้ยาวิเศษช่วยไหม?`,
-  };
+  const asks = elixirAsks(s, task);
+  if (asks.length) return askTogether(s, asks);
+  pop(s);
+  kill(s, p, task.src);
 }
 
 function stepDuel(s: GameState, task: Extract<Task, { t: 'duel' }>) {
@@ -2080,7 +2268,12 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
       if (!p.alive) return;
       if (good) {
         log(s, `🌊 พายุใหญ่ทะเลใต้: ${who(p)} ได้สีแดง ต้องทิ้งการ์ด 1 ใบ`);
-        if (exposed(p).length) choice(s, 'forceDiscard', p.id, { count: 1, why: 'พายุใหญ่ทะเลใต้', zone: 'usable', by: task.by });
+        if (exposed(p).length) {
+          // below the judgments still to come, so everyone who must discard chooses at the same time
+          let i = s.stack.length;
+          for (let t = s.stack[i - 1]; i > 0 && t?.t === 'judge' && t.kind === 'southStorm'; t = s.stack[i - 1]) i--;
+          s.stack.splice(i, 0, { t: 'choice', key: 'forceDiscard', who: p.id, data: { count: 1, why: 'พายุใหญ่ทะเลใต้', zone: 'usable', by: task.by } });
+        }
       } else {
         log(s, `⚡ พายุใหญ่ทะเลใต้: ${who(p)} ได้สีดำ ถูกสายฟ้าผ่า!`);
         s.stack.push({ t: 'damage', src: task.by ?? null, tgt: p.id, n: 1, via: 'loss', el: 'thunder' });
@@ -2113,8 +2306,7 @@ function stepWindow(s: GameState, task: Extract<Task, { t: 'window' }>) {
   // everyone who may answer is asked at the same time; whoever plays a nullify first wins the round
   if (!task.waiting) {
     task.waiting = order.filter((p) => !skipped(p)).map((p) => p.id);
-    s.askN = (s.askN ?? 0) + 1;
-    task.ask = s.askN;
+    task.ask = newAsk(s);
   }
   task.waiting = task.waiting.filter((id) => getPlayer(s, id).alive);
   if (task.waiting.length) {
@@ -2137,28 +2329,33 @@ function stepWindow(s: GameState, task: Extract<Task, { t: 'window' }>) {
 function stepAoeAsk(s: GameState, task: Extract<Task, { t: 'aoeAsk' }>) {
   if (!task.waiting) {
     task.waiting = [...task.targets];
-    s.askN = (s.askN ?? 0) + 1;
-    task.ask = s.askN;
+    task.ask = newAsk(s);
   }
   task.waiting = task.waiting.filter((id) => getPlayer(s, id).alive);
-  const need = task.kind === 'volley' ? 'guard' : 'strike';
+  const src = getPlayer(s, task.src);
   if (task.waiting.length) {
-    const src = getPlayer(s, task.src);
-    s.prompt = {
-      player: task.waiting[0],
-      kind: need,
-      group: [...task.waiting],
-      ask: task.ask,
-      reason: `${CARD_DEFS[task.kind].name} ของ ${who(src)}! ทิ้ง${CARD_DEFS[need].name} ไม่งั้นเสียพลังชีวิต 1 หน่วย`,
-    };
+    const need = task.kind === 'barbarian' ? 'strike' : 'guard';
+    const strikes = task.kind === 'strikes';
+    const total = task.two ? 2 : 1;
+    const what = task.kind === 'volley' || task.kind === 'barbarian' ? `${CARD_DEFS[task.kind].name} ของ ${who(src)}!` : strikes ? `${who(src)} โจมตีคุณ! (${task.note})` : `${task.note} ของ ${who(src)}!`;
+    const reason = `${what} ${strikes ? 'ใช้' : 'ทิ้ง'}${CARD_DEFS[need].name} ไม่งั้นเสียพลังชีวิต 1 หน่วย`;
+    askTogether(
+      s,
+      task.waiting.map((id) => {
+        const done = task.answers[id] ?? [];
+        const p = getPlayer(s, id);
+        const prompt = needPrompt(s, { t: 'need', who: id, need, src: src.id, dmg: 1, via: strikes ? 'strike' : 'tactic', armorChecked: true, total, left: total - done.length, reason }, p, src);
+        return { who: id, prompt: { ...prompt, ask: task.again?.[id] ?? task.ask, taken: done.length ? done.flat() : undefined } };
+      }),
+    );
     return;
   }
   pop(s);
   // hand each answer to that player's own hit, which then plays out in turn order
   for (const t of s.stack) {
-    if (t.t === 'effect' && t.eff.kind === task.kind && t.eff.src === task.src && t.eff.tgt && t.pre === undefined && task.answers[t.eff.tgt]) {
-      t.pre = task.answers[t.eff.tgt];
-    }
+    if (t.t === 'effect' && t.eff.kind === task.kind && t.eff.src === task.src && t.eff.tgt) t.pre ??= task.answers[t.eff.tgt];
+    else if (task.kind === 'sweep' && t.t === 'need' && t.src === task.src) t.pre ??= task.answers[t.who];
+    else if (task.kind === 'strikes' && t.t === 'later' && t.src === task.src && t.note === task.note) t.pre ??= task.answers[t.tgt];
   }
 }
 
@@ -2359,13 +2556,10 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
           if (p.alive) hit.push(p);
         }
         for (const p of [...hit].reverse()) s.stack.push({ t: 'effect', eff: { kind: eff.kind, src: src.id, tgt: p.id } });
-        // ask everyone at the same time instead of one after another (rattan holders aren't hit;
-        // Zhang Fei's two-card answer is still asked in its turn)
+        // ask everyone at the same time instead of one after another (rattan holders aren't hit)
         const targets = hit
           .filter((p) => !(p.equip.armor?.def === 'rattan' && !ignoresArmor(src)))
           .filter((p) => !(eff.kind === 'barbarian' && hasSkill(p, 'elephantTroop')))
-          .filter((p) => eff.kind !== 'volley' || !thickSkinAlt(p))
-          .filter((p) => eff.kind !== 'volley' || !hasSkill(p, 'riverDance'))
           .map((p) => p.id);
         if (targets.length) s.stack.push({ t: 'aoeAsk', kind: eff.kind, src: src.id, targets, answers: {} });
         return;
@@ -2523,7 +2717,9 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     }
     case 'shoulder': {
       const t = getPlayer(s, d.tgt);
-      return { ...base, kind: 'choose', reason: `รับแทนพี่น้อง: ${who(t)} จะเสียพลังชีวิต ${d.n} หน่วย — รับแทนแล้วจั่ว 2 ใบไหม?`, options: yesNo('รับแทน', 'ไม่รับ') };
+      const dmg = liveDamage(s, t.id);
+      if (!dmg || used(p.roundUsed, 'shoulder')) return null;
+      return { ...base, kind: 'choose', reason: `รับแทนพี่น้อง: ${who(t)} จะเสียพลังชีวิต ${dmg.n} หน่วย — รับแทนแล้วจั่ว 2 ใบไหม?`, options: yesNo('รับแทน', 'ไม่รับ') };
     }
     case 'peachOath': {
       const t = getPlayer(s, d.who);
@@ -2531,6 +2727,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return { ...base, kind: 'cards', zone: 'usable', filter: 'any', count: 2, optional: true, reason: `คำสาบานสวนท้อ: ทิ้ง 2 ใบเพื่อให้ ${who(t)} กลับมามีพลังชีวิต 1 หน่วย?` };
     }
     case 'flee':
+      if (p.hp > 0) return null;
       return { ...base, kind: 'choose', reason: 'หนีกลับกังตั๋ง: ทิ้งอุปกรณ์ทั้งหมดแล้วพลังชีวิตกลับมาเป็น 1 หน่วย?', options: yesNo('หนี (ทิ้งอุปกรณ์ทั้งหมด)') };
     case 'meiwuPay':
       return {
@@ -2995,7 +3192,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     }
     case 'lecturePick':
       if (!s.table?.length) return null;
-      return { ...base, kind: 'cards', zone: 'list', list: s.table, filter: 'any', count: 1, reason: 'บรรยายคัมภีร์: เลือกเก็บการ์ด 1 ใบ' };
+      return { ...base, kind: 'cards', zone: 'list', list: s.table, filter: 'any', count: 1, reason: 'บรรยายคัมภีร์: เลือกเก็บการ์ด 1 ใบ (เลือกพร้อมกัน ถ้าเลือกใบเดียวกัน คนที่นั่งก่อนได้ก่อน)' };
     case 'tableClear':
       if (s.table?.length) {
         s.discard.push(...s.table);
@@ -3271,8 +3468,8 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'shoulder':
       if (opt === 'yes') {
         me.roundUsed.push('shoulder');
-        const dmg = s.stack[s.stack.length - 1];
-        if (dmg?.t === 'damage') {
+        const dmg = liveDamage(s, d.tgt);
+        if (dmg) {
           log(s, `⭐ ${who(me)} รับแทนพี่น้อง: รับความเสียหายแทน ${who(getPlayer(s, dmg.tgt))}`);
           dmg.tgt = me.id;
         }
@@ -3702,7 +3899,8 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       need.charmChecked = false;
       need.trapAsked = false;
       need.scarfAsked = false;
-      need.helperIdx = undefined;
+      need.helpers = undefined;
+      need.helpAsk = undefined;
       need.reason = `${who(src)} โจมตีคุณ! (ความงามล่มเมืองของ ${who(me)} ย้ายมาที่คุณ) ใช้ตั้งรับไหม?`;
       fx(s, { kind: 'move', from: me.id, to: to.id, label: 'ความงามล่มเมือง' });
       log(s, `🌸 ${who(me)} ความงามล่มเมือง: ทิ้ง ${cardLabel(cards[0])} การโจมตีของ ${who(src)} ย้ายไปที่ ${who(to)}`);
@@ -4153,6 +4351,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       fx(s, { kind: 'tactic', from: me.id, to: t1.id, label: '💢 ศึกด่านหูเหลา' });
       if (t2) s.stack.push({ t: 'later', src: me.id, tgt: t2.id, note: 'ศึกด่านหูเหลา', need2: true, cards: card ? [card] : undefined });
       s.stack.push({ t: 'later', src: me.id, tgt: t1.id, note: 'ศึกด่านหูเหลา', need2: true, cards: card ? [card] : undefined });
+      if (t2) s.stack.push({ t: 'aoeAsk', kind: 'strikes', src: me.id, targets: [t1.id, t2.id], answers: {}, note: 'ศึกด่านหูเหลา', two: true });
       return;
     }
     case 'floodPay':
@@ -4237,9 +4436,11 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
     return s;
   }
   if (s.prompt?.group?.includes(actorId)) {
-    if (action.type !== 'respond') throw new GameError('ต้องตอบคำถามก่อน');
-    if (action.ask !== undefined && action.ask !== s.prompt.ask) throw new GameError('คำถามนี้ผ่านไปแล้ว');
-    respond(s, getPlayer(s, actorId), action.cardIds);
+    if (action.type !== 'respond' && action.type !== 'choose') throw new GameError('ต้องตอบคำถามก่อน');
+    if (action.ask !== undefined && action.ask !== (s.prompt.asks?.[actorId] ?? s.prompt).ask) throw new GameError('คำถามนี้ผ่านไปแล้ว');
+    if (s.prompt.asks) answerTogether(s, getPlayer(s, actorId), action);
+    else if (action.type === 'respond') respond(s, getPlayer(s, actorId), action.cardIds);
+    else throw new GameError('ต้องเลือกการ์ด');
     run(s);
     s.seq++;
     return s;
@@ -4251,6 +4452,8 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
     s.seq++;
     return s;
   }
+  // an answer to a question someone else has settled in the meantime
+  if ((action.type === 'respond' || action.type === 'choose') && action.ask !== undefined && action.ask !== s.prompt?.ask) throw new GameError('คำถามนี้ผ่านไปแล้ว');
   if (currentActor(s) !== actorId) throw new GameError('ยังไม่ถึงตาของคุณ');
   // while นางเจ๋าสี plays someone's turn, their actions are that player's
   const me = !s.prompt && playController(s) === actorId ? s.players[s.current] : getPlayer(s, actorId);
@@ -4321,6 +4524,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       cards = [c];
     }
   }
+  if (cards.some((c) => prompt.taken?.includes(c.id))) throw new GameError('การ์ดใบนี้ใช้ไปแล้ว');
   s.prompt = null;
   const card = cards[0];
 
@@ -4342,14 +4546,17 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
 
   if (task.t === 'aoeAsk') {
     // only noted for now: the card is played when this player's turn in the volley/barbarian comes
-    task.answers[me.id] = card ? [card.id] : [];
-    task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
+    const all = [...(task.answers[me.id] ?? []), cards.map((c) => c.id)];
+    task.answers[me.id] = all;
+    if (card && all.length < (task.two ? 2 : 1)) task.again = { ...task.again, [me.id]: newAsk(s) };
+    else task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
     return;
   }
 
   if (prompt.kind === 'elixir' && task.t === 'dying') {
     if (card) {
       discardFrom(s, me, card.id);
+      task.ask = undefined; // if that is not enough, everyone still in gets a fresh question
       const dying = getPlayer(s, task.who);
       if (kindOf(card) === 'poison' && dying.id === me.id) {
         dying.hp = 1;
@@ -4376,7 +4583,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       }
       redBlack(s, me, card);
     } else {
-      task.idx++;
+      task.waiting = task.waiting?.filter((id) => id !== me.id);
     }
     return;
   }
@@ -4403,9 +4610,10 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       task.used = [...(task.used ?? []), ...cards.filter((c) => kindOf(c) === 'guard').map((c) => c.id)];
       task.left = (task.left ?? 1) - 1;
       if (task.left <= 0) task.blocked = true;
+      task.helpAsk = undefined;
       if (!alt) redBlack(s, me, card);
     } else if (helper) {
-      task.helperIdx = (task.helperIdx ?? 0) + 1;
+      task.helpers = task.helpers?.filter((id) => id !== me.id);
     } else {
       failNeed(s, task);
     }
@@ -4670,6 +4878,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       for (const p of [...hit].reverse()) {
         s.stack.push({ t: 'need', who: p.id, need: 'guard', src: me.id, dmg: 1, via: 'tactic', armorChecked: false, reason: `กวาดล้างโลหิตของ ${who(me)}! ทิ้งการ์ดตั้งรับ ไม่งั้นเสียพลังชีวิต 1 หน่วย` });
       }
+      s.stack.push({ t: 'aoeAsk', kind: 'sweep', src: me.id, targets: hit.map((p) => p.id), answers: {}, note: 'กวาดล้างโลหิต' });
       // the price is paid first
       s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
       return;

@@ -1,5 +1,5 @@
 import { CARD_DEFS, isRed, kindOf, matchFilter } from './cards';
-import { currentActor, getPlayer, judgeGood, playController, seatsOf, zoneCards } from './engine';
+import { askedState, currentActor, getPlayer, judgeGood, playController, seatsOf, zoneCards } from './engine';
 import { isFemale } from './generals';
 import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, inRange, skillTargets, strikeLimit, validTargets } from './rules';
 import type { Action, Card, EffectInfo, GameState, Player } from './types';
@@ -16,7 +16,7 @@ export function botAction(s: GameState, botId: string): Action {
     return { type: 'drawRole', index: left[(s.rng >>> 0) % (left.length || 1)] ?? 0 };
   }
   if (s.phase === 'pick' && s.picks?.[botId]) return { type: 'pick', general: choosePick(s.picks[botId], s.rng ^ me.seat) };
-  if (s.prompt) return answerPrompt(s, me);
+  if (s.prompt) return answerPrompt(askedState(s, botId), me);
   const cur = s.players[s.current];
   if (playController(s) === botId && cur.id !== botId) {
     // Playing a bewitched general's turn: use their cards with this bot's loyalties.
@@ -236,7 +236,7 @@ function answerPrompt(s: GameState, me: Player): Action {
 
   const matching = cheapest(
     me,
-    usable(me).filter((c) => answersPrompt(me, prompt.kind, c, prompt.about, prompt.guardAlso, prompt.heartOnly)),
+    usable(me).filter((c) => !prompt.taken?.includes(c.id) && answersPrompt(me, prompt.kind, c, prompt.about, prompt.guardAlso, prompt.heartOnly)),
   );
 
   if (prompt.kind === 'nullify') {

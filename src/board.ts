@@ -264,13 +264,27 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     askDeadline = Date.now() + v.timers.ask * 1000;
     sfx('ask');
     askTimer = setTimeout(() => {
-      if (lastPromptKey === key && view?.prompt?.player === view?.you) send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
+      if (lastPromptKey === key && view?.prompt?.player === view?.you) timeUp(view!.prompt!);
     }, v.timers.ask * 1000);
     askTick = setInterval(() => {
       const el = root.querySelector<HTMLElement>('.ask-clock b');
       if (!el || askDeadline === null) return;
       el.textContent = String(Math.max(0, Math.ceil((askDeadline - Date.now()) / 1000)));
     }, 200);
+  };
+  /** Out of time: "no" where that is allowed, otherwise the first thing that will do (starting with what was picked). */
+  const timeUp = (p: Prompt) => {
+    if (p.kind === 'choose') {
+      const o = p.options?.find((x) => x.id === 'no') ?? p.options?.[0];
+      if (o) send({ type: 'choose', id: o.id, ask: p.ask });
+      return;
+    }
+    let cardIds: number[] = [];
+    if ((p.kind === 'cards' || p.kind === 'discard') && !p.optional) {
+      const pool = (selection()?.pool ?? []).map((c) => c.id);
+      cardIds = [...new Set([...pool.filter((id) => discardSel.has(id)), ...pool])].slice(0, p.count ?? 1);
+    }
+    send({ type: 'respond', cardIds, ask: p.ask });
   };
   // Action log played back one line at a time, so a burst of bot moves can be followed.
   let shown: string[] | null = null;
@@ -371,7 +385,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       reset();
       askFresh = true;
       // any question for you sounds, not only the timed ones
-      if (v.prompt?.player === v.you && v.prompt.kind === 'choose' && !v.prompt.tap) sfx('ask');
+      if (v.prompt?.player === v.you && v.prompt.kind === 'choose' && !v.prompt.tap && !v.prompt.group) sfx('ask');
     }
     document.body.classList.toggle('has-ask', v.prompt?.player === v.you || !!v.prompt?.group?.includes(v.you));
     render();
@@ -517,7 +531,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       if (!card) return;
       if (myPrompt) {
         if (myPrompt.kind === 'choose') return toast('เลือกจากปุ่มด้านบน');
-        if (answersPrompt(me, myPrompt.kind, card, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly)) send({ type: 'respond', cardIds: [id], ask: myPrompt.ask });
+        if (!myPrompt.taken?.includes(card.id) && answersPrompt(me, myPrompt.kind, card, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly)) send({ type: 'respond', cardIds: [id], ask: myPrompt.ask });
         else toast(`ต้องใช้การ์ด${PROMPT_NAME[myPrompt.kind] ?? ''}`);
         return;
       }
@@ -559,7 +573,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (act === 'confirm' && sel) {
       if (discardSel.size !== sel.count) return;
       if (skill) return finishSkill();
-      send({ type: 'respond', cardIds: [...discardSel] });
+      send({ type: 'respond', cardIds: [...discardSel], ask: view?.prompt?.ask });
       return;
     }
     if (act === 'alt') {
@@ -580,7 +594,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         const top = el.querySelector('.td-cards .cb:last-child');
         if (top) setDrawOrigin(top.getBoundingClientRect());
       }
-      send({ type: 'choose', id: el.dataset.id! });
+      send({ type: 'choose', id: el.dataset.id!, ask: view?.prompt?.ask });
       return;
     }
     if (act === 'pick') {
@@ -659,7 +673,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const usableFor = (c: Card): boolean => {
       if (sel && !sel.tray) return sel.pool.some((x) => x.id === c.id);
       if (sel) return false;
-      if (myPrompt) return myPrompt.kind !== 'choose' && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly);
+      if (myPrompt) return myPrompt.kind !== 'choose' && !myPrompt.taken?.includes(c.id) && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly);
       return myTurn && !cannotPlayReason(actor, c);
     };
 
@@ -1071,6 +1085,9 @@ function statusHtml(
 ) {
   if (v.phase === 'over') return `<b>${WINNER_TEXT[v.winner!]}</b>`;
   if (myPrompt) {
+    const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
+    const must = (myPrompt.kind === 'cards' && !myPrompt.optional) || (myPrompt.kind === 'choose' && !myPrompt.options?.some((o) => o.id === 'no'));
+    const clock = askDeadline === null ? '' : `<div class="ask-clock" title="${must ? 'หมดเวลาแล้วเกมจะเลือกให้' : 'หมดเวลาแล้วจะถือว่าไม่ใช้'}">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${v.timers.ask * 1000}ms;animation-delay:-${v.timers.ask * 1000 - left}ms"></i></span></div>`;
     if (myPrompt.kind === 'choose' && myPrompt.tap) {
       return `<b class="alert">${tagNames(myPrompt.reason, v)}</b>`;
     }
@@ -1079,6 +1096,7 @@ function statusHtml(
       // a question in a box of its own, like the guard and nullify questions, so it is hard to miss
       return `<div class="ask ${askFresh ? 'fresh' : ''}">
         <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
+        ${clock}
         <div class="choices">${(myPrompt.options ?? [])
           .map((o) => `<button class="btn ${myPrompt.backs ? 'pick-back' : ''}" data-act="choose" data-id="${esc(o.id)}"${myPrompt.backs ? ` aria-label="${esc(o.label)}"` : ''}>${myPrompt.backs ? '' : esc(o.label)}</button>`)
           .join('')}</div>
@@ -1088,13 +1106,12 @@ function statusHtml(
       return `<b class="alert">${altMode && myPrompt.alt ? esc(myPrompt.alt.label) : tagNames(myPrompt.reason, v)}</b> เลือกแล้ว ${picked}/${sel.count}
         <button class="btn" data-act="confirm" ${picked === sel.count ? '' : 'disabled'}>${sel.label}</button>
         ${sel.optional ? '<button class="btn ghost" data-act="pass">ไม่เลือก</button>' : ''}
+        ${clock}
         ${altMode ? '<button class="btn ghost" data-act="alt">กลับ</button>' : ''}`;
     }
-    const fits = [...v.hand, ...v.plans].filter((c) => answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly));
+    const fits = [...v.hand, ...v.plans].filter((c) => !myPrompt.taken?.includes(c.id) && answersPrompt(me, myPrompt.kind, c, myPrompt.about, myPrompt.guardAlso, myPrompt.heartOnly));
     const name = PROMPT_NAME[myPrompt.kind] ?? '';
     if (autoSkip) return `<span class="muted">ไม่มีการ์ด${esc(name)} — ข้ามให้อัตโนมัติ</span>`;
-    const left = askDeadline === null ? 0 : Math.max(0, askDeadline - Date.now());
-    const clock = askDeadline === null ? '' : `<div class="ask-clock" title="หมดเวลาแล้วจะถือว่าไม่ใช้">⏳ ตัดสินใจภายใน <b>${Math.ceil(left / 1000)}</b> วินาที<span class="ask-bar"><i style="animation-duration:${v.timers.ask * 1000}ms;animation-delay:-${v.timers.ask * 1000 - left}ms"></i></span></div>`;
     return `<div class="ask ${askFresh ? 'fresh' : ''}">
       <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
       ${clock}
@@ -1109,9 +1126,18 @@ function statusHtml(
   if (v.prompt) {
     const group = v.prompt.group ?? [];
     if (group.length > 1 || (group.length && v.prompt.kind !== 'nullify')) {
-      const what = v.prompt.kind === 'nullify' ? 'ว่าจะยับยั้งไหม' : `ว่าจะใช้${PROMPT_NAME[v.prompt.kind] ?? 'การ์ด'}ไหม`;
-      const head = v.prompt.kind === 'nullify' ? v.prompt.reason.replace(/ — .*$/, '') : v.prompt.reason.replace(/! .*$/, '');
-      return `${tagNames(head, v)} — รอ ${group.length} คนตัดสินใจ${what} (ทุกคนตอบพร้อมกัน)…`;
+      const names = v.players.filter((x) => group.includes(x.id)).map((x) => who(x, v)).join(' ');
+      // everyone asked the same thing: say what; different skills at once: just who is thinking
+      const kinds = new Set(Object.values(v.prompt.asks ?? {}).map((x) => x.kind));
+      const own = PROMPT_NAME[v.prompt.kind];
+      if (kinds.size > 1 || !own) return `รอ ${names} ตัดสินใจ (ทุกคนตอบพร้อมกัน)…`;
+      if (v.prompt.kind === 'elixir') {
+        const dying = v.players.find((x) => x.id === v.prompt!.about);
+        return `${dying ? who(dying, v) : ''} กำลังจะตาย — รอ ${names} ตัดสินใจว่าจะใช้ยาวิเศษไหม (ทุกคนตอบพร้อมกัน)…`;
+      }
+      const what = v.prompt.kind === 'nullify' ? 'ว่าจะยับยั้งไหม' : `ว่าจะใช้${own}ไหม`;
+      const head = v.prompt.kind === 'nullify' ? v.prompt.reason.replace(/ — .*$/, '') : v.prompt.reason.replace(/! .*$/, '').replace('โจมตีคุณ', 'โจมตี');
+      return `${tagNames(head, v)} — รอ ${names} ตัดสินใจ${what} (ทุกคนตอบพร้อมกัน)…`;
     }
     const p = v.players.find((x) => x.id === v.prompt!.player)!;
     return `รอ ${who(p, v)} ตัดสินใจ…`;
@@ -1431,7 +1457,7 @@ function canAnswer(v: PlayerView): boolean {
   const me = v.players.find((x) => x.id === v.you);
   if (!p || !me) return false;
   if (p.alt) return true;
-  return [...v.hand, ...v.plans].some((c) => answersPrompt(me, p.kind, c, p.about, p.guardAlso, p.heartOnly));
+  return [...v.hand, ...v.plans].some((c) => !p.taken?.includes(c.id) && answersPrompt(me, p.kind, c, p.about, p.guardAlso, p.heartOnly));
 }
 /** Clicks on answer buttons this soon after a new question are ignored (they were aimed at the old one). */
 const GUARD_MS = 600;

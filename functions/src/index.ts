@@ -262,7 +262,7 @@ function parseAction(v: unknown): Action {
   if (a.type === 'respond' && Array.isArray(a.cardIds) && a.cardIds.length <= 20 && a.cardIds.every(Number.isInteger)) {
     return { type: 'respond', cardIds: a.cardIds, ...(Number.isInteger(a.ask) ? { ask: a.ask as number } : {}) };
   }
-  if (a.type === 'choose' && typeof a.id === 'string' && a.id.length <= 32) return { type: 'choose', id: a.id };
+  if (a.type === 'choose' && typeof a.id === 'string' && a.id.length <= 32) return { type: 'choose', id: a.id, ...(Number.isInteger(a.ask) ? { ask: a.ask as number } : {}) };
   if (
     a.type === 'skill' && typeof a.key === 'string' && a.key.length <= 32 &&
     Array.isArray(a.cardIds) && a.cardIds.length <= 20 && a.cardIds.every(Number.isInteger) &&
