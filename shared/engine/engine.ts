@@ -2272,7 +2272,8 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
   if (task.cancelled) {
     if (eff.kind === 'lightning') passLightning(s, src, task.card!);
     else if (eff.kind === 'confine') s.discard.push(task.card!);
-    log(s, `🚫 ${CARD_DEFS[eff.kind]?.name ?? ''}${tgt && tgt.id !== src.id ? ` ต่อ ${who(tgt)}` : ''} ถูกยับยั้ง`);
+    const at = [tgt, eff.kind === 'chains' && eff.tgt2 ? getPlayer(s, eff.tgt2) : undefined].filter((x): x is Player => !!x && x.id !== src.id);
+    log(s, `🚫 ${CARD_DEFS[eff.kind]?.name ?? ''}${at.length ? ` ต่อ ${at.map(who).join(', ')}` : ''} ถูกยับยั้ง`);
     return;
   }
   switch (eff.kind) {

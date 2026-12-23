@@ -1,81 +1,75 @@
 /**
- * ⛓️ โซ่ตรวน and 🔥⛓️ โซ่เพลิง drawn as real chains between the portraits of everyone chained:
- * an SVG layer over the table, redrawn after every board render and on resize.
+ * ⛓️ โซ่ตรวน and 🔥⛓️ โซ่เพลิง drawn as real chains between the boxes of everyone chained:
+ * an SVG layer over the table, redrawn after every board render and on resize. The chains go round
+ * the other players' boxes, never over them (src/chainroute.ts finds the way).
  */
+import { type Box, type Pt, type Scene, Used, lengthOf, linkUp, rounded, walk } from './chainroute';
+
 const LINK = 13; // px between links
 
-function linksBetween(x1: number, y1: number, x2: number, y2: number, cls: string): string {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy);
+function linksAlong(path: Pt[], cls: string): string {
+  const curve = rounded(path);
+  const len = lengthOf(curve);
   if (len < 1) return '';
-  const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const n = Math.max(2, Math.floor(len / LINK));
+  const step = len / Math.max(1, Math.round(len / LINK));
+  let i = 0;
   let out = '';
-  for (let i = 0; i <= n; i++) {
-    const x = x1 + (dx * i) / n;
-    const y = y1 + (dy * i) / n;
+  walk(curve, step - 1e-6, (p, angle) => {
+    const at = `cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" transform="rotate(${((angle * 180) / Math.PI).toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})"`;
     // links alternate: one seen face-on (an open ring), the next edge-on (a bar)
-    out +=
-      i % 2 === 0
-        ? `<ellipse class="${cls} lk-face" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8.5" ry="4.6" transform="rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`
-        : `<ellipse class="${cls} lk-edge" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="1.7" transform="rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
-  }
+    out += i++ % 2 === 0 ? `<ellipse class="${cls} lk-face" rx="8.5" ry="4.6" ${at}/>` : `<ellipse class="${cls} lk-edge" rx="8" ry="1.7" ${at}/>`;
+  });
   return out;
 }
+
+const KINDS: [string, string][] = [
+  ['chained', 'lk-iron'],
+  ['fire-chained', 'lk-fire'],
+];
+
+const boxOf = (el: Element): Box => {
+  const r = el.getBoundingClientRect();
+  return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+};
+
+/** The last drawing, kept while nothing has moved: the board re-renders far more often than chains change. */
+let last = { key: '', body: '' };
 
 export function drawChains(root: HTMLElement) {
   root.querySelector('.chain-layer')?.remove();
   const panels = [...root.querySelectorAll<HTMLElement>('.player[data-pid]')];
-  // seat order: the number badge on each box
-  const seat = (p: HTMLElement) => Number(p.querySelector('.seat-no')?.textContent ?? 0);
-  const groups: [string, string, number][] = [
-    ['chained', 'lk-iron', 0],
-    ['fire-chained', 'lk-fire', 1],
-  ];
-  const box = (p: HTMLElement) => p.getBoundingClientRect();
-  /** Where the line from the centre of r toward (tx,ty) leaves r: the chain starts at the box's edge. */
-  const edge = (r: DOMRect, tx: number, ty: number) => {
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const dx = tx - cx;
-    const dy = ty - cy;
-    const k = Math.min(dx ? r.width / 2 / Math.abs(dx) : Infinity, dy ? r.height / 2 / Math.abs(dy) : Infinity, 1);
-    return { x: cx + dx * k, y: cy + dy * k };
-  };
-  let body = '';
-  for (const [cls, lk, k] of groups) {
-    const list = panels.filter((p) => p.classList.contains(cls)).sort((a, b) => seat(a) - seat(b));
-    if (list.length < 2) continue;
-    const pts = list.map(box);
-    // two kinds of chain on the same players run side by side instead of on top of each other
-    const both = panels.some((p) => p.classList.contains('chained')) && panels.some((p) => p.classList.contains('fire-chained'));
-    const off = both ? (k === 0 ? -5 : 5) : 0;
-    const ring = pts.length > 2 ? [...pts, pts[0]] : pts;
-    for (let i = 0; i < ring.length - 1; i++) {
-      const ra = ring[i];
-      const rb = ring[i + 1];
-      const ca = { x: ra.left + ra.width / 2, y: ra.top + ra.height / 2 };
-      const cb = { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2 };
-      const a = edge(ra, cb.x, cb.y);
-      const b = edge(rb, ca.x, ca.y);
-      const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1;
-      const nx = (-(cb.y - ca.y) / len) * off;
-      const ny = ((cb.x - ca.x) / len) * off;
-      // a hook bolted to each box, then the links across the gap
-      const hook = (q: { x: number; y: number }) => `<circle class="lk-bolt ${lk}" cx="${(q.x + nx).toFixed(1)}" cy="${(q.y + ny).toFixed(1)}" r="4.5"/>`;
-      body += `<g class="chain-run ${lk}-run">${linksBetween(a.x + nx, a.y + ny, b.x + nx, b.y + ny, lk)}${hook(a)}${hook(b)}</g>`;
-    }
+  const groups = KINDS.map(([cls]) => panels.flatMap((p, i) => (p.classList.contains(cls) && !p.classList.contains('dead') ? [i] : [])));
+  if (!groups.some((g) => g.length > 1)) return;
+
+  const boxes = panels.map(boxOf);
+  const soft = [...root.querySelectorAll('.status, .deck-pile, .gdeck-pile, .discard-pile, .hand, .log-wrap, .tray, .turn-flag')].map(boxOf).filter((b) => b.r > b.l && b.b > b.t);
+  const bounds: Box = { l: 6, t: Math.min(...boxes.map((b) => b.t)) - 14, r: document.documentElement.clientWidth - 6, b: Math.max(...boxes.map((b) => b.b)) + 14 };
+  const key = JSON.stringify([groups, boxes, soft, bounds], (_, x) => (typeof x === 'number' ? Math.round(x) : x));
+  if (key !== last.key) {
+    const sc: Scene = { boxes, soft, bounds };
+    const used = new Used();
+    const body = groups
+      .map((g, k) => {
+        const lk = KINDS[k][1];
+        return linkUp(sc, g, used)
+          .map((path) => {
+            // a hook bolted to each box, the links between
+            const hook = (q: Pt) => `<circle class="lk-bolt ${lk}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="4.5"/>`;
+            return `<g class="chain-run ${lk}-run">${linksAlong(path, lk)}${hook(path[0])}${hook(path[path.length - 1])}</g>`;
+          })
+          .join('');
+      })
+      .join('');
+    last = { key, body };
   }
-  if (!body) return;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'chain-layer');
   svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<defs><filter id="lk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${body}`;
+  svg.innerHTML = `<defs><filter id="lk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${last.body}`;
   root.appendChild(svg);
 }
 
-/** Keeps the chains in place when the window changes size. */
+/** Keeps the chains in place when the window changes size, something scrolls, or late fonts move the boxes. */
 export function watchChains(root: HTMLElement) {
   let t = 0;
   const again = () => {
@@ -84,4 +78,5 @@ export function watchChains(root: HTMLElement) {
   };
   window.addEventListener('resize', again);
   window.addEventListener('scroll', again, true);
+  void document.fonts?.ready.then(again);
 }

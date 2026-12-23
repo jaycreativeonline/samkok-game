@@ -1223,3 +1223,6 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .gc-skills.brief .gc-sk-text b { margin-right: 0.3em; }
 .gc-skills.brief .gc-sk-text div::after { content: ' '; }
 .gc-skills.names .gc-sk-text { display: none; }
+/* chains (z-index 6) pass behind the words and buttons, not over them */
+.table-row > .status { position: relative; z-index: 7; }
+section.mine > .btn.end-turn { z-index: 7; }

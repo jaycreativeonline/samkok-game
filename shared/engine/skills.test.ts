@@ -1928,6 +1928,74 @@ describe('การ์ดไฟและโซ่', () => {
   });
 });
 
+describe('โซ่: กรณีขอบ', () => {
+  const gens = ['zhouyugod', 'zhangliao', 'guojia', 'xuchu', 'machao'];
+  const lost = (s: GameState, i: number) => me(s, i).maxHp - me(s, i).hp;
+
+  it('one hit spreads once to each other chained player, and not to the rest', () => {
+    let s = table(gens);
+    for (const i of [1, 2, 3]) P(s, i).chained = true;
+    s = drive(strike(s, 0, 1, card('fireStrike', 'club')));
+    expect([1, 2, 3, 4].map((i) => lost(s, i))).toEqual([1, 1, 1, 0]);
+    expect(s.players.some((p) => p.chained)).toBe(false);
+  });
+
+  it('an ordinary strike neither spreads nor breaks the chains', () => {
+    let s = table(gens);
+    P(s, 1).chained = P(s, 2).chained = true;
+    s = drive(strike(s, 0, 1, card('strike', 'club')));
+    expect([lost(s, 1), lost(s, 2)]).toEqual([1, 0]);
+    expect(me(s, 1).chained && me(s, 2).chained).toBe(true);
+  });
+
+  it('lightning leaves a fire chain alone; fire in one kind of chain does not jump to the other', () => {
+    let s = table(gens);
+    P(s, 1).fireChain = P(s, 2).fireChain = true;
+    P(s, 3).chained = P(s, 4).chained = true;
+    s = drive(strike(s, 0, 1, card('thunderStrike', 'club')));
+    expect([1, 2, 3, 4].map((i) => lost(s, i))).toEqual([1, 0, 0, 0]);
+    expect(me(s, 1).fireChain).toBe(true);
+    P(s, 0).strikesUsed = 0;
+    s = drive(strike(s, 0, 1, card('fireStrike', 'club')));
+    expect([1, 2, 3, 4].map((i) => lost(s, i))).toEqual([2, 1, 0, 0]);
+    expect(me(s, 3).chained && me(s, 4).chained).toBe(true);
+  });
+
+  it('the fire still spreads when the first one hit dies of it, and the dead are out of the chain', () => {
+    let s = table(gens, ['ruler', 'rebel', 'loyal', 'rebel', 'spy'] as Role[]);
+    for (const i of [1, 2, 3]) P(s, i).chained = true;
+    P(s, 1).hp = 1;
+    P(s, 2).hp = 1;
+    P(s, 0).rangeBonus = 1; // เตียวเลี้ยว backs away when hurt
+    s = drive(strike(s, 0, 1, card('fireStrike', 'club')));
+    expect(me(s, 1).alive).toBe(false);
+    expect(me(s, 2).alive).toBe(false);
+    expect(lost(s, 3)).toBe(1);
+    expect(s.players.some((p) => p.chained)).toBe(false);
+  });
+
+  it('a blocked fire strike does not spread', () => {
+    let s = table(gens);
+    P(s, 1).chained = P(s, 2).chained = true;
+    const g = card('guard', 'club');
+    P(s, 1).hand = [g];
+    s = drive(strike(s, 0, 1, card('fireStrike', 'club')), give('p1', [g.id], 'guard'));
+    expect([lost(s, 1), lost(s, 2)]).toEqual([0, 0]);
+    expect(me(s, 1).chained).toBe(true);
+  });
+
+  it('the card takes chains off again, one on and one off at the same time', () => {
+    let s = table(gens);
+    P(s, 1).chained = true;
+    const c = card('chains');
+    P(s, 0).hand = [c];
+    s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+    s = drive(s, any(choose('p0', 'p1'), choose('p0', 'p2')));
+    expect(!!me(s, 1).chained).toBe(false);
+    expect(me(s, 2).chained).toBe(true);
+  });
+});
+
 // ------------------------------------------------------------------ ขุนพลเทพ
 describe('ขุนพลเทพ', () => {
   it('gods never become จอเจ๋า forms', () => {
