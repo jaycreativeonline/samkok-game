@@ -2019,13 +2019,13 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
   switch (task.kind) {
     case 'armor':
       if (good && below?.t === 'need') {
-        log(s, `→ เกราะหนังแรดป้องกันได้!`);
-        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ตัดสินได้สีแดง ป้องกันได้!' });
+        log(s, `→ เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ได้! (สีแดง)`);
+        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: `เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ได้!` });
         below.blocked = true;
       } else if (below?.t === 'need') {
         // the armor was tried and failed: say so before the guard question comes up
-        log(s, `→ เกราะหนังแรดป้องกันไม่ได้`);
-        fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรด: ตัดสินได้สีดำ ป้องกันไม่ได้', good: false });
+        log(s, `→ เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ไม่ได้ (สีดำ) ต้องใช้การ์ดตั้งรับ`);
+        fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'กันไม่ได้ — ต้องใช้การ์ดตั้งรับ', good: false });
       }
       return;
     case 'charm':

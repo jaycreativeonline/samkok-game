@@ -564,6 +564,22 @@ describe('ฮัวโต๋', () => {
 });
 
 describe('เกราะหนังแรด', () => {
+  it('judges once on a volley and shows a block only when it blocks; a barbarian raid does not wake it', () => {
+    const shown = (kind: string, suit: Card['suit']) => {
+      let s = table(['caocao', 'zhangfei', 'zhaoyun', 'guojia']);
+      me(s, 1).equip.armor = card('rhinoArmor');
+      const c = card(kind);
+      me(s, 0).hand = [c];
+      stack(s, card('strike', suit));
+      const from = s.fxN ?? 0;
+      s = drive(applyAction(s, 'p0', { type: 'play', cardId: c.id }));
+      return (s.fx ?? []).filter((f) => f.n > from && f.to === 'p1' && (f.kind === 'judge' || f.gear === 'rhinoArmor')).map((f) => f.kind);
+    };
+    expect(shown('volley', 'heart')).toEqual(['judge', 'guard']);
+    expect(shown('volley', 'club')).toEqual(['judge', 'gear']);
+    expect(shown('barbarian', 'heart')).toEqual([]);
+  });
+
   it('on a volley, the armor judges first; only a black card leads to the guard question', () => {
     let s = table(['caocao', 'zhangfei', 'zhaoyun', 'guojia']);
     me(s, 1).equip.armor = card('rhinoArmor');

@@ -1088,7 +1088,9 @@ fireBurst(L, to, paced(1100), at);
     const to = rectOf(e.to);
     const sound: Record<string, Sfx> = { strike: 'strike', guard: 'guard', damage: 'damage', heal: 'heal', die: 'die', tactic: 'tactic', nullify: 'nullify', move: 'ask' };
     // a weapon or armor at work has its own sound; everything else the usual one
-    const gearMode = e.kind === 'strike' ? 'strike' : e.kind === 'guard' ? 'guard' : e.kind === 'gear' ? (e.label?.startsWith('สวม') ? 'equip' : ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '') ? 'guard' : 'strike') : null;
+    // (armor that failed must not sound like armor that held)
+    const armorFailed = e.kind === 'gear' && e.good === false && ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '');
+    const gearMode = armorFailed ? null : e.kind === 'strike' ? 'strike' : e.kind === 'guard' ? 'guard' : e.kind === 'gear' ? (e.label?.startsWith('สวม') ? 'equip' : ['leather', 'rattan', 'iron'].includes(gearStyle(e.gear) ?? '') ? 'guard' : 'strike') : null;
     // a judgment that goes wrong sounds like what it brings: the lightning strikes, the chains close
     const judged: Sfx = e.good ? 'judgeGood' : e.label === 'ฟ้าผ่า' ? 'lightning' : e.label === 'กักบริเวณ' ? 'confine' : 'judgeBad';
     if (e.kind === 'strike' && e.el === 'thunder') sfx('lightning');
@@ -1223,6 +1225,11 @@ fireBurst(L, to, paced(1100), at);
           return paced(700);
         }
         const style = gearStyle(e.gear);
+        if (style === 'leather' && e.good === false) {
+          // rhino armor that did not hold: a small grey, crossed-out tag, nothing that looks like a block
+          gearTag(to, e.gear, e.label ?? gearName(e.gear), 'off', paced(1500));
+          return paced(900);
+        }
         gearTag(to, e.gear, e.label ?? gearName(e.gear), e.good === false ? 'bad' : e.good ? 'good' : '', paced(1500));
         if (style === 'thunder' && !reduced) bolt(to);
         glow(e.to, e.good === false ? 'rgba(255,90,74,.8)' : 'rgba(217,180,74,.8)');
@@ -1308,7 +1315,7 @@ fireBurst(L, to, paced(1100), at);
           box.innerHTML = `
             <div class="jr-title"><b>${esc(name)}</b> เปิดการ์ดตัดสิน${e.label ? ` · ${esc(e.label)}` : ''}</div>
             <div class="jr-card-wrap">${cardFace(c, 'jr-card')}</div>
-            <div class="jr-result">${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}</div>`;
+            <div class="jr-result">${e.label === 'เกราะหนังแรด' ? (e.good ? '✓ สีแดง — เกราะกันได้' : '✗ สีดำ — เกราะกันไม่ได้') : `${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}`}</div>`;
           L.appendChild(box);
           const card = box.querySelector<HTMLElement>('.jr-card')!;
           card.animate([{ transform: 'rotateY(180deg) scale(.7)' }, { transform: 'rotateY(0) scale(1.08)', offset: 0.7 }, { transform: 'rotateY(0) scale(1)' }], { duration: paced(650), easing: 'ease-out', fill: 'backwards' });
