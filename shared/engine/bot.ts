@@ -492,6 +492,8 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0];
       return t ? t.id : 'no';
     }
+    case 'rageCounter':
+      return isFriend(s, me, getPlayer(s, d.tgt)) ? 'no' : 'yes';
     case 'tricksPay':
       return has('rage') ? 'rage' : 'hp';
     case 'twoTigersB': {

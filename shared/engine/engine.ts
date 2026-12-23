@@ -1280,6 +1280,8 @@ type DyingTask = Extract<Task, { t: 'dying' }>;
 const AT_ONCE = new Set([
   // a strike on its way
   'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
+  // a strike just stopped
+  'rageCounter',
   // damage about to land
   'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
   // after damage
@@ -1738,6 +1740,8 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
   if (task.via === 'strike' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'counterStrike') && usable(p).some((c) => matchFilter(c, 'strike'))) {
     choice(s, 'counter', p.id, { tgt: src.id, key: 'counterStrike' });
   }
+  // ลิโป้เทพ's ทวนกรีดนภา: strike straight back
+  if (task.via === 'strike' && task.need === 'guard' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'skyHalberd') && tok(p) >= 1) choice(s, 'rageCounter', p.id, { tgt: src.id });
   // เกียงอุย's ทัพเหนือ: a guarded strike while armed earns a token
   if (task.via === 'strike' && src.alive && hasSkill(src, 'northernAdvance') && weaponOf(src) && (src.tokens ?? 0) < 3) {
     src.tokens = (src.tokens ?? 0) + 1;
@@ -2846,6 +2850,11 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (tok(p) >= 1) opts.unshift({ id: 'rage', label: `💢 เสียโทสะ 1 อัน (มี ${tok(p)})` });
       return { ...base, kind: 'choose', reason: 'ไม่ถนัดกลอุบาย: ใช้การ์ดกลยุทธ์ ต้องจ่ายเพิ่ม', options: opts };
     }
+    case 'rageCounter': {
+      const t = getPlayer(s, d.tgt);
+      if (!t.alive || !p.alive || tok(p) < 1) return null;
+      return { ...base, kind: 'choose', reason: `ทวนกรีดนภา: คุณตั้งรับได้ ใช้โทสะ 1 อัน (มี ${tok(p)}) โจมตี ${who(t)} กลับทันทีไหม?`, options: [{ id: 'yes', label: '💢 โจมตีกลับ' }, { id: 'no', label: 'ไม่ใช้' }] };
+    }
     case 'recommend': {
       const opts = alivePlayers(s).map((x) => ({ id: x.id, label: x.id === p.id ? `ตัวเอง (${who(x)})` : `${who(x)} (${gname(x)})` }));
       return { ...base, kind: 'choose', reason: 'แนะนำคนเก่ง: เลือกผู้เล่นที่จะจั่วการ์ด 2 ใบ', options: opts };
@@ -3614,6 +3623,11 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
         log(s, `💢 ${who(me)} ไม่ถนัดกลอุบาย: เสียพลังชีวิต 1 หน่วย`);
         s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
       }
+      return;
+    case 'rageCounter':
+      if (opt !== 'yes') return;
+      spendTok(s, me, 1, 'ทวนกรีดนภา (สวนกลับ)');
+      s.stack.push({ t: 'later', src: me.id, tgt: d.tgt, note: 'ทวนกรีดนภา (สวนกลับ)' });
       return;
     case 'recommend': {
       const t = getPlayer(s, opt!);

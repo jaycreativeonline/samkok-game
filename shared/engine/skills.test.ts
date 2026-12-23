@@ -2545,15 +2545,32 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(1);
   });
 
-  it('ลิโป้เทพ ทวนกรีดนภา: guarding a strike asks him nothing more', () => {
-    let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
+  it.each([
+    ['yes', 1],
+    ['no', 0],
+  ])('ลิโป้เทพ ทวนกรีดนภา: having guarded, he may strike back for 1 rage (%s)', (answer, lost) => {
+    // p2 reaches p0 with a bow; p0 could not reach back without the skill
+    let s = table(['zhangliao', 'guojia', 'lubugod', 'xuchu', 'caocao']);
+    P(s, 0).equip.weapon = card('greatBow');
     const g = card('guard');
-    P(s, 1).hand = [g];
-    let offered = false;
-    s = drive(strike(s, 0, 1), any((st) => ((offered ||= !!st.prompt?.options && st.prompt.player === 'p1'), undefined), give('p1', [g.id], 'guard')));
-    expect(offered).toBe(false);
-    expect(me(s, 1)).toMatchObject({ hp: me(s, 1).maxHp, tokens: 2, hand: [] });
-    expect(me(s, 0).hp).toBe(me(s, 0).maxHp);
+    P(s, 2).hand = [g];
+    s = strike(s, 0, 2);
+    s = drive(s, any(give('p2', [g.id], 'guard'), choose('p2', answer, 'ทวนกรีดนภา')));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - lost);
+    expect(me(s, 2).tokens).toBe(2); // yes: 1 spent, then 1 back for the damage
+  });
+
+  it('ลิโป้เทพ ทวนกรีดนภา: nothing is offered when the strike got through, or with no rage', () => {
+    for (const rage of [0, 3]) {
+      let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
+      P(s, 1).tokens = rage;
+      const g = card('guard');
+      if (!rage) P(s, 1).hand = [g];
+      let offered = false;
+      s = drive(strike(s, 0, 1), any((st) => ((offered ||= !!st.prompt?.options && !!st.prompt.reason?.includes('ทวนกรีดนภา')), undefined), rage ? () => undefined : give('p1', [g.id], 'guard')));
+      expect(offered).toBe(false);
+    }
   });
 
   it('ลิโป้เทพ ⭐ เทพพิโรธ: 1 damage to everyone else, then they all choose two cards to throw at once', () => {
