@@ -108,6 +108,8 @@ export interface PrivateView {
   stars?: Card[];
   /** The card of yours that เดนห้อง sealed. */
   sealed?: number | null;
+  /** The cards you may see among the destroy effects, by effect number (the others see card backs). */
+  lost?: Record<number, Card>;
   /** While you play a bewitched player's turn (นางเจ๋าสี): whose hand `hand` is. */
   puppetOf?: string | null;
 }
@@ -185,7 +187,7 @@ export function publicView(s: GameState): PublicView {
     winner: s.winner,
     turn: s.turn,
     seq: s.seq,
-    fx: s.fx ?? [],
+    fx: (s.fx ?? []).map((e) => (secretFx(e) ? { ...e, card: undefined } : e)),
     heat: s.heat,
     roleCards: s.roleDeck?.length ?? 0,
     roleTaken: (s.roleDeck ?? []).map((r, i) => (r ? -1 : i)).filter((i) => i >= 0),
@@ -199,6 +201,9 @@ export function publicView(s: GameState): PublicView {
   };
 }
 
+/** A card destroyed in or raided from a hand: only its owner (and the raider) may see which one it was. */
+const secretFx = (e: Fx) => e.kind === 'destroy' && !e.open;
+
 export function privateView(s: GameState, playerId: string): PrivateView {
   const p = s.players.find((x) => x.id === playerId)!;
   const myPick = s.phase === 'pick' && !p.general ? (s.picks?.[playerId] ?? []) : [];
@@ -210,6 +215,7 @@ export function privateView(s: GameState, playerId: string): PrivateView {
     forms: p.forms ?? [],
     stars: (puppet ?? p).stars ?? [],
     sealed: p.sealed?.card ?? null,
+    lost: Object.fromEntries((s.fx ?? []).filter((e) => secretFx(e) && (e.to === playerId || (e.take && e.from === playerId)) && e.card).map((e) => [e.n, e.card!])),
     puppetOf: puppet?.id ?? null,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
     role: p.role,
@@ -226,6 +232,7 @@ export function combineView(pub: PublicView, priv: PrivateView, you: string): Pl
   const prompt = own ? { ...own, player: you, group: pub.prompt!.group } : pub.prompt?.group?.includes(you) ? { ...pub.prompt, player: you } : pub.prompt;
   return {
     ...pub,
+    fx: pub.fx?.map((e) => (priv.lost?.[e.n] ? { ...e, card: priv.lost[e.n] } : e)),
     prompt,
     players,
     you,

@@ -2894,6 +2894,17 @@ describe('เตียวหยุน', () => {
     expect(s.prompt).toMatchObject({ player: 'p1', kind: 'guard' });
   });
 
+  it('แดงทลาย: the destroyed card is shown to its owner; everyone else, the attacker too, gets a card back', () => {
+    let s = table(['zhaoyungod', 'caocao', 'xuchu', 'machao']);
+    const lost = card('nullify', 'spade', 11);
+    me(s, 2).hand = [lost];
+    s = drive(strike(s, 0, 1, card('strike', 'heart')), any(choose('p0', 'p2', 'แดงทลาย'), choose('p0', 'back:0', 'แดงทลาย')));
+    const seen = (id: string) => playerView(s, id).fx.filter((e) => e.kind === 'destroy');
+    expect(seen('p2')).toEqual([expect.objectContaining({ from: 'p0', to: 'p2', label: 'แดงทลาย', card: expect.objectContaining({ id: lost.id, def: 'nullify' }) })]);
+    for (const id of ['p0', 'p1', 'p3']) expect(seen(id).map((e) => e.card)).toEqual([undefined]);
+    expect(JSON.stringify(publicView(s).fx.filter((e) => e.kind === 'destroy'))).not.toContain('nullify');
+  });
+
   it('แดงทลาย: may be declined, and works outside his turn', () => {
     let s = foe();
     me(s, 1).hp = 1;

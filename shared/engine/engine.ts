@@ -489,6 +489,31 @@ function stripApply(s: GameState, t: Player, opt: string | null, icon: string, p
   } else throw new GameError('ตัวเลือกไม่ถูกต้อง');
 }
 
+/** The card floats to the middle of the screen and is destroyed (or taken): face up for its owner, a card back for the rest. */
+function destroyFx(s: GameState, by: Player, owner: Player, card: Card, label: string, o: { burn?: boolean; open?: boolean; take?: boolean } = {}) {
+  fx(s, { kind: 'destroy', from: by.id, to: owner.id, label, card: { ...card }, ...o });
+}
+
+/** เผาเสบียง / ปล้นค่าย: src's pick of tgt's cards is thrown away, or goes to src's hand. */
+function takePrey(s: GameState, src: Player, tgt: Player, kind: 'sabotage' | 'raid', cardId: number) {
+  const fromHand = tgt.hand.some((c) => c.id === cardId);
+  const c = removeCard(tgt, cardId);
+  if (kind === 'sabotage') {
+    s.discard.push(c);
+    destroyFx(s, src, tgt, c, 'เผาเสบียง', { burn: true, open: !fromHand });
+    log(s, `🔥 ${who(src)} เผาเสบียง: ${who(tgt)} ${fromHand ? 'ทิ้ง' : 'ถูกถอด'} ${cardLabel(c)}`);
+    afterLoss(s, tgt, src, { hand: fromHand, cards: [c] });
+    return;
+  }
+  src.hand.push(c);
+  destroyFx(s, src, tgt, c, 'ปล้นค่าย', { take: true, open: !fromHand });
+  log(s, `${who(src)} ได้การ์ด${fromHand ? 'จากมือ' : ` ${cardLabel(c)}`} ของ ${who(tgt)}`);
+  afterLoss(s, tgt, src, { take: true, hand: fromHand, cards: [c] });
+  if (hasSkill(src, 'celebrate') && kindOf(c) === 'strike' && targetsFor(tableFor(s), src.id, 'strike').length > 0) {
+    choice(s, 'celebrate', src.id, { card: c.id });
+  }
+}
+
 /** A face-down ทัพลับ turns back into the card it really is once it leaves บู๊ขิวเขียม. */
 function unmask(c: Card): Card {
   if (c.orig) {
@@ -2589,23 +2614,11 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
         choice(s, 'caughtPick', tgt.id, { src: src.id, kind: eff.kind });
         return;
       }
-      if (eff.kind === 'sabotage') {
-        // the user chooses: a random card from the hand, or one piece of equipment
-        const opts = stripOptions(tgt);
-        if (opts.length === 1) stripApply(s, tgt, opts[0].id, '🔥', '', src);
-        else if (opts.length > 1) choice(s, 'sabotage', src.id, { tgt: tgt.id });
-        return;
-      }
-      const got = removeRandomExposed(s, tgt);
-      if (!got) return;
-      src.hand.push(got.card);
-      log(s, `${who(src)} ได้การ์ด${got.fromHand ? 'จากมือ' : ` ${cardLabel(got.card)}`} ของ ${who(tgt)}`);
-      // a hand carries the card (face down) from the target back to the raider
-      fx(s, { kind: 'steal', from: tgt.id, to: src.id, label: 'ปล้น' });
-      afterLoss(s, tgt, src, { take: true, hand: got.fromHand, cards: [got.card] });
-      if (hasSkill(src, 'celebrate') && kindOf(got.card) === 'strike' && targetsFor(tableFor(s), src.id, 'strike').length > 0) {
-        choice(s, 'celebrate', src.id, { card: got.card.id });
-      }
+      // the user picks: one of the hand cards face down, or a piece of equipment
+      const pool = exposed(tgt);
+      if (pool.length === 1) takePrey(s, src, tgt, eff.kind, pool[0].id);
+      // shuffled, so a card's place says nothing about when it was drawn
+      else if (pool.length) choice(s, 'preyPick', src.id, { tgt: tgt.id, kind: eff.kind, order: shuffle(s, tgt.hand.map((c) => c.id)) });
       return;
     }
     case 'duel':
@@ -2814,11 +2827,19 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (!opts.length || !t.alive) return null;
       return { ...base, kind: 'choose', reason: `คันธนูพยัคฆ์: เลือกสิ่งที่ ${who(t)} ต้องทิ้ง`, options: opts };
     }
-    case 'sabotage': {
+    case 'preyPick': {
       const t = getPlayer(s, d.tgt);
-      const opts = stripOptions(t);
-      if (!opts.length || !t.alive) return null;
-      return { ...base, kind: 'choose', reason: `เผาเสบียง: เลือกว่าจะให้ ${who(t)} ทิ้งการ์ดสุ่มในมือ หรือถอดอุปกรณ์ชิ้นไหน`, options: opts };
+      if (!t.alive || !exposed(t).length) return null;
+      return {
+        ...base,
+        kind: 'choose',
+        backs: true,
+        reason: `${d.kind === 'raid' ? 'ปล้นค่าย' : 'เผาเสบียง'}: เลือกการ์ดของ ${who(t)} ที่จะ${d.kind === 'raid' ? 'ปล้นมาเก็บไว้' : 'เผาทิ้ง'} 1 ใบ`,
+        options: [
+          ...gearOptions(t).map((o) => ({ ...o, card: t.equip[o.id.slice(3) as keyof typeof t.equip] })),
+          ...d.order.map((_: number, i: number) => ({ id: `back:${i}`, label: `การ์ดในมือใบที่ ${i + 1}` })),
+        ],
+      };
     }
     case 'counter': {
       const t = getPlayer(s, d.tgt);
@@ -3603,9 +3624,12 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'tigerBow':
       stripApply(s, getPlayer(s, d.tgt), opt, '🏹', `${who(me)} คันธนูพยัคฆ์: `);
       return;
-    case 'sabotage':
-      stripApply(s, getPlayer(s, d.tgt), opt, '🔥', `${who(me)} เผาเสบียง: `);
+    case 'preyPick': {
+      const t = getPlayer(s, d.tgt);
+      const id = opt!.startsWith('back:') ? d.order[Number(opt!.slice(5))] : t.equip[opt!.slice(3) as keyof typeof t.equip]!.id;
+      takePrey(s, me, t, d.kind, id);
       return;
+    }
     case 'counter':
       if (cards.length) {
         const c = discardFrom(s, me, cards[0].id);
@@ -4155,13 +4179,15 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     }
     case 'caughtPick': {
       const src = getPlayer(s, d.src);
+      const worn = equipCards(me).some((x) => x.id === cards[0].id);
       const c = removeCard(me, cards[0].id);
       if (d.kind === 'raid' && src.alive) {
         src.hand.push(c);
-        fx(s, { kind: 'steal', from: me.id, to: src.id, label: 'ปล้น' });
+        destroyFx(s, src, me, c, 'ปล้นค่าย', { take: true, open: worn });
         log(s, `🔴 ${who(me)} ถูกจับได้: เลือกเสีย${me.hand.includes(c) ? 'การ์ด' : ` ${cardLabel(c)}`} ให้ ${who(src)}`);
       } else {
         s.discard.push(c);
+        if (d.kind === 'sabotage') destroyFx(s, src, me, c, 'เผาเสบียง', { burn: true, open: worn });
         log(s, `🔴 ${who(me)} ถูกจับได้: เลือกทิ้ง ${cardLabel(c)}`);
       }
       drawLog(s, me, 1, 'ถูกจับได้:');
@@ -4456,6 +4482,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       const t = getPlayer(s, d.tgt);
       const c = removeCard(t, d.order[Number(opt!.slice(5))]);
       s.discard.push(c);
+      destroyFx(s, me, t, c, 'แดงทลาย');
       adjustHeat(s, me, t);
       log(s, `⭐ ${who(me)} แดงทลาย: ทิ้ง ${cardLabel(c)} ของ ${who(t)}`);
       afterLoss(s, t, me, { hand: true, cards: [c] });

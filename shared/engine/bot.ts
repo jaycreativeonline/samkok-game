@@ -349,7 +349,7 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       return 'yes';
     case 'meiwuPay':
       return me.hp > 5 ? 'hp' : 'gold';
-    case 'sabotage':
+    case 'preyPick':
     case 'tigerBow': {
       for (const slot of ['armor', 'weapon', 'horsePlus', 'horseMinus']) if (has(`eq:${slot}`)) return `eq:${slot}`;
       return has('hand') ? 'hand' : opts[0].id;

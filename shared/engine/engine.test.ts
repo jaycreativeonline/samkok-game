@@ -846,31 +846,49 @@ describe('base set skills and cards', () => {
     expect(getPlayer(s, c.id).hand).toHaveLength(1); // c kept their nullify
   });
 
-  it('sabotage: the user chooses a random hand card or which equipment to strip', () => {
-    const go = (pick: (opts: { id: string }[]) => string) => {
-      let s = setup();
-      const [a, b] = s.players;
-      const sab = card('sabotage');
-      const armor = card('rhinoArmor');
-      const keep = [card('guard'), card('guard')];
-      a.hand = [sab];
-      b.hand = [...keep];
-      b.equip.armor = armor;
-      s = applyAction(s, a.id, { type: 'play', cardId: sab.id, target: b.id });
-      s = passUntil(s, a.id);
-      while (s.prompt?.kind === 'nullify') s = passUntil(applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] }), a.id);
-      expect(s.prompt).toMatchObject({ player: a.id, kind: 'choose' });
-      const ids = s.prompt!.options!.map((o) => o.id);
-      expect(ids).toEqual(['eq:armor', 'hand']);
-      s = applyAction(s, a.id, { type: 'choose', id: pick(s.prompt!.options!) });
-      return getPlayer(s, b.id);
-    };
-    const stripped = go(() => 'eq:armor');
-    expect(stripped.equip.armor).toBeUndefined();
-    expect(stripped.hand).toHaveLength(2);
-    const lost = go(() => 'hand');
-    expect(lost.equip.armor).toBeDefined();
-    expect(lost.hand).toHaveLength(1);
+  /** a uses sabotage or raid on b (two guards in hand, rhino armor on), picking the option with this id. */
+  const prey = (def: 'sabotage' | 'raid', id: string) => {
+    let s = setup();
+    const [a, b] = s.players;
+    const t = card(def);
+    a.hand = [t];
+    b.hand = [card('guard'), card('guard')];
+    b.equip.armor = card('rhinoArmor');
+    s = applyAction(s, a.id, { type: 'play', cardId: t.id, target: b.id });
+    s = passUntil(s, a.id);
+    while (s.prompt?.kind === 'nullify') s = passUntil(applyAction(s, s.prompt.player, { type: 'respond', cardIds: [] }), a.id);
+    expect(s.prompt).toMatchObject({ player: a.id, kind: 'choose', backs: true });
+    // the gear lies face up, the hand cards say nothing
+    expect(s.prompt!.options!.map((o) => [o.id, o.card?.def])).toEqual([['eq:armor', 'rhinoArmor'], ['back:0', undefined], ['back:1', undefined]]);
+    expect(JSON.stringify(publicView(s).prompt)).not.toContain('guard');
+    s = applyAction(s, a.id, { type: 'choose', id });
+    const seen = s.players.map((p) => playerView(s, p.id).fx.filter((e) => e.kind === 'destroy').map((e) => e.card?.def ?? 'back').join());
+    return { s, a: getPlayer(s, a.id), b: getPlayer(s, b.id), seen };
+  };
+
+  it('sabotage: the user picks a face-down hand card or a piece of gear, and it is thrown away', () => {
+    const gear = prey('sabotage', 'eq:armor');
+    expect(gear.b.equip.armor).toBeUndefined();
+    expect(gear.b.hand).toHaveLength(2);
+    expect(gear.s.discard.at(-1)!.def).toBe('rhinoArmor');
+    expect(gear.seen).toEqual(gear.seen.map(() => 'rhinoArmor')); // worn gear was face up already
+    const hand = prey('sabotage', 'back:1');
+    expect(hand.b.equip.armor).toBeDefined();
+    expect(hand.b.hand).toHaveLength(1);
+    expect(hand.a.hand).toHaveLength(0);
+    // a card from the hand: only the one who lost it sees its face
+    expect(hand.seen).toEqual(hand.seen.map((_, i) => (i === 1 ? 'guard' : 'back')));
+  });
+
+  it('raid: the same pick, but the raider keeps the card', () => {
+    const gear = prey('raid', 'eq:armor');
+    expect(gear.b.equip.armor).toBeUndefined();
+    expect(gear.a.hand.map((c) => c.def)).toEqual(['rhinoArmor']);
+    const hand = prey('raid', 'back:0');
+    expect(hand.b.hand).toHaveLength(1);
+    expect(hand.a.hand.map((c) => c.def)).toEqual(['guard']);
+    // the loser and the raider know which card it was
+    expect(hand.seen).toEqual(hand.seen.map((_, i) => (i < 2 ? 'guard' : 'back')));
   });
 
   it('weapons do something when their strike deals damage', () => {

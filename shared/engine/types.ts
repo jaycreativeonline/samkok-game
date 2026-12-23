@@ -255,8 +255,8 @@ export interface Prompt {
   /** cards with zone 'list': the cards to choose from (public). */
   list?: Card[];
   /** choose: the buttons. */
-  options?: { id: string; label: string }[];
-  /** choose: the options are face-down cards, drawn as card backs. */
+  options?: { id: string; label: string; card?: Card }[];
+  /** choose: the options are face-down cards, drawn as card backs (those with a `card`, worn gear, face up). */
   backs?: boolean;
   /** nullify: everyone who may still answer is asked at once; the first nullify played wins.
    *  guard / strike against a volley or barbarian: everyone hit answers at once, each for themselves. */
@@ -364,7 +364,7 @@ export interface SeatInfo {
   isBot: boolean;
 }
 
-export type FxKind = 'draw' | 'steal' | 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear' | 'forms' | 'formSpent' | 'formsBurn';
+export type FxKind = 'draw' | 'steal' | 'strike' | 'guard' | 'damage' | 'heal' | 'die' | 'tactic' | 'nullify' | 'judge' | 'move' | 'gear' | 'forms' | 'formSpent' | 'formsBurn' | 'destroy';
 
 export interface Fx {
   n: number;
@@ -375,8 +375,14 @@ export interface Fx {
   /** Card name, amount, etc. */
   label?: string;
   good?: boolean;
-  /** The card turned over (judgements): shown to everyone. */
+  /** The card turned over (judgements): shown to everyone. A destroyed card is shown to its owner only (a raided one to the raider too), unless it is `open`. */
   card?: Card;
+  /** destroy: the card lay face up already (gear), so everyone sees it. */
+  open?: boolean;
+  /** destroy: the card burns away instead of shattering. */
+  burn?: boolean;
+  /** destroy: not destroyed after all, `from` keeps it (ปล้นค่าย): it flies on to them. */
+  take?: boolean;
   /** Which tactic was used (tactic), or which delayed card moved (move): picks the animation. */
   tactic?: CardKind;
   /** The weapon or armor at work (card def key): strikes, guards and gear effects look and sound like it. */

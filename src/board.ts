@@ -1139,7 +1139,7 @@ function statusHtml(
         <div class="ask-title">${tagNames(myPrompt.reason, v)}</div>
         ${clock}
         <div class="choices">${(myPrompt.options ?? [])
-          .map((o) => `<button class="btn ${myPrompt.backs ? 'pick-back' : ''}" data-act="choose" data-id="${esc(o.id)}"${myPrompt.backs ? ` aria-label="${esc(o.label)}"` : ''}>${myPrompt.backs ? '' : esc(o.label)}</button>`)
+          .map((o) => o.card ? `<button class="btn pick-gear" data-act="choose" data-id="${esc(o.id)}" aria-label="${esc(o.label)}" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${o.card.def}.jpg')"><span>${esc(CARD_DEFS[o.card.def].name)}</span></button>` : `<button class="btn ${myPrompt.backs ? 'pick-back' : ''}" data-act="choose" data-id="${esc(o.id)}"${myPrompt.backs ? ` aria-label="${esc(o.label)}"` : ''}>${myPrompt.backs ? '' : esc(o.label)}</button>`)
           .join('')}</div>
       </div>`;
     }

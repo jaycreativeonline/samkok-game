@@ -1063,6 +1063,144 @@ fireBurst(L, to, paced(1100), at);
     return ms + paced(150);
   };
 
+  /** The newest effects received: online, your own copy of a lost card may come a moment after the effect itself. */
+  let latest: Fx[] = [];
+
+  /**
+   * A card is destroyed (แดงทลาย, เผาเสบียง) or taken (ปล้นค่าย): it floats from its owner to the middle of the screen,
+   * then shatters, burns away, or flies on to whoever took it. Those who may know the card see it; everyone else a card back.
+   */
+  const destroy = (e: Fx): number => {
+    const src = rectOf(e.to);
+    if (!src) return 0;
+    const card = e.card ?? latest.find((x) => x.n === e.n)?.card;
+    const mine = !!root.querySelector(`.mine .player[data-pid="${CSS.escape(e.to)}"]`);
+    const face = card ? cardFace(card, 'fd-face') : '<div class="fd-back"></div>';
+    const box = document.createElement('div');
+    box.className = `fx-destroy ${e.take ? 'take' : e.burn ? 'burn' : 'break'}`;
+    takeCentre(box);
+    box.innerHTML = `
+      <div class="fd-title">${mine ? `การ์ดของ<b>คุณ</b>` : `การ์ดของ ${nameOf(e.to)}`} ${e.take ? 'ถูกปล้น' : e.burn ? 'ถูกเผา' : 'ถูกทำลาย'}!</div>
+      <div class="fd-card"><div class="fd-whole">${face}</div></div>
+      <div class="fd-by">${card ? `<b>${esc(gearName(card.def))}</b> · ` : ''}${esc(e.label ?? '')} ของ ${nameOf(e.from)}</div>`;
+    L.appendChild(box);
+    const slot = box.querySelector<HTMLElement>('.fd-card')!;
+    const whole = box.querySelector<HTMLElement>('.fd-whole')!;
+    const r = slot.getBoundingClientRect();
+    const [fly, hold, gone] = [paced(520), paced(e.burn ? 420 : 620), paced(e.burn ? 1150 : e.take ? 620 : 900)];
+    const at = fly + hold;
+    const total = at + gone;
+    sfx('flip');
+    // the words fade in and out around the card; the card itself is never faded with them
+    box.querySelectorAll<HTMLElement>('.fd-title, .fd-by').forEach((t) =>
+      t.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1, offset: 0.24 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: total, fill: 'both' }),
+    );
+    const [dx, dy] = [src.left + src.width / 2 - (r.left + r.width / 2), src.top + src.height / 2 - (r.top + r.height / 2)];
+    done(
+      box,
+      slot.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(.25) rotate(-14deg)`, opacity: 0 },
+          { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) scale(.4) rotate(-10deg)`, opacity: 1, offset: (fly * 0.2) / total },
+          { transform: 'translate(0,0) scale(1.06) rotate(2deg)', opacity: 1, offset: (fly * 0.88) / total, easing: 'ease-out' },
+          { transform: 'none', opacity: 1, offset: fly / total },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: total, easing: 'ease-in-out', fill: 'both' },
+      ),
+    );
+    // a tremble just before it goes
+    if (!e.take) whole.animate([0, -3, 3, -4, 4, -3, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x * 0.4}deg)` })), { duration: paced(260), delay: at - paced(260) });
+    setTimeout(() => {
+      if (!box.isConnected) return;
+      if (e.take) carryOff(whole, r, e.from, gone);
+      else if (e.burn) burnAway(whole, r, gone);
+      else shatter(slot, whole, r, gone);
+    }, at);
+    return total - paced(150);
+  };
+
+  /** The card flies from the middle to whoever took it. */
+  const carryOff = (whole: HTMLElement, r: DOMRect, id: string | undefined, ms: number) => {
+    const to = rectOf(id);
+    if (!to) return void (whole.style.visibility = 'hidden');
+    const [dx, dy] = [to.left + to.width / 2 - (r.left + r.width / 2), to.top + to.height / 2 - (r.top + r.height / 2)];
+    sfx('draw');
+    whole.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${dx * -0.05}px, ${dy * -0.05}px) scale(1.06) rotate(-3deg)`, opacity: 1, offset: 0.22, easing: 'cubic-bezier(.5,0,.8,.6)' },
+        { transform: `translate(${dx * 0.92}px, ${dy * 0.92}px) scale(.35) rotate(12deg)`, opacity: 1, offset: 0.88 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.25) rotate(14deg)`, opacity: 0 },
+      ],
+      { duration: ms, fill: 'both' },
+    );
+    setTimeout(() => glow(id!, 'rgba(255,214,59,0.85)'), ms * 0.85);
+  };
+
+  /** The card breaks into jagged pieces that fly apart and fall. */
+  const shatter = (slot: HTMLElement, whole: HTMLElement, r: DOMRect, ms: number) => {
+    const [cols, rows] = [4, 5];
+    // a crooked grid of points; the corners and edges stay on the card's outline
+    const pt = Array.from({ length: rows + 1 }, (_, y) =>
+      Array.from({ length: cols + 1 }, (_, x) => [
+        (100 * x) / cols + (x && x < cols ? (Math.random() - 0.5) * 16 : 0),
+        (100 * y) / rows + (y && y < rows ? (Math.random() - 0.5) * 13 : 0),
+      ]),
+    );
+    sfx('nullify');
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const [a, b, c, d] = [pt[y][x], pt[y][x + 1], pt[y + 1][x + 1], pt[y + 1][x]];
+        for (const tri of (x + y) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) {
+          const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
+          const cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+          const el = whole.cloneNode(true) as HTMLElement;
+          el.classList.add('fd-shard');
+          el.style.clipPath = `polygon(${tri.map(([px, py]) => `${px}% ${py}%`).join(',')})`;
+          el.style.transformOrigin = `${cx}% ${cy}%`;
+          slot.appendChild(el);
+          const vx = ((cx - 50) / 50) * r.width * (0.7 + Math.random() * 0.8);
+          const vy = ((cy - 50) / 50) * r.height * (0.35 + Math.random() * 0.5) - r.height * 0.12;
+          const spin = (Math.random() - 0.5) * 420;
+          el.animate(
+            [
+              { transform: 'none', opacity: 1, filter: 'brightness(2.4)' },
+              { transform: `translate(${vx * 0.12}px,${vy * 0.12}px) rotate(${spin * 0.04}deg)`, opacity: 1, filter: 'brightness(1.2)', offset: 0.16, easing: 'cubic-bezier(.2,.7,.5,1)' },
+              { transform: `translate(${vx * 0.8}px,${vy * 0.8 + r.height * 0.08}px) rotate(${spin * 0.55}deg)`, opacity: 1, filter: 'none', offset: 0.6, easing: 'ease-in' },
+              { transform: `translate(${vx}px,${vy + r.height * 0.7}px) rotate(${spin}deg) scale(.7)`, opacity: 0, filter: 'none' },
+            ],
+            { duration: ms, fill: 'both' },
+          );
+        }
+      }
+    whole.style.visibility = 'hidden';
+    sparkBurst(L, r, 22);
+    chipBurst(L, r, 0, '216,178,90', 18);
+  };
+
+  /** Fire eats the card from the bottom up, a glowing edge running ahead of it. */
+  const burnAway = (whole: HTMLElement, r: DOMRect, ms: number) => {
+    const ember = whole.cloneNode(true) as HTMLElement;
+    ember.classList.add('fd-ember');
+    whole.parentElement!.insertBefore(ember, whole);
+    // both layers keep the same ragged bottom edge; the card's is a little higher, so the ember shows below it
+    const jag = Array.from({ length: 6 }, () => Array.from({ length: 15 }, () => (Math.random() - 0.5) * 12));
+    const frame = (k: number, lift: number) => {
+      const y = 108 - (k / 5) * 118 - lift;
+      return { clipPath: `polygon(0% 0%, 100% 0%, ${jag[k].map((j, i) => `${100 - (i * 100) / 14}% ${Math.max(0, y + j).toFixed(1)}%`).join(', ')})` };
+    };
+    const steps = [0, 1, 2, 3, 4, 5];
+    whole.animate(steps.map((k) => frame(k, 7)), { duration: ms * 0.86, fill: 'both' });
+    whole.animate([{ filter: 'none' }, { filter: 'sepia(.9) brightness(.55)' }], { duration: ms * 0.86, fill: 'both' });
+    ember.animate(steps.map((k) => frame(k, 0)), { duration: ms * 0.86, fill: 'both' });
+    sfx('sabotage');
+    // the flames climb with the edge, then ash drifts off
+    const band = (f: number) => new DOMRect(r.left, r.top + r.height * (1 - f) - r.height * 0.3, r.width, r.height * 0.3);
+    for (const f of [0, 0.25, 0.5, 0.75]) fireBurst(L, band(f), ms * 0.3, ms * 0.8 * f);
+    dustBurst(L, new DOMRect(r.left, r.top, r.width, r.height * 0.6), ms * 0.6, '70,62,56', 14);
+  };
+
   function play(e: Fx): number {
     if (e.clip && VIDEO_CLIPS[e.clip] && !noCut.has(e)) {
       const ms = portraitClip(e.to, VIDEO_CLIPS[e.clip], 4000);
@@ -1071,6 +1209,7 @@ fireBurst(L, to, paced(1100), at);
       return Math.max(ms, play(again));
     }
     if (e.kind === 'formsBurn') return burnForms(e);
+    if (e.kind === 'destroy') return destroy(e);
     if (e.kind === 'steal') return steal(e);
     if (e.kind === 'forms') return drawForms(e);
     if (e.kind === 'formSpent') return spendForm(e);
@@ -1344,6 +1483,7 @@ fireBurst(L, to, paced(1100), at);
     update(v: PlayerView) {
       warmUp((v.players ?? []).map((p) => p.general));
       const list = v.fx ?? [];
+      latest = list;
       const top = list.length ? list[list.length - 1].n : 0;
       if (last === null || reduced) {
         last = top; // nothing replays when the board first opens

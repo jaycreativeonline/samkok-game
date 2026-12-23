@@ -1239,3 +1239,24 @@ button.tag.tag-star { background: #2b4f8c; }
   .star-cards .card .c-name { font-size: 13px; }
   .star-cards .card .pick-badge { font-size: 11px; padding: 2px 7px; bottom: 6px; }
 }
+
+/* a card destroyed by a skill or a tactic: floats to the middle, then shatters or burns away (src/fx.ts) */
+.fx-destroy { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fx-destroy::before { content: ''; position: absolute; z-index: -1; inset: -70px -110px; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.5) 55%, transparent); }
+.fd-title, .fd-by { font-family: 'Mitr', sans-serif; text-align: center; color: #f6e8c8; text-shadow: 0 2px 6px #000, 0 0 2px #000; white-space: nowrap; }
+.fd-title { font-size: 20px; }
+.fx-destroy.break .fd-title { color: #ffd9d2; }
+.fx-destroy.burn .fd-title { color: #ffc27a; }
+.fd-by { font-size: 14px; }
+.fd-card { position: relative; width: 140px; height: 202px; }
+.fd-whole { position: absolute; inset: 0; }
+.fd-whole > .card.face-card, .fd-back { box-sizing: border-box; width: 100%; height: 100%; margin: 0; overflow: hidden; }
+.fd-back { border-radius: 10px; border: 2px solid #d8b25a; background: #6b1a12 url('/art/card-back.jpg') center / cover; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6); }
+.fd-ember { filter: sepia(1) saturate(9) hue-rotate(-18deg) brightness(1.7); }
+@media (max-width: 640px) {
+  .fd-card { width: 116px; height: 168px; }
+  .fd-title { font-size: 17px; }
+  .fd-title, .fd-by { white-space: normal; max-width: 84vw; }
+}
+/* a question is open: stay clear of it */
+body.has-ask .fx-destroy { top: 26%; }
