@@ -262,3 +262,25 @@ The camera pushes in toward the character during the attack, a brief shockwave s
 End on the character in a strong low finishing pose, the spear blade held forward, with the energy slowly fading.
 No text, no subtitles, no logos, no new people, no new creatures.
 ```
+
+## 10. จูกัดเหลียงเทพ (Zhuge Liang, God) · จ๊ก → `zhugelianggod.jpg`
+
+**ท่ายืน → `zhugelianggod-idle.mp4`**
+```
+Animate this exact illustration as a seamless looping idle animation of a god, 4 seconds long.
+Keep the character, pose, face, robes, colors, lighting and art style exactly the same as the image. The camera is completely still: no zoom, no pan, no camera shake.
+He hovers in mid-air, rising and sinking very slightly, one knee raised, his left hand held up with two fingers pointing to the sky, his right hand holding the white feather fan in front of him; the fan sways gently. His two great white crane wings with black-tipped feathers beat very slowly and softly. His long black hair, robes and pale-blue sashes stream in a gentle wind. The ribbon of blue-white wind flows in a circle around his body. The golden eight-trigram wheel behind him turns very slowly. The lanterns bob gently in place, the blue-white star flames inside them flickering, and small pulses of light run along the golden lines that join them. The spirit crane of starlight above him slowly moves its wings and glimmers. A few white feathers drift down, stars twinkle, mist rolls through the gorge below.
+The character keeps the same pose and does not walk or speak. The face stays steady and calm, with at most one slow blink.
+The last frame must match the first frame so the video loops seamlessly.
+No text, no subtitles, no logos, no new objects, no new people, no new creatures.
+```
+
+**ท่าไม้ตาย → `zhugelianggod-attack.mp4`**
+```
+Animate this exact illustration as a short, epic god-tier special-attack moment, 3 seconds long, more powerful and spectacular than an ordinary sage.
+Keep the character, face, crown, wings, robes, the fan, the lanterns, the spirit crane, colors and art style exactly the same as the image. He keeps exactly two arms, two wings and one feather fan, which stays whole.
+His eyes flash with starlight and the lanterns flare one after another, the golden lines between them blazing. He pulls the fan back across his chest, his wings snapping wide open, then sweeps it forward toward the viewer in one fast, elegant stroke: a colossal spiral gale of blue-white wind, stardust and razor-sharp white feathers bursts out at the viewer. The eight-trigram wheel spins fast and erupts in golden light, beams of starlight fall from the sky, and the great spirit crane spreads its wings, cries out and dives forward over his shoulder together with the gale.
+The camera pushes in toward the character during the attack, a brief shockwave shakes the frame, then holds.
+End on the character hovering in a calm, commanding pose, the fan held out in front of him, wings spread, feathers and stardust slowly settling.
+No text, no subtitles, no logos, no new people, no new creatures.
+```
