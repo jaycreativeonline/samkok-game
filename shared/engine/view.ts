@@ -108,7 +108,7 @@ export interface PrivateView {
   stars?: Card[];
   /** The card of yours that เดนห้อง sealed. */
   sealed?: number | null;
-  /** The cards you may see among the destroy effects, by effect number (the others see card backs). */
+  /** Your own cards among the destroy effects, by effect number (the others see card backs). */
   lost?: Record<number, Card>;
   /** While you play a bewitched player's turn (นางเจ๋าสี): whose hand `hand` is. */
   puppetOf?: string | null;
@@ -201,7 +201,7 @@ export function publicView(s: GameState): PublicView {
   };
 }
 
-/** A card destroyed in or raided from a hand: only its owner (and the raider) may see which one it was. */
+/** A card destroyed in a hand: only its owner may see which one it was. */
 const secretFx = (e: Fx) => e.kind === 'destroy' && !e.open;
 
 export function privateView(s: GameState, playerId: string): PrivateView {
@@ -215,7 +215,7 @@ export function privateView(s: GameState, playerId: string): PrivateView {
     forms: p.forms ?? [],
     stars: (puppet ?? p).stars ?? [],
     sealed: p.sealed?.card ?? null,
-    lost: Object.fromEntries((s.fx ?? []).filter((e) => secretFx(e) && (e.to === playerId || (e.take && e.from === playerId)) && e.card).map((e) => [e.n, e.card!])),
+    lost: Object.fromEntries((s.fx ?? []).filter((e) => secretFx(e) && e.to === playerId && e.card).map((e) => [e.n, e.card!])),
     puppetOf: puppet?.id ?? null,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
     role: p.role,

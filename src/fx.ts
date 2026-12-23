@@ -1067,8 +1067,8 @@ fireBurst(L, to, paced(1100), at);
   let latest: Fx[] = [];
 
   /**
-   * A card is destroyed (แดงทลาย, เผาเสบียง) or taken (ปล้นค่าย): it floats from its owner to the middle of the screen,
-   * then shatters, burns away, or flies on to whoever took it. Those who may know the card see it; everyone else a card back.
+   * A card is destroyed (แดงทลาย, เผาเสบียง): it floats from its owner to the middle of the screen, then shatters
+   * or burns away. Its owner sees which card it was; everyone else a card back.
    */
   const destroy = (e: Fx): number => {
     const src = rectOf(e.to);
@@ -1077,17 +1077,17 @@ fireBurst(L, to, paced(1100), at);
     const mine = !!root.querySelector(`.mine .player[data-pid="${CSS.escape(e.to)}"]`);
     const face = card ? cardFace(card, 'fd-face') : '<div class="fd-back"></div>';
     const box = document.createElement('div');
-    box.className = `fx-destroy ${e.take ? 'take' : e.burn ? 'burn' : 'break'}`;
+    box.className = `fx-destroy ${e.burn ? 'burn' : 'break'}`;
     takeCentre(box);
     box.innerHTML = `
-      <div class="fd-title">${mine ? `การ์ดของ<b>คุณ</b>` : `การ์ดของ ${nameOf(e.to)}`} ${e.take ? 'ถูกปล้น' : e.burn ? 'ถูกเผา' : 'ถูกทำลาย'}!</div>
+      <div class="fd-title">${mine ? `การ์ดของ<b>คุณ</b>` : `การ์ดของ ${nameOf(e.to)}`} ${e.burn ? 'ถูกเผา' : 'ถูกทำลาย'}!</div>
       <div class="fd-card"><div class="fd-whole">${face}</div></div>
       <div class="fd-by">${card ? `<b>${esc(gearName(card.def))}</b> · ` : ''}${esc(e.label ?? '')} ของ ${nameOf(e.from)}</div>`;
     L.appendChild(box);
     const slot = box.querySelector<HTMLElement>('.fd-card')!;
     const whole = box.querySelector<HTMLElement>('.fd-whole')!;
     const r = slot.getBoundingClientRect();
-    const [fly, hold, gone] = [paced(520), paced(e.burn ? 420 : 620), paced(e.burn ? 1150 : e.take ? 620 : 900)];
+    const [fly, hold, gone] = [paced(520), paced(e.burn ? 420 : 620), paced(e.burn ? 1150 : 900)];
     const at = fly + hold;
     const total = at + gone;
     sfx('flip');
@@ -1110,32 +1110,13 @@ fireBurst(L, to, paced(1100), at);
       ),
     );
     // a tremble just before it goes
-    if (!e.take) whole.animate([0, -3, 3, -4, 4, -3, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x * 0.4}deg)` })), { duration: paced(260), delay: at - paced(260) });
+    whole.animate([0, -3, 3, -4, 4, -3, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x * 0.4}deg)` })), { duration: paced(260), delay: at - paced(260) });
     setTimeout(() => {
       if (!box.isConnected) return;
-      if (e.take) carryOff(whole, r, e.from, gone);
-      else if (e.burn) burnAway(whole, r, gone);
+      if (e.burn) burnAway(whole, r, gone);
       else shatter(slot, whole, r, gone);
     }, at);
     return total - paced(150);
-  };
-
-  /** The card flies from the middle to whoever took it. */
-  const carryOff = (whole: HTMLElement, r: DOMRect, id: string | undefined, ms: number) => {
-    const to = rectOf(id);
-    if (!to) return void (whole.style.visibility = 'hidden');
-    const [dx, dy] = [to.left + to.width / 2 - (r.left + r.width / 2), to.top + to.height / 2 - (r.top + r.height / 2)];
-    sfx('draw');
-    whole.animate(
-      [
-        { transform: 'none', opacity: 1 },
-        { transform: `translate(${dx * -0.05}px, ${dy * -0.05}px) scale(1.06) rotate(-3deg)`, opacity: 1, offset: 0.22, easing: 'cubic-bezier(.5,0,.8,.6)' },
-        { transform: `translate(${dx * 0.92}px, ${dy * 0.92}px) scale(.35) rotate(12deg)`, opacity: 1, offset: 0.88 },
-        { transform: `translate(${dx}px, ${dy}px) scale(.25) rotate(14deg)`, opacity: 0 },
-      ],
-      { duration: ms, fill: 'both' },
-    );
-    setTimeout(() => glow(id!, 'rgba(255,214,59,0.85)'), ms * 0.85);
   };
 
   /** The card breaks into jagged pieces that fly apart and fall. */

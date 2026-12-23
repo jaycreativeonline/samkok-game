@@ -375,14 +375,12 @@ export interface Fx {
   /** Card name, amount, etc. */
   label?: string;
   good?: boolean;
-  /** The card turned over (judgements): shown to everyone. A destroyed card is shown to its owner only (a raided one to the raider too), unless it is `open`. */
+  /** The card turned over (judgements): shown to everyone. A destroyed card is shown to its owner only, unless it is `open`. */
   card?: Card;
   /** destroy: the card lay face up already (gear), so everyone sees it. */
   open?: boolean;
   /** destroy: the card burns away instead of shattering. */
   burn?: boolean;
-  /** destroy: not destroyed after all, `from` keeps it (ปล้นค่าย): it flies on to them. */
-  take?: boolean;
   /** Which tactic was used (tactic), or which delayed card moved (move): picks the animation. */
   tactic?: CardKind;
   /** The weapon or armor at work (card def key): strikes, guards and gear effects look and sound like it. */

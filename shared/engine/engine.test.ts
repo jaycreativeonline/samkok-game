@@ -887,8 +887,9 @@ describe('base set skills and cards', () => {
     const hand = prey('raid', 'back:0');
     expect(hand.b.hand).toHaveLength(1);
     expect(hand.a.hand.map((c) => c.def)).toEqual(['guard']);
-    // the loser and the raider know which card it was
-    expect(hand.seen).toEqual(hand.seen.map((_, i) => (i < 2 ? 'guard' : 'back')));
+    // a hand comes and carries it off face down: nothing is destroyed
+    expect(hand.seen).toEqual(hand.seen.map(() => ''));
+    expect(publicView(hand.s).fx.filter((e) => e.kind === 'steal')).toEqual([expect.objectContaining({ from: hand.b.id, to: hand.a.id })]);
   });
 
   it('weapons do something when their strike deals damage', () => {

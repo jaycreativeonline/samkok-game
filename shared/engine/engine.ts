@@ -489,8 +489,8 @@ function stripApply(s: GameState, t: Player, opt: string | null, icon: string, p
   } else throw new GameError('ตัวเลือกไม่ถูกต้อง');
 }
 
-/** The card floats to the middle of the screen and is destroyed (or taken): face up for its owner, a card back for the rest. */
-function destroyFx(s: GameState, by: Player, owner: Player, card: Card, label: string, o: { burn?: boolean; open?: boolean; take?: boolean } = {}) {
+/** The card floats to the middle of the screen and is destroyed: face up for its owner, a card back for the rest. */
+function destroyFx(s: GameState, by: Player, owner: Player, card: Card, label: string, o: { burn?: boolean; open?: boolean } = {}) {
   fx(s, { kind: 'destroy', from: by.id, to: owner.id, label, card: { ...card }, ...o });
 }
 
@@ -506,7 +506,8 @@ function takePrey(s: GameState, src: Player, tgt: Player, kind: 'sabotage' | 'ra
     return;
   }
   src.hand.push(c);
-  destroyFx(s, src, tgt, c, 'ปล้นค่าย', { take: true, open: !fromHand });
+  // a hand carries the card (face down) from the target back to the raider
+  fx(s, { kind: 'steal', from: tgt.id, to: src.id, label: 'ปล้น' });
   log(s, `${who(src)} ได้การ์ด${fromHand ? 'จากมือ' : ` ${cardLabel(c)}`} ของ ${who(tgt)}`);
   afterLoss(s, tgt, src, { take: true, hand: fromHand, cards: [c] });
   if (hasSkill(src, 'celebrate') && kindOf(c) === 'strike' && targetsFor(tableFor(s), src.id, 'strike').length > 0) {
@@ -4183,7 +4184,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       const c = removeCard(me, cards[0].id);
       if (d.kind === 'raid' && src.alive) {
         src.hand.push(c);
-        destroyFx(s, src, me, c, 'ปล้นค่าย', { take: true, open: worn });
+        fx(s, { kind: 'steal', from: me.id, to: src.id, label: 'ปล้น' });
         log(s, `🔴 ${who(me)} ถูกจับได้: เลือกเสีย${me.hand.includes(c) ? 'การ์ด' : ` ${cardLabel(c)}`} ให้ ${who(src)}`);
       } else {
         s.discard.push(c);
