@@ -1527,27 +1527,42 @@ function longDuration(ms: number) {
 
 /**
  * Every general card keeps one size: shrink each skill box's text until it fits.
- * Runs after each render (and for a zoomed card, with a larger starting size).
+ * Skills too long for the usual box are cut short here; the enlarged card (zoomCard) has them in full.
+ * Runs after each render.
  */
-export function fitCards(scope: ParentNode, start = 13, min = 5, comfy = 7.5, tallest = 50) {
+export function fitCards(scope: ParentNode) {
   scope.querySelectorAll<HTMLElement>('.gc-skills').forEach((box) => {
-    const card = box.closest<HTMLElement>('.gcard');
-    const over = () => box.scrollHeight > box.clientHeight + 1;
-    let size = start;
-    const shrink = (to: number) => {
-      while (size > to && over()) {
-        size -= 0.5;
-        box.style.fontSize = `${size}px`;
-      }
-    };
-    card?.style.removeProperty('--skh');
-    box.style.fontSize = `${size}px`;
-    // smaller letters first; once they would be hard to read, a taller box; only then smaller still
-    shrink(comfy);
-    for (let h = 36; card && h <= tallest && over(); h += 3) card.style.setProperty('--skh', `${h}%`);
-    shrink(min);
-    box.classList.toggle('more', over());
+    // a general opened during play: every skill; cards in a list: short, so the art stays in view
+    if (box.closest('.gcard-info')) return fitBox(box, 13, 5, 7.5, 50);
+    fitBox(box, 13, 6, 6, 33);
+    if (!box.classList.contains('more')) return;
+    for (const mode of ['brief two', 'brief', 'names']) {
+      box.classList.add(...mode.split(' '));
+      fitBox(box, 13, 8, 8, 33);
+      if (!box.classList.contains('more')) return;
+      if (mode !== 'names') box.classList.remove('brief', 'two');
+    }
+    fitBox(box, 13, 5, 5, 33);
   });
+}
+
+/** Fit one skill box: smaller letters down to `comfy`, then a taller box up to `tallest` %, then letters down to `min`. */
+function fitBox(box: HTMLElement, start: number, min: number, comfy: number, tallest: number) {
+  const card = box.closest<HTMLElement>('.gcard');
+  const over = () => box.scrollHeight > box.clientHeight + 1;
+  let size = start;
+  const shrink = (to: number) => {
+    while (size > to && over()) {
+      size -= 0.5;
+      box.style.fontSize = `${size}px`;
+    }
+  };
+  card?.style.removeProperty('--skh');
+  box.style.fontSize = `${size}px`;
+  shrink(comfy);
+  for (let h = 36; card && h <= tallest && over(); h += 3) card.style.setProperty('--skh', `${h}%`);
+  shrink(min);
+  box.classList.toggle('more', over());
 }
 
 /** จอเจ๋า's own forms, face up, for his eyes only: open any time from the tag on his plaque. */
@@ -1624,19 +1639,20 @@ export function zoomCard(card: HTMLElement, v?: PlayerView) {
   });
   document.body.appendChild(wrap);
   const box = big.querySelector<HTMLElement>('.gc-skills')!;
+  box.classList.remove('brief', 'two', 'names');
   const toggle = document.createElement('button');
   toggle.className = 'gc-expand';
   const more = () => box.classList.toggle('more', box.scrollTop + box.clientHeight < box.scrollHeight - 4);
   const fit = () => {
     big.classList.remove('tall');
-    fitCards(wrap, 19, 14, 14, 33);
+    fitBox(box, 19, 14, 14, 33);
     // everything already fits the small box: nothing to open up
     toggle.hidden = !box.classList.contains('more');
     if (allSkills && !toggle.hidden) {
-      fitCards(wrap, 19, 12, 14, 72);
+      fitBox(box, 19, 12, 14, 72);
       if (box.classList.contains('more')) {
         big.classList.add('tall');
-        fitCards(wrap, 19, 12, 14, 78);
+        fitBox(box, 19, 12, 14, 78);
       }
     }
     toggle.textContent = allSkills ? '▼ ย่อสกิล' : '▲ ดูสกิลทั้งหมด';

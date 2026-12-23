@@ -1216,3 +1216,10 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .gc-expand:hover { background: #4a3413; }
 .gc-expand[hidden] { display: none; }
 .gzoom .gcard.big.tall { aspect-ratio: auto; height: calc(100vh - 110px); height: calc(100dvh - 110px); }
+/* cards in a list: long skills cut to a line or two, or just their names on a very small card */
+.gc-skills.brief .gc-sk-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.gc-skills.brief.two .gc-sk-text { -webkit-line-clamp: 2; }
+.gc-skills.brief .gc-sk-text :is(div, span, b) { display: inline; margin: 0; padding: 0; background: none; }
+.gc-skills.brief .gc-sk-text b { margin-right: 0.3em; }
+.gc-skills.brief .gc-sk-text div::after { content: ' '; }
+.gc-skills.names .gc-sk-text { display: none; }
