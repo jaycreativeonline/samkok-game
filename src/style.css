@@ -1227,7 +1227,7 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .table-row > .status { position: relative; z-index: 7; }
 section.mine > .btn.end-turn { z-index: 7; }
 
-/* ขงเบ้งเทพ's stars */
+/* จูกัดเหลียงเทพ's stars */
 button.tag.tag-star { background: #2b4f8c; }
 .star-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px 0 6px; }
 .star-hand { margin-top: 10px; color: var(--gold); font-family: 'Mitr', sans-serif; }

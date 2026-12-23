@@ -124,7 +124,7 @@ export interface Player {
   sealed?: { card: number; by: string };
   /** เขาฮิว's จดหมายลับ: face-down cards in front of this player. */
   letters?: Card[];
-  /** ขงเบ้งเทพ's ดวงดาว: cards kept apart from the hand (only the owner sees them). */
+  /** จูกัดเหลียงเทพ's ดวงดาว: cards kept apart from the hand (only the owner sees them). */
   stars?: Card[];
   /** เตียวคับ: which sword's effect is in use. */
   activeSword?: 'weapon' | 'weapon2';

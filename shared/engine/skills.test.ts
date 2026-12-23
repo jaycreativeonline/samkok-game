@@ -2888,9 +2888,9 @@ describe('ถามผู้เล่นพร้อมกัน', () => {
   });
 });
 
-describe('ขงเบ้งเทพ (Zhuge Liang, God)', () => {
+describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => {
   const ids = (cs: { id: number }[]) => cs.map((c) => c.id);
-  /** p0 attacks, p1 is ขงเบ้งเทพ with these stars. */
+  /** p0 attacks, p1 is จูกัดเหลียงเทพ with these stars. */
   const duo = (stars: string[] = ['strike', 'guard']) => {
     const s = table(['caocao', 'zhugelianggod', 'xuchu', 'machao']);
     me(s, 1).stars = stars.map((d) => card(d));

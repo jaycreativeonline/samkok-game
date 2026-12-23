@@ -40,7 +40,7 @@ export interface PublicPlayer {
   formCount: number;
   /** ฮูหยิว's face-down letters lying in front of this player. */
   letterCount: number;
-  /** ขงเบ้งเทพ: how many stars he holds (which cards only he sees), and whether they protect him this turn. */
+  /** จูกัดเหลียงเทพ: how many stars he holds (which cards only he sees), and whether they protect him this turn. */
   starCount?: number;
   /** Who of a pair is out this turn (yan / wen, hong / zhao). */
   duo?: string;
@@ -103,7 +103,7 @@ export interface PrivateView {
   roleDrawn?: boolean;
   /** จอเจ๋า's forms (only he sees them). */
   forms?: string[];
-  /** ขงเบ้งเทพ's stars (only he sees them). */
+  /** จูกัดเหลียงเทพ's stars (only he sees them). */
   stars?: Card[];
   /** The card of yours that เดนห้อง sealed. */
   sealed?: number | null;

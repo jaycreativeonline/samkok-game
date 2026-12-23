@@ -4,7 +4,7 @@ import type { Card, CardKind, Equipment, Role } from './types';
 
 /** The public facts rules need. Both Player (full state) and PublicPlayer (view) fit this shape. */
 export interface TablePlayer {
-  /** ขงเบ้งเทพ: his stars (full state) or how many there are (view). */
+  /** จูกัดเหลียงเทพ: his stars (full state) or how many there are (view). */
   stars?: Card[];
   starCount?: number;
   id: string;

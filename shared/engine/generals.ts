@@ -250,7 +250,7 @@ export const GOD_TOKENS: Record<string, { icon: string; name: string; max: numbe
   diaochangod: { icon: '🦊', name: 'หางจิ้งจอก', max: 9, start: 3 },
 };
 
-/** ขงเบ้งเทพ holds at most this many stars. */
+/** จูกัดเหลียงเทพ holds at most this many stars. */
 export const MAX_STARS = 7;
 
 /**
@@ -1200,7 +1200,7 @@ export const GENERALS: Record<string, General> = {
     ],
   },
   zhugelianggod: {
-    name: 'ขงเบ้งเทพ',
+    name: 'จูกัดเหลียงเทพ',
     kingdom: 'shu',
     hp: 4,
     gender: 'm',

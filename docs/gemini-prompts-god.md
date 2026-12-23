@@ -146,7 +146,7 @@ Pose: a dynamic action pose full of movement, NOT standing still, not a static p
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
 
-## 10. ขงเบ้งเทพ (Zhuge Liang, God) · จ๊ก · กระเรียนเซียน → `zhugelianggod.jpg`
+## 10. จูกัดเหลียงเทพ (Zhuge Liang, God) · จ๊ก · กระเรียนเซียน → `zhugelianggod.jpg`
 
 ```
 Original high-fantasy god card art for a card game. A mythic deity, the Celestial Crane Strategist God, an immortal sage who commands the seven stars and the winds of heaven. Epic, awe-inspiring, larger-than-life; fantasy design, not a historical scholar, not anime.

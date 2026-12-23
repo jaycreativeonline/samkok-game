@@ -164,7 +164,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let view: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
-  let starsOpen = false; // ขงเบ้งเทพ: his stars laid open
+  let starsOpen = false; // จูกัดเหลียงเทพ: his stars laid open
   let starSel = new Set<number>(); // ...and the cards marked to trade
   let formSwap: string[] = []; // จอเจ๋า: forms marked to throw away for a fresh one
   let formPickHold = 0; // ...and the picker waits while the old forms burn and the new one is dealt
@@ -959,7 +959,7 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   }
   if (p.starCount && p.id === v.you && !v.puppetOf && !targetable)
     t.push(`<button class="tag tag-form tag-star" data-act="myStars" title="แตะเพื่อดูดวงดาวของคุณ (คนอื่นไม่เห็น)">🌟 ดวงดาว ${p.starCount}/${MAX_STARS} <small>ⓘ</small></button>`);
-  else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของขงเบ้งเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
+  else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของจูกัดเหลียงเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
   if (p.roundUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของผู้เล่นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
@@ -1625,7 +1625,7 @@ function fitBox(box: HTMLElement, start: number, min: number, comfy: number, tal
   box.classList.toggle('more', over());
 }
 
-/** ขงเบ้งเทพ's stars, for his eyes only; in his own turn also his hand, to trade card for card. */
+/** จูกัดเหลียงเทพ's stars, for his eyes only; in his own turn also his hand, to trade card for card. */
 function starsBox(v: PlayerView, myTurn: boolean, marked: Set<number>): string {
   const cards = (list: Card[], free: (c: Card) => boolean) => `<div class="star-cards">${list.map((c) => handCard(c, free(c), false, marked.has(c.id), 'star')).join('')}</div>`;
   const nStars = v.stars.filter((c) => marked.has(c.id)).length;

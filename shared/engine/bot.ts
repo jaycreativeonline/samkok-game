@@ -197,10 +197,10 @@ function cardValue(me: Player, c: Card): number {
   }
 }
 
-/** ขงเบ้งเทพ under ฟ้าคุ้มมังกรหลับ: only lightning hurts him. */
+/** จูกัดเหลียงเทพ under ฟ้าคุ้มมังกรหลับ: only lightning hurts him. */
 const shielded = (p: Player) => p.roundUsed.includes('starShield');
 
-/** What a card is worth to ขงเบ้งเทพ in hand rather than among his stars (does not depend on the rest of the hand). */
+/** What a card is worth to จูกัดเหลียงเทพ in hand rather than among his stars (does not depend on the rest of the hand). */
 function starValue(me: Player, c: Card): number {
   const slot = CARD_DEFS[c.def].slot;
   if (slot) return me.equip[slot] ? 1 : 7;
@@ -640,7 +640,7 @@ function playTurn(s: GameState, me: Player): Action {
   const skills = activeSkills(me, table);
   const skill = (key: string) => skills.find((x) => x.key === key);
 
-  // ขงเบ้งเทพ: once a turn, his best stars for the worst of his hand
+  // จูกัดเหลียงเทพ: once a turn, his best stars for the worst of his hand
   if (skill('starSwap') && !me.turnUsed.includes('starSwap')) {
     const stars = [...me.stars!].sort((a, b) => starValue(me, b) - starValue(me, a));
     const hand = me.hand.filter((c) => c.id !== me.sealed?.card).sort((a, b) => starValue(me, a) - starValue(me, b));

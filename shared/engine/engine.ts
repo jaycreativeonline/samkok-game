@@ -387,7 +387,7 @@ function drawTo(s: GameState, pile: Card[], n: number): number {
   return got;
 }
 
-/** ขงเบ้งเทพ puts cards from the deck among his stars, up to the limit. */
+/** จูกัดเหลียงเทพ puts cards from the deck among his stars, up to the limit. */
 function gainStars(s: GameState, p: Player, n: number, why: string) {
   p.stars ??= [];
   const got = drawTo(s, p.stars, Math.min(n, MAX_STARS - p.stars.length));
@@ -396,7 +396,7 @@ function gainStars(s: GameState, p: Player, n: number, why: string) {
   fx(s, { kind: 'gear', to: p.id, label: `🌟 +${got} ดวงดาว`, good: true });
 }
 
-/** Damage ขงเบ้งเทพ's stars can stop: anything but lightning (a loss of life is not damage). */
+/** Damage จูกัดเหลียงเทพ's stars can stop: anything but lightning (a loss of life is not damage). */
 const starsStop = (t: Extract<Task, { t: 'damage' }>) => t.via !== 'loss' && t.el !== 'thunder' && t.tag !== 'bolt';
 
 function draw(s: GameState, p: Player, n: number) {
@@ -4725,7 +4725,7 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
   }
 }
 
-/** ขงเบ้งเทพ trades stars for as many cards of his hand: the ids of both, in any order. */
+/** จูกัดเหลียงเทพ trades stars for as many cards of his hand: the ids of both, in any order. */
 function swapStars(s: GameState, me: Player, ids: number[]) {
   const stars = (me.stars ?? []).filter((c) => ids.includes(c.id));
   const hand = me.hand.filter((c) => ids.includes(c.id));
