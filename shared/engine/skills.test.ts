@@ -1265,23 +1265,30 @@ describe('จอเจ๋า (reworked)', () => {
     expect(me(s, 1).forms).toEqual([]);
     expect(me(s, 1).spentForms).toEqual(['zhangfei']);
   });
-  it('เวทแปลงกาย: two forms can be thrown away for one fresh form, then he picks again', () => {
+  it.each([
+    ['swap:1', 1],
+    ['swap:0+2', 2],
+    ['swap:0+1+2', 3],
+  ])('เวทแปลงกาย: %s throws those forms for as many fresh ones, once a turn, then he picks', (id, n) => {
     let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
-    me(s, 1).forms = ['zhangfei', 'guanyu', 'caocao'];
-    let asked = 0;
+    const had = ['zhangfei', 'guanyu', 'caocao'];
+    me(s, 1).forms = [...had];
+    const seen: string[][] = [];
     s = nextTurnOf(s, 1, (st) => {
       if (st.prompt?.player !== 'p1' || !st.prompt.reason?.includes('เวทแปลงกาย')) return undefined;
-      asked++;
-      const swap = st.prompt.options!.find((o) => o.id.startsWith('swap:') && o.id.includes('zhangfei') && o.id.includes('guanyu'));
-      return { type: 'choose', id: asked === 1 ? swap!.id : 'no' };
+      seen.push(st.prompt.options!.map((o) => o.id));
+      return { type: 'choose', id: seen.length === 1 ? id : 'no' };
     });
-    expect(asked).toBe(2);
+    expect(seen).toHaveLength(2);
+    expect(seen[0].filter((x) => x.startsWith('swap:'))).toHaveLength(7); // every way to choose from three
+    expect(seen[1].some((x) => x.startsWith('swap:'))).toBe(false);
+    const out = id.slice(5).split('+').map((k) => had[Number(k)]);
     const f = me(s, 1).forms!;
-    expect(f).toHaveLength(2);
-    expect(f).toContain('caocao');
-    expect(f).not.toContain('zhangfei');
-    expect(f).not.toContain('guanyu');
-    expect(me(s, 1).spentForms).toEqual(['zhangfei', 'guanyu']);
+    expect(out).toHaveLength(n);
+    expect(f).toHaveLength(3);
+    expect(new Set(f).size).toBe(3);
+    for (const g of had) expect(f.includes(g)).toBe(!out.includes(g));
+    expect(me(s, 1).spentForms).toEqual(out);
     expect(me(s, 1).borrowed).toBeUndefined();
   });
   const take = (id: string): Handler => (st) =>
@@ -1307,12 +1314,12 @@ describe('จอเจ๋า (reworked)', () => {
     expect(asked).toBe(false);
     expect(me(s, 1).borrowed?.key).toBe('happyHere');
   });
-  it('เวทแปลงกาย: two forms may be thrown for a fresh one while he still has a skill', () => {
+  it('เวทแปลงกาย: forms may be thrown for fresh ones while he still has a skill', () => {
     let s = table(['zhangliao', 'zuoci', 'guojia', 'luxun']);
     me(s, 1).forms = ['guanyu', 'caocao'];
     me(s, 1).borrowed = { general: 'liushan', key: 'happyHere' };
-    s = nextTurnOf(s, 1, any(take('swap:guanyu+caocao'), take('no')));
-    expect(me(s, 1).forms).toHaveLength(1);
+    s = nextTurnOf(s, 1, any(take('swap:0+1'), take('no')));
+    expect(me(s, 1).forms).toHaveLength(2);
     expect(me(s, 1).borrowed?.key).toBe('happyHere');
   });
 });

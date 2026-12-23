@@ -166,7 +166,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let discardSel = new Set<number>();
   let starsOpen = false; // จูกัดเหลียงเทพ: his stars laid open
   let starSel = new Set<number>(); // ...and the cards marked to trade
-  let formSwap: string[] = []; // จอเจ๋า: forms marked to throw away for a fresh one
+  let formSwap: string[] = []; // จอเจ๋า: forms marked to throw away for as many fresh ones
   let formPickHold = 0; // ...and the picker waits while the old forms burn and the new one is dealt
   let skill: SkillSpec | null = null;
   let altMode = false;
@@ -450,7 +450,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     }
     if (act === 'formSwap') {
       const g = el.dataset.general!;
-      formSwap = formSwap.includes(g) ? formSwap.filter((x) => x !== g) : [...formSwap, g].slice(-2);
+      formSwap = formSwap.includes(g) ? formSwap.filter((x) => x !== g) : [...formSwap, g];
       render();
       return;
     }
@@ -613,9 +613,10 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     }
     if (act === 'choose') {
       if (el.dataset.id?.startsWith('swap:')) {
+        const hold = 3200 + 220 * (formSwap.length - 1); // the more cards, the longer they take to be dealt
         formSwap = [];
-        formPickHold = Date.now() + 3200;
-        setTimeout(() => render(), 3300);
+        formPickHold = Date.now() + hold;
+        setTimeout(() => render(), hold + 100);
       }
       if (el.classList.contains('tap-deck')) {
         if (el.classList.contains('tapped')) return;
@@ -1041,7 +1042,8 @@ function formPick(prompt: PlayerView['prompt'], marked: string[] = [], keep = ''
   if (!groups) return '';
   // throwing two away for a fresh one: offered only while the general deck still has cards
   const swaps = (prompt?.options ?? []).filter((o) => o.id.startsWith('swap:'));
-  const swapId = marked.length === 2 ? swaps.find((o) => marked.every((g) => o.id.slice(5).split('+').includes(g)))?.id : undefined;
+  const order = groups.map(([g]) => g); // the forms in the order he holds them, as the option ids count them
+  const swapId = marked.length ? swaps.find((o) => o.id === `swap:${marked.map((g) => order.indexOf(g)).sort().join('+')}`)?.id : undefined;
   return `<div class="overlay form-pick">
     <div class="fp-box">
       <div class="fp-title">🎭 เวทแปลงกาย</div>
@@ -1058,8 +1060,8 @@ function formPick(prompt: PlayerView['prompt'], marked: string[] = [], keep = ''
       ${
         swaps.length
           ? `<div class="fp-swap">
-        <span>หรือทิ้งร่างแปลง 2 ใบ (คว่ำไว้ ไม่มีใครเห็น) เพื่อสุ่มร่างใหม่ 1 ใบ แล้วเลือกใหม่อีกครั้ง — เลือกแล้ว <b>${marked.length}/2</b></span>
-        <button class="btn" data-act="choose" data-id="${esc(swapId ?? '')}" ${swapId ? '' : 'disabled'}>🔄 ทิ้ง 2 ใบ สุ่มใหม่ 1 ใบ</button>
+        <span>หรือทิ้งร่างแปลงกี่ใบก็ได้ (คว่ำไว้ ไม่มีใครเห็น) แล้วสุ่มร่างใหม่ขึ้นมาเท่ากัน ก่อนเลือกสกิล — เทิร์นละครั้ง</span>
+        <button class="btn" data-act="choose" data-id="${esc(swapId ?? '')}" ${swapId ? '' : 'disabled'}>🔄 ${marked.length ? `ทิ้ง ${marked.length} ใบ สุ่มใหม่ ${marked.length} ใบ` : 'ทิ้งแล้วสุ่มใหม่'}</button>
       </div>`
           : ''
       }
