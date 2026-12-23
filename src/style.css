@@ -1211,3 +1211,8 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 /* on the enlarged card: there is more to read below */
 .gcard .gc-skills > * { flex: none; }
 .gzoom .gc-skills.more::after { content: '▼ เลื่อนอ่านต่อ'; position: sticky; bottom: -0.6em; flex: none; margin: 0 -0.75em -0.6em; padding: 1em 0 0.35em; text-align: center; font-size: 12px; color: #ffe2a0; background: linear-gradient(transparent, rgba(14, 9, 4, 0.95) 55%); pointer-events: none; }
+/* on the enlarged card: open the skill box to show every skill, or fold it back */
+.gc-expand { position: absolute; z-index: 3; right: 10px; bottom: calc(var(--skh, 33%) + 8px); padding: 8px 14px; border-radius: 99px; border: 1px solid #f1d58a; background: rgba(14, 9, 4, 0.82); color: #ffe2a0; font: 500 14px 'Mitr', sans-serif; cursor: pointer; }
+.gc-expand:hover { background: #4a3413; }
+.gc-expand[hidden] { display: none; }
+.gzoom .gcard.big.tall { aspect-ratio: auto; height: calc(100vh - 110px); height: calc(100dvh - 110px); }

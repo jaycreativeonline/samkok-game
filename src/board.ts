@@ -1583,6 +1583,7 @@ function formSkillCard(general: string, key: string, v: PlayerView, pid?: string
   const box = document.querySelector<HTMLElement>('.gzoom');
   if (!box) return;
   box.querySelectorAll<HTMLElement>('.gc-skill').forEach((x) => x.classList.toggle(x.dataset.key === key ? 'sk-chosen' : 'sk-off', true));
+  box.querySelector('.sk-chosen')?.scrollIntoView({ block: 'nearest' });
   const who = v.players.find((x) => x.id === pid);
   const sk = GENERALS[general].skills.find((x) => x.key === key);
   const note = document.createElement('div');
@@ -1590,6 +1591,9 @@ function formSkillCard(general: string, key: string, v: PlayerView, pid?: string
   note.innerHTML = `🎭 ${who ? `${pname(who)}${who.id === v.you ? ' (คุณ)' : ''}` : 'จอเจ๋า'} แปลงเป็น<b>${esc(GENERALS[general].name)}</b> ใช้สกิล <b>${esc(sk?.name ?? '')}</b> จนถึงเริ่มเทิร์นถัดไป`;
   box.insertBefore(note, box.querySelector('.gcard'));
 }
+
+/** The enlarged card's skill box: small and scrolling, or opened to show every skill. Kept for the next card. */
+let allSkills = false;
 
 /** Tap a general card: show it big, full screen, so the skills are easy to read. */
 export function zoomCard(card: HTMLElement, v?: PlayerView) {
@@ -1619,7 +1623,33 @@ export function zoomCard(card: HTMLElement, v?: PlayerView) {
     if (!(e.target as HTMLElement).closest('.gzoom-pick')) wrap.remove();
   });
   document.body.appendChild(wrap);
-  fitCards(wrap, 19, 12, 14, 72);
-  const box = wrap.querySelector<HTMLElement>('.gc-skills.more');
-  box?.addEventListener('scroll', () => box.classList.toggle('more', box.scrollTop + box.clientHeight < box.scrollHeight - 4), { passive: true });
+  const box = big.querySelector<HTMLElement>('.gc-skills')!;
+  const toggle = document.createElement('button');
+  toggle.className = 'gc-expand';
+  const more = () => box.classList.toggle('more', box.scrollTop + box.clientHeight < box.scrollHeight - 4);
+  const fit = () => {
+    big.classList.remove('tall');
+    fitCards(wrap, 19, 14, 14, 33);
+    // everything already fits the small box: nothing to open up
+    toggle.hidden = !box.classList.contains('more');
+    if (allSkills && !toggle.hidden) {
+      fitCards(wrap, 19, 12, 14, 72);
+      if (box.classList.contains('more')) {
+        big.classList.add('tall');
+        fitCards(wrap, 19, 12, 14, 78);
+      }
+    }
+    toggle.textContent = allSkills ? '▼ ย่อสกิล' : '▲ ดูสกิลทั้งหมด';
+    toggle.setAttribute('aria-expanded', String(allSkills));
+    box.scrollTop = 0;
+    more();
+  };
+  toggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    allSkills = !allSkills;
+    fit();
+  });
+  box.addEventListener('scroll', more, { passive: true });
+  big.appendChild(toggle);
+  fit();
 }
