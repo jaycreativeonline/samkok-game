@@ -4,6 +4,9 @@ import type { Card, CardKind, Equipment, Role } from './types';
 
 /** The public facts rules need. Both Player (full state) and PublicPlayer (view) fit this shape. */
 export interface TablePlayer {
+  /** ขงเบ้งเทพ: his stars (full state) or how many there are (view). */
+  stars?: Card[];
+  starCount?: number;
   id: string;
   seat: number;
   general: string;
@@ -247,6 +250,7 @@ const SPECS: SkillSpec[] = [
   { key: 'fiveBeasts', label: 'ตำรับห้าสัตว์ (สีแดง = ยาวิเศษ)', count: 1, filter: 'red', zone: 'usable', target: null },
   { key: 'spearElixir', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♥ = ยาวิเศษ)', count: 1, filter: 'heart', zone: 'usable', target: 'hurt' },
   { key: 'spearFire', owner: 'fourSpears', label: 'สี่วิถีทวนเงิน (♦ = โจมตีไฟ)', count: 1, filter: 'diamond', zone: 'usable', target: 'strike' },
+  { key: 'starSwap', owner: 'sevenStars', label: 'โคมเจ็ดดาว (แลกดวงดาวกับการ์ดในมือ)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'invest', label: 'ลงทุนคน (มอบการ์ด 1 ใบ)', count: 1, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'palaceSpy', label: 'สายลับในวัง', count: 0, filter: 'any', zone: 'usable', target: 'spy' },
   { key: 'gift', label: 'ของกำนัลแด่นารี', count: 1, filter: 'any', zone: 'usable', target: 'female' },
@@ -319,6 +323,8 @@ export function activeSkills(me: TablePlayer, players: TablePlayer[] = []): Skil
       case 'southStorm':
       case 'chainShips':
         return true;
+      case 'starSwap':
+        return (me.stars?.length ?? me.starCount ?? 0) > 0;
       case 'redCliffBurn':
         return players.some((p) => p.alive && p.fireChain);
       case 'gaopingCoup':

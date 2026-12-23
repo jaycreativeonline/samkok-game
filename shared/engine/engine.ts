@@ -1,5 +1,5 @@
 import { buildDeck, CARD_DEFS, SWORDS, cardLabel, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter, SUIT_SYMBOL } from './cards';
-import { GENERALS, GOD_TOKENS, hasSkill, isFemale, kingdomOf, skillDef, type SkillKey } from './generals';
+import { GENERALS, GOD_TOKENS, MAX_STARS, hasSkill, isFemale, kingdomOf, skillDef, type SkillKey } from './generals';
 import { randInt, shuffle } from './rng';
 import { activeSkills, answersPrompt, cannotPlayReason, distance, weaponOf, handLimit, inKun, inPeng, inRange, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets } from './rules';
 import type {
@@ -277,6 +277,7 @@ function finishSetup(s: GameState, hands?: Record<string, string[]>) {
     const gt = GOD_TOKENS[p.general];
     if (gt?.start) p.tokens = gt.start; // เตียวเสี้ยนเทพ starts with 3 tails
     if (hasSkill(p, 'kunPeng')) p.godForm = 'kun';
+    if (hasSkill(p, 'sevenStars')) gainStars(s, p, MAX_STARS, 'โคมเจ็ดดาว');
   }
   s.current = 0;
   s.pool = [];
@@ -292,7 +293,7 @@ function takeCard(s: GameState, def: string): Card {
   for (const pile of [s.deck, s.discard]) {
     for (let i = pile.length - 1; i >= 0; i--) if (pile[i].def === def) return pile.splice(i, 1)[0];
   }
-  const all = [...s.deck, ...s.discard, ...s.players.flatMap((p) => [...p.hand, ...p.plans, ...p.delayed, ...Object.values(p.equip)])];
+  const all = [...s.deck, ...s.discard, ...s.players.flatMap((p) => [...p.hand, ...p.plans, ...p.delayed, ...(p.letters ?? []), ...(p.stars ?? []), ...Object.values(p.equip)])];
   const id = all.reduce((m, c) => Math.max(m, c!.id), 0) + 1;
   return { id, def, suit: 'heart', rank: 7 };
 }
@@ -371,18 +372,35 @@ function dealForms(s: GameState, p: Player, n: number) {
   }
 }
 
-function draw(s: GameState, p: Player, n: number) {
+/** Move up to n cards from the deck (reshuffled when it runs out) into this pile; how many came. */
+function drawTo(s: GameState, pile: Card[], n: number): number {
   let got = 0;
-  for (let i = 0; i < n; i++) {
+  for (; got < n; got++) {
     if (s.deck.length === 0) {
       if (s.discard.length === 0) break;
       s.deck = shuffle(s, s.discard);
       s.discard = [];
       log(s, 'สับกองทิ้งเป็นกองจั่วใหม่');
     }
-    p.hand.push(s.deck.pop()!);
-    got++;
+    pile.push(s.deck.pop()!);
   }
+  return got;
+}
+
+/** ขงเบ้งเทพ puts cards from the deck among his stars, up to the limit. */
+function gainStars(s: GameState, p: Player, n: number, why: string) {
+  p.stars ??= [];
+  const got = drawTo(s, p.stars, Math.min(n, MAX_STARS - p.stars.length));
+  if (!got) return;
+  log(s, `🌟 ${who(p)} ${why}: เก็บดวงดาว ${got} ใบ (มี ${p.stars.length}/${MAX_STARS})`);
+  fx(s, { kind: 'gear', to: p.id, label: `🌟 +${got} ดวงดาว`, good: true });
+}
+
+/** Damage ขงเบ้งเทพ's stars can stop: anything but lightning (a loss of life is not damage). */
+const starsStop = (t: Extract<Task, { t: 'damage' }>) => t.via !== 'loss' && t.el !== 'thunder' && t.tag !== 'bolt';
+
+function draw(s: GameState, p: Player, n: number) {
+  const got = drawTo(s, p.hand, n);
   // tells the clients to fly this many cards from the deck to this player (however they were drawn)
   if (got) fx(s, { kind: 'draw', to: p.id, label: String(got) });
 }
@@ -1012,7 +1030,7 @@ function drawCount(s: GameState, p: Player): number {
   if (hasSkill(p, 'genius')) n++;
   if (hasSkill(p, 'oldButStrong') && p.hp <= 2) n++;
   if (hasSkill(p, 'hotHead') && p.hp <= 2) n--; // แฮหัวเอี๋ยน
-  // บังทอง and ขงเบ้ง: both draw one more while the other is on the table
+  // บังทอง and จูกัดเหลียง: both draw one more while the other is on the table
   if (hasSkill(p, 'dragonPhoenix') && zhugeLiangAlive(s)) n++;
   if (p.general === 'zhugeliang' && s.players.some((x) => x.alive && hasSkill(x, 'dragonPhoenix'))) n++;
   if (hasSkill(p, 'youngKing') && s.players.every((x) => !x.alive || x.hp >= p.hp)) n++;
@@ -1098,13 +1116,14 @@ function kill(s: GameState, p: Player, killerId: string | null) {
     fx(s, { kind: 'steal', from: p.id, to: heir.id, label: 'สืบบัลลังก์' });
     log(s, `⭐ ${who(heir)} ผู้สืบบัลลังก์: ได้การ์ดในมือ ${n} ใบของ ${who(p)}`);
   }
-  const dropped = [...p.hand, ...p.plans.map(unmask), ...equipCards(p), ...p.delayed, ...(p.letters ?? [])];
+  const dropped = [...p.hand, ...p.plans.map(unmask), ...equipCards(p), ...p.delayed, ...(p.letters ?? []), ...(p.stars ?? [])];
   s.discard.push(...dropped);
   p.hand = [];
   p.plans = [];
   p.equip = {};
   p.delayed = [];
   p.letters = [];
+  p.stars = [];
   p.chained = false;
   p.fireChain = false;
   for (const x of s.players) if (x.controlledBy === p.id) x.controlledBy = undefined;
@@ -1262,7 +1281,7 @@ const AT_ONCE = new Set([
   // a strike on its way
   'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
   // damage about to land
-  'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
+  'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives', 'starShield',
   // after damage
   'counter', 'wolfLook', 'unity', 'feign',
   // someone dying
@@ -1744,7 +1763,7 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
       const hit = c.suit === 'spade';
       fx(s, { kind: 'judge', to: p.id, label: 'ดาบสายฟ้า', card: c, good: !hit });
       log(s, `⚡ ดาบสายฟ้า: เปิดได้ ${cardLabel(c)}${hit ? ` — ฟ้าผ่า ${who(p)}!` : ' — ไม่เกิดผล'}`);
-      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike' });
+      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike', tag: 'bolt' });
     }
   }
   attackStopped(s, task);
@@ -1767,6 +1786,12 @@ function attackStopped(s: GameState, task: Extract<Task, { t: 'need' }>) {
 function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
   const tgt = getPlayer(s, task.tgt);
   if (!tgt.alive) return pop(s);
+  if (starsStop(task) && used(tgt.turnUsed, 'starShield')) {
+    pop(s);
+    log(s, `🌟 ${who(tgt)} ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนจบเทิร์นนี้`);
+    fx(s, { kind: 'guard', to: tgt.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
+    return;
+  }
   if (!task.asked) {
     task.asked = true;
     const by = task.src ? getPlayer(s, task.src) : null;
@@ -1797,6 +1822,8 @@ function stepDamage(s: GameState, task: Extract<Task, { t: 'damage' }>) {
       if (hasSkill(tgt, 'betrayWorld') && tok(tgt) >= 3 && alivePlayers(s).some((x) => x.id !== tgt.id && inRange(tableFor(s), tgt, x.id))) choice(s, 'betrayWorld', tgt.id, { tgt: tgt.id });
       // เตียวเสี้ยนเทพ's เก้าหางเก้าชีวิต
       if (hasSkill(tgt, 'nineLives') && tok(tgt) >= 3) choice(s, 'nineLives', tgt.id, { tgt: tgt.id });
+      // ขงเบ้งเทพ's ฟ้าคุ้มมังกรหลับ
+      if (hasSkill(tgt, 'starShield') && tgt.stars?.length && starsStop(task)) choice(s, 'starShield', tgt.id, { tgt: tgt.id });
     }
     return;
   }
@@ -1902,6 +1929,7 @@ function afterDamageStage(s: GameState, task: Extract<Task, { t: 'afterDamage' }
           }
         }
       }
+      if (hasSkill(tgt, 'fallenStar') && task.via !== 'loss' && task.n > 1) gainStars(s, tgt, 1, 'ดาวตกเติมโคม');
       if (hasSkill(tgt, 'jadeThrone')) gainTok(s, tgt, 1, 'บัลลังก์มังกรหยก');
       if (inKun(tgt)) gainTok(s, tgt, 1, 'ร่างคุน (ได้รับความเสียหาย)');
       if (hasSkill(tgt, 'demonBlood') && task.via !== 'loss') gainTok(s, tgt, 1, 'เลือดอสูร (ได้รับดาเมจ)');
@@ -3264,6 +3292,16 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (!dmg || tok(p) < 3) return null;
       return { ...base, kind: 'choose', reason: `เก้าหางเก้าชีวิต: คุณจะได้รับความเสียหาย ${dmg.n} หน่วย — ใช้หาง 3 อัน ยกเลิก? (มี ${tok(p)} อัน)`, options: yesNo('ใช้หาง 3 อัน') };
     }
+    case 'starShield': {
+      const dmg = liveDamage(s, p.id);
+      if (!dmg || !p.stars?.length) return null;
+      return {
+        ...base,
+        kind: 'choose',
+        reason: `ฟ้าคุ้มมังกรหลับ: คุณจะได้รับความเสียหาย ${dmg.n} หน่วย — ทิ้งดวงดาวใบไหน เพื่อไม่ได้รับความเสียหายจนจบเทิร์นนี้? (มี ${p.stars.length} ใบ)`,
+        options: [...p.stars.map((c) => ({ id: String(c.id), label: cardLabel(c) })), { id: 'no', label: 'ไม่ใช้' }],
+      };
+    }
     case 'wolfLook': {
       const t = getPlayer(s, d.src);
       if (!t.alive || tok(p) < 3) return null;
@@ -4223,6 +4261,18 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       log(s, `🦊 ${who(me)} เก้าหางเก้าชีวิต: ยกเลิกความเสียหาย`);
       return;
     }
+    case 'starShield': {
+      const dmg = liveDamage(s, me.id);
+      const i = (me.stars ?? []).findIndex((c) => String(c.id) === opt);
+      if (i < 0 || !dmg) return;
+      const [c] = me.stars!.splice(i, 1);
+      s.discard.push(c);
+      me.turnUsed.push('starShield');
+      dmg.cancelled = true;
+      fx(s, { kind: 'guard', to: me.id, label: '🌟 ฟ้าคุ้มมังกรหลับ' });
+      log(s, `🌟 ${who(me)} ฟ้าคุ้มมังกรหลับ: ทิ้งดวงดาว ${cardLabel(c)} (เหลือ ${me.stars!.length}) ไม่ได้รับความเสียหายจนจบเทิร์นนี้ ยกเว้นสายฟ้า`);
+      return;
+    }
     case 'wolfLook': {
       if (!opt || opt === 'no') return;
       const t = getPlayer(s, d.src);
@@ -4699,9 +4749,26 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
   }
 }
 
+/** ขงเบ้งเทพ trades stars for as many cards of his hand: the ids of both, in any order. */
+function swapStars(s: GameState, me: Player, ids: number[]) {
+  const stars = (me.stars ?? []).filter((c) => ids.includes(c.id));
+  const hand = me.hand.filter((c) => ids.includes(c.id));
+  if (new Set(ids).size !== ids.length || stars.length + hand.length !== ids.length) throw new GameError('ไม่มีการ์ดใบนี้');
+  if (!stars.length || stars.length !== hand.length) throw new GameError('ต้องเลือกดวงดาวกับการ์ดในมือจำนวนเท่ากัน');
+  if (hand.some((c) => c.id === me.sealed?.card)) throw new GameError('การ์ดใบนี้ถูกผนึกไว้');
+  // each card takes the other's place
+  stars.forEach((c, i) => {
+    me.stars![me.stars!.indexOf(c)] = hand[i];
+    me.hand[me.hand.indexOf(hand[i])] = c;
+  });
+  me.turnUsed.push('starSwap');
+  log(s, `🌟 ${who(me)} โคมเจ็ดดาว: แลกดวงดาวกับการ์ดในมือ ${stars.length} ใบ`);
+}
+
 function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targetId?: string) {
   const spec = skillSpec(key);
   if (!spec || !activeSkills(me, tableFor(s)).some((x) => x.key === key)) throw new GameError('ใช้สกิลนี้ตอนนี้ไม่ได้');
+  if (key === 'starSwap') return swapStars(s, me, cardIds);
   if (new Set(cardIds).size !== cardIds.length || cardIds.length !== spec.count) throw new GameError(`ต้องเลือกการ์ด ${spec.count} ใบ`);
   const pool = spec.zone === 'equipAll' ? [...usable(me), ...equipCards(me)] : usable(me);
   const cards = cardIds.map((id) => {

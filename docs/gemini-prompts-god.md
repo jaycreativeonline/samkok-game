@@ -145,3 +145,19 @@ Style: ultra-detailed epic fantasy digital painting, mature realistic rendering,
 Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
 No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
 ```
+
+## 10. ขงเบ้งเทพ (Zhuge Liang, God) · จ๊ก · กระเรียนเซียน → `zhugelianggod.jpg`
+
+```
+Original high-fantasy god card art for a card game. A mythic deity, the Celestial Crane Strategist God, an immortal sage who commands the seven stars and the winds of heaven. Epic, awe-inspiring, larger-than-life; fantasy design, not a historical scholar, not anime.
+Character: a strikingly handsome man in his thirties with a refined, noble face, a calm all-knowing gaze and a faint confident smile, a thin elegant moustache and a short neat pointed beard, very long flowing black hair with silver-white streaks, a glowing seven-star mark on his forehead. He is half human, half white crane: two enormous pure-white crane wings with black-tipped flight feathers spread wide from his back, and small white feathers with a touch of crimson sweep back from his temples like a crown. His face stays human and beautiful.
+Outfit: a tall ornate silver-and-jade scholar's crown, layered flowing white and pale-blue Taoist robes embroidered with golden constellations and eight-trigram patterns, light silver shoulder armor shaped like crane feathers, long floating sashes.
+Weapon: ONE large white crane-feather fan in his right hand, each feather glowing with starlight, a jade handle, held complete and undamaged.
+Action: hovering in mid-air in a dynamic spell-casting pose, body twisting, one knee raised, sweeping the feather fan across his body so that a huge curved gale of blue-white wind and stardust bursts toward the viewer. His left hand is raised with two fingers pointing to the sky, commanding the stars. Robes, sashes, hair and loose white feathers whip around him.
+Magic: exactly seven glowing ancient bronze-and-paper oil lanterns float around him in the shape of the Big Dipper, joined by thin lines of golden starlight, each with a bright blue-white star flame inside. A vast glowing eight-trigram circle turns behind him.
+Beast: a colossal spirit crane of white and blue starlight unfolds its wings behind and above him, its elegant head with a crimson crown looking down in the upper right.
+Background: a dark stormy night sky over a misty river gorge, torn clouds, the Milky Way, so that his white figure stands out brilliantly.
+Style: ultra-detailed epic fantasy digital painting, mature realistic rendering, white, silver, pale-blue and warm gold palette, glowing magical energy, dramatic cinematic lighting with strong rim light and deep shadows, motion and wind in hair, cloth and energy, drifting feathers and star particles. Clean, readable silhouette.
+Pose: a dynamic action pose full of movement, NOT standing still, not a static portrait. Exactly two arms, two hands with five fingers each, one fan. Three-quarter body, the camera close so he fills most of the frame, the face clearly visible in the upper half. Vertical portrait image, aspect ratio 3:4.
+No text, no letters, no calligraphy, no logos, no frame, no border, no watermark.
+```

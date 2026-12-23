@@ -61,7 +61,7 @@ End on the character in a strong finishing pose.
 No text, no subtitles, no logos, no new people, no animals.
 ```
 
-## 3. ขงเบ้ง (จ๊ก) → `zhugeliang.jpg`
+## 3. จูกัดเหลียง (จ๊ก) → `zhugeliang.jpg`
 
 **ท่ายืน → `zhugeliang-idle.mp4`**
 ```

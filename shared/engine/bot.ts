@@ -95,6 +95,7 @@ const PICK_ORDER = [
 /** Expansion generals slot in at these ranks (lower = picked sooner). */
 const PICK_RANK: Record<string, number> = {
   zhaoyungod: 1,
+  zhugelianggod: 1.5,
   zhoutai: 2,
   huaxiong: 3,
   machao: 4,
@@ -194,6 +195,13 @@ function cardValue(me: Player, c: Card): number {
     default:
       return 5;
   }
+}
+
+/** What a card is worth to ขงเบ้งเทพ in hand rather than among his stars (does not depend on the rest of the hand). */
+function starValue(me: Player, c: Card): number {
+  const slot = CARD_DEFS[c.def].slot;
+  if (slot) return me.equip[slot] ? 1 : 7;
+  return { elixir: 10, nullify: 8.5, guard: 8, strike: 6 }[kindOf(c) as string] ?? 5;
 }
 
 const cheapest = (me: Player, cards: Card[]) => [...cards].sort((a, b) => cardValue(me, a) - cardValue(me, b));
@@ -458,6 +466,11 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     case 'nineLives':
     case 'tyrantUndying':
       return 'yes';
+    case 'starShield': {
+      // the least useful star goes
+      const c = [...(me.stars ?? [])].sort((a, b) => starValue(me, a) - starValue(me, b))[0];
+      return c ? String(c.id) : 'no';
+    }
     case 'betrayWorld': {
       const t = players.filter((p) => isEnemy(s, me, p)).sort((a, b) => a.hp - b.hp)[0];
       return t ? t.id : 'no';
@@ -627,6 +640,15 @@ function playTurn(s: GameState, me: Player): Action {
   const friends = (ids: string[]) => ids.map((id) => getPlayer(s, id)).filter((p) => isFriend(s, me, p));
   const skills = activeSkills(me, table);
   const skill = (key: string) => skills.find((x) => x.key === key);
+
+  // ขงเบ้งเทพ: once a turn, his best stars for the worst of his hand
+  if (skill('starSwap') && !me.turnUsed.includes('starSwap')) {
+    const stars = [...me.stars!].sort((a, b) => starValue(me, b) - starValue(me, a));
+    const hand = me.hand.filter((c) => c.id !== me.sealed?.card).sort((a, b) => starValue(me, a) - starValue(me, b));
+    const n = stars.findIndex((c, i) => !hand[i] || starValue(me, c) <= starValue(me, hand[i]));
+    const pairs = n < 0 ? stars.length : n;
+    if (pairs) return { type: 'skill', key: 'starSwap', cardIds: [...stars.slice(0, pairs), ...hand.slice(0, pairs)].map((c) => c.id) };
+  }
 
   // 1. Equipment
   for (const c of playable) {

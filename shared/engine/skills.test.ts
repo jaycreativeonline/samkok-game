@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
+import { botAction } from './bot';
 import { GENERALS, GOD_TOKENS } from './generals';
 import { activeSkills, distance, skillTargets, handLimit, strikeLimit, targetsFor } from './rules';
 import { playerView, publicView } from './view';
@@ -37,6 +38,7 @@ function table(gens: string[], roles?: Role[]): GameState {
     p.strikesUsed = 0;
     p.bonusStrikes = 0;
     p.tokens = GOD_TOKENS[gens[i]]?.start;
+    p.stars = undefined;
     p.godForm = gens[i] === 'sunquangod' ? 'kun' : undefined;
     if (roles) p.role = roles[i];
   });
@@ -183,7 +185,7 @@ describe('เตียวหุย', () => {
   });
 });
 
-describe('ขงเบ้ง', () => {
+describe('จูกัดเหลียง', () => {
   it('อัจฉริยะ: draws 3 in the draw phase', () => {
     let s = table(['caocao', 'zhugeliang', 'zhangliao', 'guojia']);
     s = nextTurnOf(s, 1);
@@ -2883,5 +2885,150 @@ describe('ถามผู้เล่นพร้อมกัน', () => {
     take('p1', d);
     expect([0, 1, 2, 3].map((i) => me(s, i).hand.map((x) => x.id))).toEqual([[a], [d], [b], [c]]);
     expect(s.prompt).toBeNull();
+  });
+});
+
+describe('ขงเบ้งเทพ (Zhuge Liang, God)', () => {
+  const ids = (cs: { id: number }[]) => cs.map((c) => c.id);
+  /** p0 attacks, p1 is ขงเบ้งเทพ with these stars. */
+  const duo = (stars: string[] = ['strike', 'guard']) => {
+    const s = table(['caocao', 'zhugelianggod', 'xuchu', 'machao']);
+    me(s, 1).stars = stars.map((d) => card(d));
+    return s;
+  };
+  const putHand = (s: GameState, i: number, def: string) => {
+    const c = card(def);
+    me(s, i).hand.push(c);
+    return c;
+  };
+  /** p0's strike lands on p1 for n damage; the star question gets `answer` (default no). */
+  const hit = (s: GameState, n: number, answer = 'no', def = 'strike') => {
+    me(s, 0).bonusDmg = n - 1;
+    asked = false;
+    return drive(strike(s, 0, 1, card(def)), (g) => {
+      if (!g.prompt!.reason?.includes('ฟ้าคุ้ม')) return undefined;
+      asked = true;
+      return { type: 'choose', id: answer };
+    });
+  };
+  let asked = false;
+
+  it('starts the game with 7 stars from the deck besides his 5 cards; others see only how many', () => {
+    const seats = ['p1', 'p2', 'p3', 'p4'].map((id, i) => ({ id, name: id, isBot: i > 0 }));
+    const s = createGame(seats, 3, { sandbox: { generals: { p1: 'zhugelianggod' }, roles: { p1: 'ruler' } } });
+    const z = getPlayer(s, 'p1');
+    expect(z.stars).toHaveLength(7);
+    expect(z.hand.length).toBeGreaterThanOrEqual(5);
+    expect(playerView(s, 'p1').stars).toEqual(z.stars);
+    const other = playerView(s, 'p2');
+    expect(other.stars).toEqual([]);
+    expect(other.players.find((x) => x.id === 'p1')!.starCount).toBe(7);
+    expect(JSON.stringify(other.players)).not.toContain('"stars"');
+  });
+
+  it('โคมเจ็ดดาว: trades stars for cards in hand, any number of times, only one for one and only in his turn', () => {
+    let s = table(['zhugelianggod', 'caocao', 'xuchu', 'machao']);
+    me(s, 0).stars = [card('elixir'), card('guard'), card('strike')];
+    const [a, b] = [putHand(s, 0, 'strike'), putHand(s, 0, 'raid')];
+    const [x, y, z] = me(s, 0).stars!;
+    const swap = (g: GameState, cardIds: number[]) => applyAction(g, 'p0', { type: 'skill', key: 'starSwap', cardIds });
+    expect(() => swap(s, [x.id])).toThrow();
+    expect(() => swap(s, [x.id, y.id, a.id])).toThrow();
+    expect(() => swap(s, [x.id, 99999])).toThrow();
+    s = swap(s, [x.id, a.id]);
+    expect(ids(me(s, 0).hand)).toEqual([x.id, b.id]);
+    expect(ids(me(s, 0).stars!)).toEqual([a.id, y.id, z.id]);
+    s = swap(s, [y.id, z.id, x.id, b.id]);
+    expect(new Set(ids(me(s, 0).hand))).toEqual(new Set([y.id, z.id]));
+    expect(me(s, 0).stars).toHaveLength(3);
+    const t = duo();
+    const h = putHand(t, 1, 'strike');
+    expect(() => applyAction(t, 'p1', { type: 'skill', key: 'starSwap', cardIds: [me(t, 1).stars![0].id, h.id] })).toThrow();
+  });
+
+  it('โคมเจ็ดดาว: a sealed card cannot be traded away', () => {
+    const s = table(['zhugelianggod', 'caocao', 'xuchu', 'machao']);
+    me(s, 0).stars = [card('elixir')];
+    const a = putHand(s, 0, 'strike');
+    me(s, 0).sealed = { card: a.id, by: 'p1' };
+    expect(() => applyAction(s, 'p0', { type: 'skill', key: 'starSwap', cardIds: [me(s, 0).stars![0].id, a.id] })).toThrow('ผนึก');
+  });
+
+  it('ฟ้าคุ้มมังกรหลับ: one star stops this damage and all the rest of the turn, but not the next turn', () => {
+    let s = duo();
+    const star = me(s, 1).stars![0];
+    s = hit(s, 1, String(star.id));
+    expect(asked).toBe(true);
+    expect(me(s, 1).hp).toBe(4);
+    expect(ids(me(s, 1).stars!)).not.toContain(star.id);
+    expect(ids(s.discard)).toContain(star.id);
+    s = hit(s, 3);
+    expect(asked).toBe(false);
+    expect(me(s, 1).hp).toBe(4);
+    expect(me(s, 1).stars).toHaveLength(1);
+    s = nextTurnOf(s, 0);
+    s = hit(s, 1);
+    expect(asked).toBe(true);
+    expect(me(s, 1).hp).toBe(3);
+  });
+
+  it('ฟ้าคุ้มมังกรหลับ: never stops a lightning strike, a thunder sword bolt or a plain loss of life', () => {
+    let s = duo();
+    me(s, 1).turnUsed.push('starShield');
+    s = hit(s, 1, 'no', 'thunderStrike');
+    expect([asked, me(s, 1).hp]).toEqual([false, 3]);
+
+    s = duo();
+    me(s, 1).turnUsed.push('starShield');
+    me(s, 0).equip.weapon = card('thunderSword');
+    me(s, 1).hand.push(card('guard', 'heart'));
+    s.deck.push(card('strike', 'spade', 5));
+    s = drive(strike(s, 0, 1), (g) => {
+      const c = me(g, 1).hand.find((x) => x.def === 'guard');
+      return g.prompt!.kind === 'guard' && c ? { type: 'respond', cardIds: [c.id] } : undefined;
+    });
+    expect(me(s, 1).hp).toBe(3);
+
+    s = table(['guanyugod', 'zhugelianggod', 'xuchu', 'machao']);
+    me(s, 0).tokens = 5;
+    me(s, 1).stars = [card('strike')];
+    s = drive(applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] }));
+    expect(me(s, 1)).toMatchObject({ hp: 3 });
+    expect(me(s, 1).stars).toHaveLength(1);
+  });
+
+  it('ดาวตกเติมโคม: more than 1 damage at once adds a star from the deck, up to 7; exactly 1 does not', () => {
+    const top = (s: GameState) => s.deck[s.deck.length - 1].id;
+    let s = duo();
+    const next = top(s);
+    s = hit(s, 2);
+    expect(me(s, 1).hp).toBe(2);
+    expect(ids(me(s, 1).stars!)).toContain(next);
+    s = hit(duo(), 1);
+    expect(me(s, 1).stars).toHaveLength(2);
+    s = hit(duo(Array(7).fill('strike')), 2);
+    expect(me(s, 1).stars).toHaveLength(7);
+    s = hit(duo([]), 2); // nothing to throw: no question
+    expect(asked).toBe(false);
+    expect(me(s, 1).stars).toHaveLength(1);
+  });
+
+  it('his stars go to the discard pile when he dies', () => {
+    let s = duo();
+    const stars = ids(me(s, 1).stars!);
+    s = hit(s, 9);
+    expect(me(s, 1).alive).toBe(false);
+    for (const id of stars) expect([...s.discard, ...s.deck, ...s.players.flatMap((p) => p.hand)].some((c) => c.id === id)).toBe(true);
+  });
+
+  it('a bot trades up once a turn and throws its least useful star', () => {
+    let s = table(['zhugelianggod', 'caocao', 'xuchu', 'machao']);
+    me(s, 0).stars = [card('elixir'), card('nullify')];
+    putHand(s, 0, 'strike');
+    const a = botAction(s, 'p0');
+    expect(a).toMatchObject({ type: 'skill', key: 'starSwap' });
+    s = applyAction(s, 'p0', a);
+    expect(me(s, 0).hand.map((c) => c.def)).toEqual(['elixir']);
+    expect(botAction(s, 'p0')).not.toMatchObject({ key: 'starSwap' });
   });
 });

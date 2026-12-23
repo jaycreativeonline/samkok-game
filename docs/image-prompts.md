@@ -34,7 +34,7 @@ anime style, chibi, 3d render, photorealistic, extra fingers, deformed hands, co
 | `liubei` | เล่าปี่ | Benevolent warlord in his 40s, kind but determined eyes, thin mustache, golden crown-cap, cream robe with green trim, holding a pair of twin swords at rest, soft green misty background |
 | `guanyu` | กวนอู | Towering general with a deep red face, very long flowing black beard, green hooded headscarf and green armored robe, holding a crescent-blade glaive upright, calm stern gaze, soft green background |
 | `zhangfei` | เตียวหุย | Fierce burly warrior, dark skin, wild spiky black beard, wide angry eyes, black headband, dark iron armor, gripping a serpent-shaped spear, roaring expression, soft green background |
-| `zhugeliang` | ขงเบ้ง | Serene young strategist, scholar's black cap, white Taoist robe with blue trim, holding a white feather fan, faint knowing smile, thin wisps of wind and stars behind him, soft green background |
+| `zhugeliang` | จูกัดเหลียง | Serene young strategist, scholar's black cap, white Taoist robe with blue trim, holding a white feather fan, faint knowing smile, thin wisps of wind and stars behind him, soft green background |
 | `zhaoyun` | จูล่ง | Handsome young general in shining silver armor and white cape, silver helmet with red tassel, holding a long silver spear, brave composed face, soft green background |
 
 ### Wei (วุย)

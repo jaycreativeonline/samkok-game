@@ -340,7 +340,7 @@ No animals or creatures of any kind (no dragons, tigers, bears, horses, elephant
 
 ## 25. เกียงอุย (จ๊ก) → `jiangwei.jpg`
 
-แนวคิด: ศิษย์ขงเบ้ง ทั้งบู๊และบุ๋น
+แนวคิด: ศิษย์จูกัดเหลียง ทั้งบู๊และบุ๋น
 
 ```
 Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy.
@@ -392,7 +392,7 @@ No animals or creatures of any kind (no dragons, tigers, bears, horses, elephant
 
 ## 29. จูกัดเจี๋ยม (จ๊ก) → `zhugezhan.jpg`
 
-แนวคิด: บุตรขงเบ้ง สละชีพ
+แนวคิด: บุตรจูกัดเหลียง สละชีพ
 
 ```
 Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy.

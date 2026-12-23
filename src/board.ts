@@ -3,6 +3,7 @@ import {
   CARD_DEFS,
   GENERALS,
   GOD_TOKENS,
+  MAX_STARS,
   ROLE_GOAL,
   ROLE_NAMES,
   SUIT_SYMBOL,
@@ -86,7 +87,7 @@ const filtered = (cards: Card[], f: CardFilter | undefined) => (f ? cards.filter
 export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () => void) {
   // The board is redrawn whenever anything happens; keep every scrolled row where the player left it,
   // and hold the redraw while a finger is still swiping one (it would cut the swipe short).
-  const SCROLLERS = ['.hand', '.pick-options', '.tray', '.opponents', '.log', '.turn-order', '.gd-body'];
+  const SCROLLERS = ['.hand', '.pick-options', '.tray', '.opponents', '.log', '.turn-order', '.gd-body', '.stars-view'];
   let swipingUntil = 0;
   let heldRender: ReturnType<typeof setTimeout> | null = null;
   let quietScrollUntil = 0; // our own scroll restore fires scroll events too: those are not the player
@@ -161,6 +162,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let view: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
+  let starsOpen = false; // ขงเบ้งเทพ: his stars laid open
+  let starSel = new Set<number>(); // ...and the cards marked to trade
   let formSwap: string[] = []; // จอเจ๋า: forms marked to throw away for a fresh one
   let formPickHold = 0; // ...and the picker waits while the old forms burn and the new one is dealt
   let skill: SkillSpec | null = null;
@@ -424,6 +427,24 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       myFormsView(view);
       return;
     }
+    if (act === 'myStars' || act === 'closeStars') {
+      starsOpen = act === 'myStars';
+      starSel = new Set();
+      render();
+      return;
+    }
+    if (act === 'star') {
+      const id = Number(el.dataset.id);
+      if (!starSel.delete(id)) starSel.add(id);
+      render();
+      return;
+    }
+    if (act === 'starSwap') {
+      const cardIds = [...starSel];
+      starSel = new Set();
+      send({ type: 'skill', key: 'starSwap', cardIds });
+      return;
+    }
     if (act === 'formSwap') {
       const g = el.dataset.general!;
       formSwap = formSwap.includes(g) ? formSwap.filter((x) => x !== g) : [...formSwap, g].slice(-2);
@@ -565,6 +586,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       const spec = activeSkills(me, v.players).find((s) => s.key === el.dataset.key);
       if (!spec) return;
       reset();
+      if (spec.key === 'starSwap') {
+        starsOpen = true;
+        starSel = new Set();
+        return render();
+      }
       skill = spec;
       if (spec.count === 0) return finishSkill();
       render();
@@ -741,6 +767,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       ${infoFor ? generalInfo(v, infoFor) : ''}
       ${gearFor ? gearInfo(v, gearFor.pid, gearFor.slot) : ''}
       ${Date.now() < formPickHold ? '' : formPick(myPrompt, (formSwap = formSwap.filter((g) => formGroups(myPrompt)?.some(([x]) => x === g))))}
+      ${starsOpen && !myPrompt && v.stars.length && v.phase !== 'over' ? starsBox(v, myTurn, starSel) : ''}
       ${myPrompt?.kind === 'choose' && myPrompt.tap ? tapDeck(myPrompt, v, askDeadline === null ? v.timers.tap * 1000 : Math.max(0, askDeadline - Date.now())) : ''}
       ${leaveBox}
     `;
@@ -927,6 +954,10 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
       );
     else if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${skillPlain(sk.text)}`, `🎭 ${sk.name}`);
   }
+  if (p.starCount && p.id === v.you && !v.puppetOf && !targetable)
+    t.push(`<button class="tag tag-form tag-star" data-act="myStars" title="แตะเพื่อดูดวงดาวของคุณ (คนอื่นไม่เห็น)">🌟 ดวงดาว ${p.starCount}/${MAX_STARS} <small>ⓘ</small></button>`);
+  else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของขงเบ้งเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
+  if (p.turnUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนจบเทิร์นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
   if (p.duo && DUO[p.duo] && (p.general === 'yanliang' || p.general === 'zhangzhao')) tag('ใครออกหน้าเทิร์นนี้', DUO[p.duo]);
@@ -942,7 +973,7 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
 /** What a picked card's badge says, set from the current question before the hand is drawn. */
 let pickBadge = '✓ เลือก';
 
-function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, act: 'card' | 'sel', plan = false) {
+function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, act: 'card' | 'sel' | 'star', plan = false) {
   const def = CARD_DEFS[c.def];
   return `
     <button class="card ${isRed(c) ? 'red' : ''} kind-${def.kind} ${usable ? 'usable' : 'dim'} ${selected ? 'selected' : ''} ${picked ? 'discarding' : ''} ${plan ? 'plan' : ''} ${arriving.has(c.id) ? 'arriving' : ''}"
@@ -1589,6 +1620,29 @@ function fitBox(box: HTMLElement, start: number, min: number, comfy: number, tal
   for (let h = 36; card && h <= tallest && over(); h += 3) card.style.setProperty('--skh', `${h}%`);
   shrink(min);
   box.classList.toggle('more', over());
+}
+
+/** ขงเบ้งเทพ's stars, for his eyes only; in his own turn also his hand, to trade card for card. */
+function starsBox(v: PlayerView, myTurn: boolean, marked: Set<number>): string {
+  const cards = (list: Card[], free: (c: Card) => boolean) => `<div class="star-cards">${list.map((c) => handCard(c, free(c), false, marked.has(c.id), 'star')).join('')}</div>`;
+  const nStars = v.stars.filter((c) => marked.has(c.id)).length;
+  const nHand = v.hand.filter((c) => marked.has(c.id)).length;
+  const ok = nStars > 0 && nStars === nHand;
+  return `<div class="overlay form-pick stars-view" data-act="closeStars">
+    <div class="fp-box" data-act="noop">
+      <div class="fp-title">🌟 ดวงดาวของคุณ (${v.stars.length}/${MAX_STARS})</div>
+      <div class="fp-sub">${myTurn ? 'แตะเลือกดวงดาวกับการ์ดในมือจำนวนเท่ากัน แล้วกดแลก' : 'คุณเห็นได้คนเดียว — แลกกับการ์ดในมือได้ในเทิร์นของคุณ'}</div>
+      ${cards(v.stars, () => true)}
+      ${
+        myTurn
+          ? `<div class="star-hand">🂠 การ์ดในมือ (${v.hand.length})</div>
+      ${v.hand.length ? cards(v.hand, (c) => c.id !== v.sealed) : '<div class="fp-sub">ไม่มีการ์ดในมือให้แลก</div>'}
+      <div class="star-go"><button class="btn" data-act="starSwap" ${ok ? '' : 'disabled'}>🔄 แลก ${ok ? `${nStars} ใบ` : `(ดวงดาว ${nStars} · มือ ${nHand})`}</button>`
+          : '<div class="star-go">'
+      }
+      <button class="btn ghost" data-act="closeStars">ปิด</button></div>
+    </div>
+  </div>`;
 }
 
 /** จอเจ๋า's own forms, face up, for his eyes only: open any time from the tag on his plaque. */

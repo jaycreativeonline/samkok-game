@@ -1226,3 +1226,16 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 /* chains (z-index 6) pass behind the words and buttons, not over them */
 .table-row > .status { position: relative; z-index: 7; }
 section.mine > .btn.end-turn { z-index: 7; }
+
+/* ขงเบ้งเทพ's stars */
+button.tag.tag-star { background: #2b4f8c; }
+.star-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px 0 6px; }
+.star-hand { margin-top: 10px; color: var(--gold); font-family: 'Mitr', sans-serif; }
+.star-go { display: flex; justify-content: center; gap: 10px; padding: 12px 0; position: sticky; bottom: -16px; background: rgba(20, 13, 8, 0.94); }
+@media (max-width: 640px) {
+  .star-cards { gap: 6px; }
+  .star-cards .card.card { width: 78px; min-width: 0; height: 104px; flex: none; }
+  .star-cards .c-text { display: none; }
+  .star-cards .card .c-name { font-size: 13px; }
+  .star-cards .card .pick-badge { font-size: 11px; padding: 2px 7px; bottom: 6px; }
+}

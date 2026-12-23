@@ -41,7 +41,7 @@ Half-body portrait, centered, head in the upper third, a little space above the 
 No animals or creatures of any kind (no dragons, tigers, bears, horses, birds). Only the warrior, magical effects and the battlefield. No text, no letters, no logos, no frame, no border, no watermark.
 ```
 
-## 4. ขงเบ้ง (จ๊ก) → `zhugeliang.jpg`
+## 4. จูกัดเหลียง (จ๊ก) → `zhugeliang.jpg`
 
 ```
 Original epic fantasy character art for a card game, inspired by the Chinese Three Kingdoms era but reimagined as high fantasy.

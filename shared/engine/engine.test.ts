@@ -29,7 +29,7 @@ function totalCards(s: GameState) {
     s.deck.length +
     s.discard.length +
     (s.table?.length ?? 0) +
-    s.players.reduce((n, p) => n + p.hand.length + p.plans.length + p.delayed.length + Object.keys(p.equip).length + (p.letters?.length ?? 0), 0) +
+    s.players.reduce((n, p) => n + p.hand.length + p.plans.length + p.delayed.length + Object.keys(p.equip).length + (p.letters?.length ?? 0) + (p.stars?.length ?? 0), 0) +
     // a delayed tactic being judged is held by its task
     s.stack.filter((t) => (t.t === 'effect' && t.card) || (t.t === 'judge' && t.delayed)).length
   );
@@ -118,7 +118,7 @@ describe('random seating', () => {
 
 describe('setup', () => {
   it('deals roles, generals and 5 cards (+ first draw) to everyone', () => {
-    const s = createGame(seats(5), 42, NO_PICK);
+    const s = createGame(seats(5), 43, NO_PICK);
     expect(s.players).toHaveLength(5);
     expect(s.players[0].role).toBe('ruler');
     const roles = s.players.map((p) => p.role).sort();

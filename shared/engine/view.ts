@@ -40,6 +40,8 @@ export interface PublicPlayer {
   formCount: number;
   /** ฮูหยิว's face-down letters lying in front of this player. */
   letterCount: number;
+  /** ขงเบ้งเทพ: how many stars he holds (which cards only he sees), and whether they protect him this turn. */
+  starCount?: number;
   /** Who of a pair is out this turn (yan / wen, hong / zhao). */
   duo?: string;
   /** ลิบอง's แสร้งป่วย is up. */
@@ -101,6 +103,8 @@ export interface PrivateView {
   roleDrawn?: boolean;
   /** จอเจ๋า's forms (only he sees them). */
   forms?: string[];
+  /** ขงเบ้งเทพ's stars (only he sees them). */
+  stars?: Card[];
   /** The card of yours that เดนห้อง sealed. */
   sealed?: number | null;
   /** While you play a bewitched player's turn (นางเจ๋าสี): whose hand `hand` is. */
@@ -117,6 +121,7 @@ export interface PlayerView extends PublicView {
   /** Whether you have drawn your role yet. */
   roleDrawn: boolean;
   forms: string[];
+  stars: Card[];
   sealed: number | null;
   /** You are playing this player's turn: act with their hand. */
   puppetOf: string | null;
@@ -160,6 +165,7 @@ export function publicView(s: GameState): PublicView {
       borrowed: p.borrowed,
       formCount: p.forms?.length ?? 0,
       letterCount: p.letters?.length ?? 0,
+      starCount: p.stars?.length ?? 0,
       duo: p.duo,
       sick: !!p.sick,
       escorted: !!p.escorted,
@@ -200,6 +206,7 @@ export function privateView(s: GameState, playerId: string): PrivateView {
     hand: puppet ? puppet.hand : p.hand,
     plans: puppet ? puppet.plans : p.plans,
     forms: p.forms ?? [],
+    stars: (puppet ?? p).stars ?? [],
     sealed: p.sealed?.card ?? null,
     puppetOf: puppet?.id ?? null,
     reveal: s.reveal?.player === playerId ? s.reveal.cards : [],
@@ -227,6 +234,7 @@ export function combineView(pub: PublicView, priv: PrivateView, you: string): Pl
     pickOptions: priv.pickOptions ?? [],
     roleDrawn: priv.roleDrawn ?? true,
     forms: priv.forms ?? [],
+    stars: priv.stars ?? [],
     sealed: priv.sealed ?? null,
     puppetOf: priv.puppetOf ?? null,
   };
