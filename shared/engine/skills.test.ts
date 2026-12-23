@@ -2561,6 +2561,35 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 2).tokens).toBe(2); // yes: 1 spent, then 1 back for the damage
   });
 
+  it('ลิโป้เทพ ทวนกรีดนภา: strikes back at the same player once a round, at others still', () => {
+    let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
+    /** p`from` strikes him, he guards; was the strike back offered (and taken, if so)? */
+    const hit = (from: number, answer = 'yes') => {
+      let offered = false;
+      const g = card('guard');
+      P(s, 1).hand = [g];
+      P(s, 1).tokens = 4;
+      P(s, from).equip.weapon = card('greatBow');
+      s.current = from;
+      P(s, from).strikesUsed = 0;
+      s = drive(
+        strike(s, from, 1),
+        any((st) => ((offered ||= !!st.prompt?.options?.some((o) => o.label.includes('โจมตีกลับ'))), undefined), give('p1', [g.id], 'guard'), choose('p1', answer, 'ทวนกรีดนภา')),
+      );
+      return offered;
+    };
+    expect(hit(0, 'no')).toBe(true);
+    expect(hit(0)).toBe(true); // saying no did not use it up
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - 1);
+    expect(hit(0)).toBe(false);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - 1);
+    expect(hit(3)).toBe(true); // someone else
+    expect(hit(3)).toBe(false);
+    s.current = 0;
+    s = nextTurnOf(s, 1); // his next turn begins a new round
+    expect(hit(0)).toBe(true);
+  });
+
   it('ลิโป้เทพ ทวนกรีดนภา: nothing is offered when the strike got through, or with no rage', () => {
     for (const rage of [0, 3]) {
       let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);

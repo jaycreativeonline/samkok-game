@@ -1740,8 +1740,8 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
   if (task.via === 'strike' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'counterStrike') && usable(p).some((c) => matchFilter(c, 'strike'))) {
     choice(s, 'counter', p.id, { tgt: src.id, key: 'counterStrike' });
   }
-  // ลิโป้เทพ's ทวนกรีดนภา: strike straight back
-  if (task.via === 'strike' && task.need === 'guard' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'skyHalberd') && tok(p) >= 1) choice(s, 'rageCounter', p.id, { tgt: src.id });
+  // ลิโป้เทพ's ทวนกรีดนภา: strike straight back, once a round at each player
+  if (task.via === 'strike' && task.need === 'guard' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'skyHalberd') && tok(p) >= 1 && !used(p.roundUsed, `rageCounter:${src.id}`)) choice(s, 'rageCounter', p.id, { tgt: src.id });
   // เกียงอุย's ทัพเหนือ: a guarded strike while armed earns a token
   if (task.via === 'strike' && src.alive && hasSkill(src, 'northernAdvance') && weaponOf(src) && (src.tokens ?? 0) < 3) {
     src.tokens = (src.tokens ?? 0) + 1;
@@ -3626,6 +3626,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       return;
     case 'rageCounter':
       if (opt !== 'yes') return;
+      me.roundUsed.push(`rageCounter:${d.tgt}`);
       spendTok(s, me, 1, 'ทวนกรีดนภา (สวนกลับ)');
       s.stack.push({ t: 'later', src: me.id, tgt: d.tgt, note: 'ทวนกรีดนภา (สวนกลับ)' });
       return;
