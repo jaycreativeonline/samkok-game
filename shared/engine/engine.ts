@@ -1238,7 +1238,7 @@ function step(s: GameState, task: Task) {
       pop(s);
       const a = s.players.find((x) => x.id === task.src);
       const b = s.players.find((x) => x.id === task.tgt);
-      if (a?.alive && b?.alive) launchStrike(s, a, b, task.cards ?? [], { quota: false, note: task.note, need2: task.need2, el: task.el, pre: task.pre });
+      if (a?.alive && b?.alive) launchStrike(s, a, b, task.cards ?? [], { quota: false, note: task.note, el: task.el, pre: task.pre });
       return;
     }
     case 'need':
@@ -1280,6 +1280,8 @@ type DyingTask = Extract<Task, { t: 'dying' }>;
 const AT_ONCE = new Set([
   // a strike on its way
   'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
+  // a strike just stopped
+  'rageCounter',
   // damage about to land
   'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
   // after damage
@@ -1449,7 +1451,7 @@ function launchStrike(
   src: Player,
   tgt: Player,
   cards: Card[],
-  opts: { quota: boolean; note?: string; base?: number; heartOnly?: boolean; need2?: boolean; el?: Element; pre?: number[][] },
+  opts: { quota: boolean; note?: string; base?: number; heartOnly?: boolean; el?: Element; pre?: number[][] },
 ) {
   if (opts.quota) src.strikesUsed++;
   src.struck = true;
@@ -1504,10 +1506,8 @@ function launchStrike(
   }
   adjustHeat(s, src, tgt);
   const rebelBone = boneActive(s, src);
-  // ลิโป้เทพ with 6 rage: เทพสงครามไร้เทียมทาน
-  const rage6 = hasSkill(src, 'fourArms') && tok(src) >= 6;
-  const hulao = twoGuards(s, src) || !!opts.need2;
-  const twoName = opts.need2 ? 'ศึกด่านหูเหลา' : rebelBone && !hasSkill(src, 'hulao') ? 'กระดูกกบฏ' : rage6 && !hasSkill(src, 'hulao') ? 'เทพสงครามไร้เทียมทาน' : 'ศึกด่านหูเหลา';
+  const hulao = twoGuards(s, src);
+  const twoName = rebelBone && !hasSkill(src, 'hulao') ? 'กระดูกกบฏ' : rageHalberd(src) ? 'ทวนกรีดนภา' : 'ศึกด่านหูเหลา';
   const elName = el === 'fire' ? ' 🔥 ไฟ' : el === 'thunder' ? ' ⚡ ไฟฟ้า' : '';
   fx(s, { kind: 'strike', from: src.id, to: tgt.id, gear: weaponOf(src)?.def, el });
   log(
@@ -1568,9 +1568,12 @@ function boneActive(s: GameState, src: Player) {
   return hasSkill(src, 'rebelBone') && s.players.every((x) => !x.alive || x.id === src.id || x.hp > src.hp);
 }
 
+/** ลิโป้เทพ's ทวนกรีดนภา: two guards to stop him while he holds 2 rage or more. */
+const rageHalberd = (p: Player) => hasSkill(p, 'skyHalberd') && tok(p) >= 2;
+
 /** Do this player's strikes take two guards? */
 function twoGuards(s: GameState, src: Player) {
-  return hasSkill(src, 'hulao') || boneActive(s, src) || (hasSkill(src, 'fourArms') && tok(src) >= 6);
+  return hasSkill(src, 'hulao') || boneActive(s, src) || rageHalberd(src);
 }
 
 /** Weapons that act as the strike goes out (pushed after the need, so they happen first). */
@@ -1737,6 +1740,8 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
   if (task.via === 'strike' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'counterStrike') && usable(p).some((c) => matchFilter(c, 'strike'))) {
     choice(s, 'counter', p.id, { tgt: src.id, key: 'counterStrike' });
   }
+  // ลิโป้เทพ's ทวนกรีดนภา: strike straight back
+  if (task.via === 'strike' && task.need === 'guard' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'skyHalberd') && tok(p) >= 1) choice(s, 'rageCounter', p.id, { tgt: src.id });
   // เกียงอุย's ทัพเหนือ: a guarded strike while armed earns a token
   if (task.via === 'strike' && src.alive && hasSkill(src, 'northernAdvance') && weaponOf(src) && (src.tokens ?? 0) < 3) {
     src.tokens = (src.tokens ?? 0) + 1;
@@ -1930,7 +1935,7 @@ function afterDamageStage(s: GameState, task: Extract<Task, { t: 'afterDamage' }
       if (hasSkill(tgt, 'fallenStar') && task.via !== 'loss' && task.n > 1) gainStars(s, tgt, 1, 'ดาวตกเติมโคม');
       if (hasSkill(tgt, 'jadeThrone')) gainTok(s, tgt, 1, 'บัลลังก์มังกรหยก');
       if (inKun(tgt)) gainTok(s, tgt, 1, 'ร่างคุน (ได้รับความเสียหาย)');
-      if (hasSkill(tgt, 'demonBlood') && task.via !== 'loss') gainTok(s, tgt, 1, 'เลือดอสูร (ได้รับดาเมจ)');
+      if (hasSkill(tgt, 'warriorPride') && task.via !== 'loss') gainTok(s, tgt, 1, 'ศักดิ์ศรีอันดับหนึ่ง (ได้รับดาเมจ)');
       // บู๊ขิวเขียม's ทัพลับ grows whenever the ruler is hurt
       if (tgt.role === 'ruler') {
         for (const g of holders(s, 'secretArmy')) {
@@ -1950,7 +1955,7 @@ function afterDamageStage(s: GameState, task: Extract<Task, { t: 'afterDamage' }
       }
       if (src && fromOther && src.alive && task.via !== 'loss') {
         if (hasSkill(src, 'gatherQi')) gainTok(s, src, 1, 'สั่งสมปราณ (ทำดาเมจ)');
-        if (hasSkill(src, 'demonBlood')) gainTok(s, src, 1, 'เลือดอสูร (ทำดาเมจ)');
+        if (hasSkill(src, 'warriorPride')) gainTok(s, src, 1, 'ศักดิ์ศรีอันดับหนึ่ง (ทำดาเมจ)');
       }
       if (src && fromOther && src.alive && hasSkill(src, 'meiwu') && task.via !== 'loss' && src.gold < MAX_GOLD) {
         src.gold++;
@@ -2147,7 +2152,9 @@ function stepDuel(s: GameState, task: Extract<Task, { t: 'duel' }>) {
   if (!a.alive || !b.alive) return pop(s);
   // Always asked (passing loses): skipping would reveal an empty hand of strikes.
   const p = getPlayer(s, task.turnOf);
-  s.prompt = { player: p.id, kind: 'strike', reason: `ท้าประลอง: ทิ้งการ์ดโจมตี ไม่งั้นเสียพลังชีวิต 1 หน่วย` };
+  s.prompt = { player: p.id, kind: 'strike', reason: task.rage ? `ทวนกรีดนภา: ${p.id === a.id ? `สู้กับ ${who(b)}` : `${who(a)} ท้าสู้`} — ออกการ์ดโจมตี ไม่งั้นรับความเสียหาย 1 หน่วย` : `ท้าประลอง: ทิ้งการ์ดโจมตี ไม่งั้นเสียพลังชีวิต 1 หน่วย` };
+  // ลิโป้เทพ may pay with rage instead
+  if (task.rage && p.id === a.id && tok(p) >= 1) s.prompt.pay = { label: `💢 ใช้โทสะ 1 อัน (มี ${tok(p)})` };
 }
 
 // ---------------------------------------------------------------- judgments
@@ -2831,10 +2838,20 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return { ...base, kind: 'cards', zone: 'equipped', filter: 'any', count: 1, reason: 'เผาค่ายเจ็ดร้อยลี้: เลือกอุปกรณ์ 1 ชิ้นที่จะทิ้ง' };
     }
     case 'forceDiscard': {
-      const pool = d.zone === 'usable' ? usable(p) : p.hand;
+      const pool = d.zone === 'usable' ? usable(p) : d.zone === 'equipAll' ? [...usable(p), ...equipCards(p)] : p.hand;
       if (pool.length === 0) return null;
       const n = Math.min(d.count, pool.length);
-      return { ...base, kind: 'cards', zone: d.zone === 'usable' ? 'usable' : 'hand', filter: 'any', count: n, reason: `${d.why}: เลือกทิ้งการ์ด ${n} ใบ` };
+      return { ...base, kind: 'cards', zone: d.zone ?? 'hand', filter: 'any', count: n, reason: `${d.why}: เลือกทิ้งการ์ด ${n} ใบ${d.zone === 'equipAll' ? ' (ในมือหรืออุปกรณ์)' : ''}` };
+    }
+    case 'impatientPay': {
+      const opts = [{ id: 'hp', label: 'เสียพลังชีวิต 1 หน่วย' }];
+      if (tok(p) >= 1) opts.unshift({ id: 'rage', label: `💢 เสียโทสะ 1 อัน (มี ${tok(p)})` });
+      return { ...base, kind: 'choose', reason: 'ใจร้อนรอไม่เป็น: ใช้การ์ดกลยุทธ์หน่วงเวลา ต้องจ่ายเพิ่ม', options: opts };
+    }
+    case 'rageCounter': {
+      const t = getPlayer(s, d.tgt);
+      if (!t.alive || !p.alive || tok(p) < 1) return null;
+      return { ...base, kind: 'choose', reason: `ทวนกรีดนภา: คุณตั้งรับได้ ใช้โทสะ 1 อัน (มี ${tok(p)}) โจมตี ${who(t)} กลับทันทีไหม?`, options: [{ id: 'yes', label: '💢 โจมตีกลับ' }, { id: 'no', label: 'ไม่ใช้' }] };
     }
     case 'recommend': {
       const opts = alivePlayers(s).map((x) => ({ id: x.id, label: x.id === p.id ? `ตัวเอง (${who(x)})` : `${who(x)} (${gname(x)})` }));
@@ -3370,17 +3387,6 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (p.hp > 0 || tok(p) < 6) return null;
       return { ...base, kind: 'choose', reason: 'ทรราชไม่มีวันตาย: ทิ้งตรา 6 อัน กลับมามีพลังชีวิต 1 หน่วย ทำดาเมจคนที่ทำให้คุณใกล้ตาย 1 หน่วย แล้วจั่ว 2 ใบ?', options: yesNo('ทิ้งตรา 6 อัน') };
     }
-    case 'impatientPay': {
-      const opts = [];
-      if (tok(p) >= 2) opts.push({ id: 'rage', label: '💢 เสียโทสะ 2 อัน' });
-      opts.push({ id: 'hp', label: '❤️ เสียพลังชีวิต 1 หน่วย' });
-      return { ...base, kind: 'choose', reason: `ใจร้อนรอไม่เป็น: ใช้${CARD_DEFS[d.kind]?.name ?? 'กลยุทธ์หน่วงเวลา'} ต้องจ่ายเพิ่ม`, options: opts };
-    }
-    case 'hulaoB': {
-      const table = tableFor(s);
-      const opts = targetsFor(table, p.id, 'strike').filter((id) => id !== d.t1).map((id) => getPlayer(s, id)).map((x) => ({ id: x.id, label: `${who(x)} (${gname(x)})` }));
-      return { ...base, kind: 'choose', reason: 'ศึกด่านหูเหลา: เลือกเป้าหมายคนที่สอง (ไม่บังคับ)', options: [...opts, { id: 'no', label: 'คนเดียวพอ' }] };
-    }
     case 'floodPay': {
       const by = getPlayer(s, d.by);
       if (usable(p).length < 2) return { ...base, kind: 'choose', reason: `ทุ่มน้ำท่วมเจ็ดทัพของ ${who(by)}: การ์ดไม่พอ 2 ใบ ต้องเสียพลังชีวิต 1 หน่วย`, options: [{ id: 'hp', label: 'เสียพลังชีวิต 1 หน่วย' }] };
@@ -3608,6 +3614,18 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       for (const c of cards) discardFrom(s, me, c.id);
       log(s, `${who(me)} ทิ้ง ${cards.map(cardLabel).join(', ')} (${d.why})`);
       if (d.by) afterLoss(s, me, getPlayer(s, d.by), { hand: true, cards });
+      return;
+    case 'impatientPay':
+      if (opt === 'rage' && tok(me) >= 1) spendTok(s, me, 1, 'ใจร้อนรอไม่เป็น');
+      else {
+        log(s, `💢 ${who(me)} ใจร้อนรอไม่เป็น: เสียพลังชีวิต 1 หน่วย`);
+        s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
+      }
+      return;
+    case 'rageCounter':
+      if (opt !== 'yes') return;
+      spendTok(s, me, 1, 'ทวนกรีดนภา (สวนกลับ)');
+      s.stack.push({ t: 'later', src: me.id, tgt: d.tgt, note: 'ทวนกรีดนภา (สวนกลับ)' });
       return;
     case 'recommend': {
       const t = getPlayer(s, opt!);
@@ -4366,25 +4384,6 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (by?.alive && by.id !== me.id) s.stack.push({ t: 'damage', src: me.id, tgt: by.id, n: 1, via: 'skill' });
       return;
     }
-    case 'impatientPay':
-      if (opt === 'rage' && tok(me) >= 2) spendTok(s, me, 2, 'ใจร้อนรอไม่เป็น');
-      else {
-        log(s, `💢 ${who(me)} ใจร้อนรอไม่เป็น: เสียพลังชีวิต 1 หน่วย`);
-        s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
-      }
-      return;
-    case 'hulaoB': {
-      const t1 = getPlayer(s, d.t1);
-      const t2 = opt && opt !== 'no' ? getPlayer(s, opt) : undefined;
-      const card = s.discard.find((c) => c.id === d.card);
-      me.strikesUsed++;
-      log(s, `💢 ${who(me)} ศึกด่านหูเหลา: โจมตี ${[t1, t2].filter(Boolean).map((x) => who(x!)).join(' และ ')} (ต้องตั้งรับ 2 ใบ)`);
-      fx(s, { kind: 'tactic', from: me.id, to: t1.id, label: '💢 ศึกด่านหูเหลา' });
-      if (t2) s.stack.push({ t: 'later', src: me.id, tgt: t2.id, note: 'ศึกด่านหูเหลา', need2: true, cards: card ? [card] : undefined });
-      s.stack.push({ t: 'later', src: me.id, tgt: t1.id, note: 'ศึกด่านหูเหลา', need2: true, cards: card ? [card] : undefined });
-      if (t2) s.stack.push({ t: 'aoeAsk', kind: 'strikes', src: me.id, targets: [t1.id, t2.id], answers: {}, note: 'ศึกด่านหูเหลา', two: true });
-      return;
-    }
     case 'floodPay':
       if (cards.length === 2) {
         for (const c of cards) discardFrom(s, me, c.id);
@@ -4490,7 +4489,7 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
   const me = !s.prompt && playController(s) === actorId ? s.players[s.current] : getPlayer(s, actorId);
 
   if (s.prompt) {
-    if (action.type === 'respond') respond(s, me, action.cardIds);
+    if (action.type === 'respond') respond(s, me, action.cardIds, action.pay);
     else if (action.type === 'choose') chooseOption(s, me, action.id);
     else throw new GameError('ต้องตอบสนองก่อน');
   } else if (s.stack.length > 0) {
@@ -4523,8 +4522,9 @@ function chooseOption(s: GameState, me: Player, id: string) {
   resolveChoice(s, task, me, { id }, []);
 }
 
-function respond(s: GameState, me: Player, cardIds: number[]) {
+function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
   const prompt = s.prompt!;
+  if (pay && (!prompt.pay || cardIds.length)) throw new GameError('ใช้โทเคนแทนการ์ดไม่ได้');
   const task = s.stack[s.stack.length - 1];
 
   if (prompt.kind === 'choose') throw new GameError('ต้องเลือกตัวเลือก');
@@ -4657,6 +4657,9 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       log(s, `${who(me)} ทิ้งการ์ดโจมตีสู้ต่อ`);
       task.turnOf = task.turnOf === task.src ? task.tgt : task.src;
       redBlack(s, me, card);
+    } else if (pay) {
+      spendTok(s, me, 1, 'ทวนกรีดนภา (แทนการ์ดโจมตี)');
+      task.turnOf = task.turnOf === task.src ? task.tgt : task.src;
     } else {
       pop(s);
       const other = me.id === task.src ? task.tgt : task.src;
@@ -4664,7 +4667,7 @@ function respond(s: GameState, me: Player, cardIds: number[]) {
       // เตียวเสี้ยนเทพ's ยุแยงสองพยัคฆ์: the winner pays her a card
       const bait = task.bait ? s.players.find((x) => x.id === task.bait) : undefined;
       if (bait?.alive) choice(s, 'baitGive', other, { to: bait.id });
-      s.stack.push({ t: 'damage', src: bait ? null : other, tgt: me.id, n: 1, via: bait ? 'loss' : 'tactic', duel: !bait, cards: task.card ? [task.card] : undefined });
+      s.stack.push({ t: 'damage', src: bait ? null : other, tgt: me.id, n: 1, via: bait ? 'loss' : task.rage ? 'skill' : 'tactic', duel: !bait && !task.rage, cards: task.card ? [task.card] : undefined });
     }
     return;
   }
@@ -4706,7 +4709,7 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
   if (isTacticKind(def.kind)) {
     useTactic(s, me, def.kind, target, card);
     // ลิโป้เทพ's ใจร้อนรอไม่เป็น (asked first, before anyone answers the tactic)
-    if (isDelayedKind(def.kind) && hasSkill(me, 'impatient')) choice(s, 'impatientPay', me.id, { kind: def.kind });
+    if (isDelayedKind(def.kind) && hasSkill(me, 'impatient')) choice(s, 'impatientPay', me.id);
     return;
   }
 
@@ -4825,11 +4828,21 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       for (const x of [...burnt].reverse()) s.stack.push({ t: 'damage', src: me.id, tgt: x.id, n: 1, via: 'skill', el: 'fire' });
       return;
     }
-    case 'hulaoGod': {
-      spendTok(s, me, 4, 'ศึกด่านหูเหลา');
-      for (const c of cards) discardFrom(s, me, c.id);
-      s.stack.push({ t: 'strikeEnd', who: me.id });
-      choice(s, 'hulaoB', me.id, { t1: target!.id, card: cards[0].id });
+    case 'skyHalberd':
+      me.turnUsed.push('skyHalberd');
+      spendTok(s, me, 2, 'ทวนกรีดนภา');
+      log(s, `⚔ ${who(me)} ทวนกรีดนภา: ท้าสู้กับ ${who(target!)} (${who(target!)} ต้องออกการ์ดโจมตีก่อน)`);
+      fx(s, { kind: 'tactic', from: me.id, to: target!.id, tactic: 'duel', label: '💢 ทวนกรีดนภา' });
+      adjustHeat(s, me, target!);
+      s.stack.push({ t: 'duel', src: me.id, tgt: target!.id, turnOf: target!.id, rage: true });
+      return;
+    case 'godWrath': {
+      spendTok(s, me, tok(me), 'เทพพิโรธ');
+      fx(s, { kind: 'tactic', from: me.id, to: me.id, label: '💢 เทพพิโรธ' });
+      const others = fromCurrent(s).filter((x) => x.alive && x.id !== me.id).reverse();
+      // the damage lands on everyone first, then whoever is left throws two cards, all choosing at once
+      for (const x of others) choice(s, 'forceDiscard', x.id, { count: 2, why: 'เทพพิโรธ', zone: 'equipAll', by: me.id });
+      for (const x of others) s.stack.push({ t: 'damage', src: me.id, tgt: x.id, n: 1, via: 'skill' });
       return;
     }
     case 'twoTigers':

@@ -217,9 +217,9 @@ export type Task =
   /** noSave: เบ้งเฮ็ก without tokens can't be saved at all. */
   | { t: 'dying'; who: string; src: string | null; stage: number; noSave?: boolean; waiting?: string[]; ask?: number }
   /** A strike made once the current task underneath resolves (เตียวคับ's counter after parrying). */
-  | { t: 'later'; src: string; tgt: string; note: string; cards?: Card[]; need2?: boolean; el?: Element; pre?: number[][] }
+  | { t: 'later'; src: string; tgt: string; note: string; cards?: Card[]; el?: Element; pre?: number[][] }
   /** paid: strikes already thrown in this go (ฮัวหยง has to throw 2 each time). */
-  | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number; bait?: string; card?: number }
+  | { t: 'duel'; src: string; tgt: string; turnOf: string; paid?: number; bait?: string; card?: number; /** ลิโป้เทพ's own challenge: src may pay with rage */ rage?: boolean }
   | { t: 'effect'; eff: EffectInfo; card?: Card; cancelled?: boolean; pre?: number[][] }
   /** Several players hit at once (volley, barbarian, strikes on many): all are asked for their guard / strike at the
    *  same time; the answers are used in turn order. two: the strikes take two guards each. */
@@ -269,6 +269,8 @@ export interface Prompt {
   tap?: 'draw' | 'judge';
   /** guard: may instead answer with this many cards of any kind (Zhang Fei). */
   alt?: { count: number; label: string };
+  /** strike: may instead pay with a token (ลิโป้เทพ), by answering with pay and no card. */
+  pay?: { label: string };
   /** guard: any red card (ไต้เกี้ยว's สะพานต้นหลิว) or any ♣ card (เจินจี's ระบำริมน้ำ) will do as well. */
   guardAlso?: 'red' | 'club';
   /** guard: only a ♥ guard will do (เสียวเกี้ยว's ซ่อนกระบี่). */
@@ -348,7 +350,7 @@ export type Action =
   /** Take one of the face-down role cards during the 'role' phase. */
   | { type: 'drawRole'; index: number }
   /** Answer the current prompt with cards. Empty list = pass (where allowed). */
-  | { type: 'respond'; cardIds: number[]; ask?: number }
+  | { type: 'respond'; cardIds: number[]; pay?: boolean; ask?: number }
   /** Answer a 'choose' prompt. */
   | { type: 'choose'; id: string; ask?: number }
   /** Use an active skill in your play phase. */

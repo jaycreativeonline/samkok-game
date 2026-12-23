@@ -280,6 +280,7 @@ function answerPrompt(s: GameState, me: Player): Action {
     }
     return pass;
   }
+  if (!matching.length && prompt.pay) return { ...pass, pay: true };
   return matching.length ? { type: 'respond', cardIds: [matching[0].id] } : pass;
 }
 
@@ -490,10 +491,8 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
     }
     case 'impatientPay':
       return has('rage') ? 'rage' : 'hp';
-    case 'hulaoB': {
-      const t = players.filter((p) => isEnemy(s, me, p))[0];
-      return t ? t.id : 'no';
-    }
+    case 'rageCounter':
+      return isFriend(s, me, getPlayer(s, d.tgt)) ? 'no' : 'yes';
     case 'twoTigersB': {
       const t = players.filter((p) => isEnemy(s, me, p))[0] ?? players[0];
       return t.id;
@@ -835,6 +834,7 @@ function playTurn(s: GameState, me: Player): Action {
     const palsAlive = s.players.filter((p) => p.alive && p.id !== me.id && isFriend(s, me, p));
     const massOk = foesAlive.length > palsAlive.length;
     if (skill('sevenArmies') && massOk) return { type: 'skill', key: 'sevenArmies', cardIds: [] };
+    if (skill('godWrath') && massOk) return { type: 'skill', key: 'godWrath', cardIds: [] };
     if (skill('southStorm') && massOk) return { type: 'skill', key: 'southStorm', cardIds: [] };
     if (skill('kunpengRise') && usable(me).some((c) => kindOf(c) === 'strike') && (me.tokens ?? 0) >= 4) return { type: 'skill', key: 'kunpengRise', cardIds: [] };
     for (const key of ['gaopingCoup', 'nineTails']) {
@@ -856,11 +856,11 @@ function playTurn(s: GameState, me: Player): Action {
       const foes = males.filter((p) => isEnemy(s, me, p));
       if (foes.length && males.length >= 2) return { type: 'skill', key: 'twoTigers', cardIds: [], target: foes[0].id };
     }
-    const hulao = skill('hulaoGod');
-    const hs = usable(me).find((c) => kindOf(c) === 'strike');
-    if (hulao && hs) {
-      const t = enemies(skillTargets(table, me.id, hulao))[0];
-      if (t) return { type: 'skill', key: 'hulaoGod', cardIds: [hs.id], target: t.id };
+    // ลิโป้เทพ challenges someone when he can keep it up longer than one exchange
+    const dare = skill('skyHalberd');
+    if (dare && (me.tokens ?? 0) - 2 + usable(me).filter((c) => kindOf(c) === 'strike').length >= 2) {
+      const t = enemies(skillTargets(table, me.id, dare)).sort((a, b) => a.hand.length - b.hand.length)[0];
+      if (t) return { type: 'skill', key: 'skyHalberd', cardIds: [], target: t.id };
     }
     if (skill('jadeSwords') && jadePick(s, me) !== 'no') return { type: 'skill', key: 'jadeSwords', cardIds: [] };
   }

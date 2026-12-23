@@ -2132,18 +2132,6 @@ describe('ขุนพลเทพ', () => {
     expect(me(s, 0).tokens).toBe(1); // a red card played
   });
 
-  it('ลิโป้เทพ: rage from damage, delayed tactics cost extra', () => {
-    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
-    s = strike(s, 0, 1);
-    s = drive(s);
-    expect(me(s, 0).tokens).toBe(1);
-    const l = card('lightning');
-    P(s, 0).hand.push(l);
-    s = applyAction(s, 'p0', { type: 'play', cardId: l.id });
-    s = drive(s);
-    expect(me(s, 0).hp).toBe(5);
-  });
-
   it('เตียวเสี้ยนเทพ: starts with 3 tails, cancels a hit with them', () => {
     let s = table(['zhangliao', 'diaochangod', 'guojia', 'xuchu']);
     expect(me(s, 1).tokens).toBe(3);
@@ -2497,54 +2485,138 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
   });
 
   // --- ลิโป้เทพ (Lü Bu, God)
-  it('ลิโป้เทพ เลือดอสูร: rage for taking damage too', () => {
+  it('ลิโป้เทพ ศักดิ์ศรีอันดับหนึ่ง: starts with 2 rage, one more for dealing damage and for taking it', () => {
     let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
-    s = strike(s, 0, 1);
-    s = drive(s);
-    expect(me(s, 1).tokens).toBe(1);
+    expect(me(s, 1).tokens).toBe(2);
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 1).tokens).toBe(3);
+    s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    s = drive(strike(s, 0, 1));
+    expect(me(s, 0).tokens).toBe(3);
   });
 
-  it('ลิโป้เทพ อสูรสี่กรตื่น: 2 rage −1 distance, 4 an extra strike, 6 needs two guards', () => {
-    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu', 'caocao']);
-    const d0 = distance(seatsOf(s), 'p0', 'p2');
-    P(s, 0).tokens = 2;
-    expect(distance(seatsOf(s), 'p0', 'p2')).toBe(d0 - 1);
-    expect(strikeLimit(me(s, 0))).toBe(1);
-    P(s, 0).tokens = 4;
-    expect(strikeLimit(me(s, 0))).toBe(2);
-    P(s, 0).tokens = 6;
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])('ลิโป้เทพ ทวนกรีดนภา: with %i rage, one guard card leaves %i damage', (rage, lost) => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = rage;
     const g = card('guard');
     P(s, 1).hand = [g];
     s = strike(s, 0, 1);
-    expect(s.prompt?.player).toBe('p1');
-    expect(s.prompt?.reason).toContain('1/2');
-    s = drive(s, any(give('p1', [g.id], 'guard'))); // the first guard; the second is declined
+    s = drive(s, (st) => (st.prompt?.player === 'p1' && st.prompt.kind === 'guard' && me(st, 1).hand.length ? { type: 'respond', cardIds: [g.id] } : undefined));
     expect(me(s, 1).hand).toHaveLength(0);
-    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1); // one guard is not enough
+    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - lost);
   });
 
-  it('ลิโป้เทพ ศึกด่านหูเหลา: 4 rage, one strike hits two players, each needing two guards', () => {
-    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
-    P(s, 0).tokens = 4;
-    const sc = card('strike');
-    P(s, 0).hand = [sc];
-    const g = card('guard');
-    P(s, 1).hand = [g];
-    s = applyAction(s, 'p0', { type: 'skill', key: 'hulaoGod', cardIds: [sc.id], target: 'p1' });
-    s = drive(s, any(choose('p0', 'p3'), give('p1', [g.id])));
-    expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 1);
+  it('ลิโป้เทพ ทวนกรีดนภา: challenges at any distance, the other goes first, rage stands in for a strike, once a turn', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu', 'caocao', 'zhenji']);
+    P(s, 0).tokens = 5;
+    const k = card('strike');
+    P(s, 3).hand = [k];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'skyHalberd', cardIds: [], target: 'p3' });
+    expect(me(s, 0).tokens).toBe(3);
+    expect(s.prompt).toMatchObject({ player: 'p3', kind: 'strike' });
+    expect(s.prompt!.pay).toBeUndefined(); // only he may pay with rage
+    expect(() => applyAction(s, 'p3', { type: 'respond', cardIds: [], pay: true })).toThrow();
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [k.id] });
+    expect(s.prompt).toMatchObject({ player: 'p0', kind: 'strike' });
+    expect(s.prompt!.pay).toBeTruthy();
+    s = applyAction(s, 'p0', { type: 'respond', cardIds: [], pay: true });
+    expect(me(s, 0).tokens).toBe(2);
+    expect(s.prompt).toMatchObject({ player: 'p3', kind: 'strike' });
+    s = drive(applyAction(s, 'p3', { type: 'respond', cardIds: [] }));
     expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+    expect(me(s, 0).tokens).toBe(3); // the damage he dealt
+    expect(me(s, 0).strikesUsed).toBe(0);
+    expect(() => applyAction(s, 'p0', { type: 'skill', key: 'skyHalberd', cardIds: [], target: 'p1' })).toThrow();
   });
 
-  it('ลิโป้เทพ ⚠️ ใจร้อนรอไม่เป็น: a delayed tactic can be paid for with 2 rage', () => {
+  it('ลิโป้เทพ ทวนกรีดนภา: with no rage and no strike left he loses the challenge', () => {
     let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
-    P(s, 0).tokens = 3;
+    const k = card('strike');
+    P(s, 1).hand = [k];
+    s = applyAction(s, 'p0', { type: 'skill', key: 'skyHalberd', cardIds: [], target: 'p1' });
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [k.id] });
+    expect(s.prompt!.pay).toBeUndefined();
+    expect(() => applyAction(s, 'p0', { type: 'respond', cardIds: [], pay: true })).toThrow();
+    s = drive(applyAction(s, 'p0', { type: 'respond', cardIds: [] }));
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - 1);
+    expect(me(s, 0).tokens).toBe(1);
+  });
+
+  it.each([
+    ['yes', 1],
+    ['no', 0],
+  ])('ลิโป้เทพ ทวนกรีดนภา: having guarded, he may strike back for 1 rage (%s)', (answer, lost) => {
+    // p2 reaches p0 with a bow; p0 could not reach back without the skill
+    let s = table(['zhangliao', 'guojia', 'lubugod', 'xuchu', 'caocao']);
+    P(s, 0).equip.weapon = card('greatBow');
+    const g = card('guard');
+    P(s, 2).hand = [g];
+    s = strike(s, 0, 2);
+    s = drive(s, any(give('p2', [g.id], 'guard'), choose('p2', answer, 'ทวนกรีดนภา')));
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - lost);
+    expect(me(s, 2).tokens).toBe(2); // yes: 1 spent, then 1 back for the damage
+  });
+
+  it('ลิโป้เทพ ทวนกรีดนภา: nothing is offered when the strike got through, or with no rage', () => {
+    for (const rage of [0, 3]) {
+      let s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
+      P(s, 1).tokens = rage;
+      const g = card('guard');
+      if (!rage) P(s, 1).hand = [g];
+      let offered = false;
+      s = drive(strike(s, 0, 1), any((st) => ((offered ||= !!st.prompt?.options && !!st.prompt.reason?.includes('ทวนกรีดนภา')), undefined), rage ? () => undefined : give('p1', [g.id], 'guard')));
+      expect(offered).toBe(false);
+    }
+  });
+
+  it('ลิโป้เทพ ⭐ เทพพิโรธ: 1 damage to everyone else, then they all choose two cards to throw at once', () => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 5;
+    expect(() => applyAction(s, 'p0', { type: 'skill', key: 'godWrath', cardIds: [] })).toThrow();
+    P(s, 0).tokens = 6;
+    const mine = card('feast');
+    P(s, 0).hand = [mine];
+    const h1 = [card('guard'), card('strike'), card('elixir')];
+    const h3 = [card('strike')];
+    const bow = card('greatBow');
+    P(s, 1).hand = h1;
+    P(s, 2).hand = [];
+    P(s, 3).hand = h3;
+    P(s, 3).equip.weapon = bow;
+    s = applyAction(s, 'p0', { type: 'skill', key: 'godWrath', cardIds: [] });
+    for (let n = 0; n < 20 && !s.prompt?.reason?.includes('เทพพิโรธ'); n++) s = applyAction(s, s.prompt!.player, { type: 'respond', cardIds: [] });
+    for (const i of [1, 2, 3]) expect(me(s, i).hp).toBe(me(s, i).maxHp - 1);
+    expect(s.prompt!.group!.filter((x) => x !== 'p2').sort()).toEqual(['p1', 'p3']);
+    s = applyAction(s, 'p3', { type: 'respond', cardIds: [h3[0].id, bow.id] }); // worn gear will do
+    s = applyAction(s, 'p1', { type: 'respond', cardIds: [h1[0].id, h1[1].id] });
+    s = drive(s);
+    expect(me(s, 1).hand.map((c) => c.id)).toContain(h1[2].id);
+    expect(me(s, 1).hand.map((c) => c.id)).not.toContain(h1[0].id);
+    expect(me(s, 3).equip.weapon).toBeUndefined();
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp);
+    expect(me(s, 0).hand.map((c) => c.id)).toEqual([mine.id]);
+    expect(me(s, 0).tokens).toBe(3); // one for each player hurt
+  });
+
+  it.each([
+    ['rage', 2, 1, 0],
+    ['hp', 2, 2, 1],
+    ['hp', 0, 0, 1], // no rage: only life is offered
+  ])('ลิโป้เทพ ⚠️ ใจร้อนรอไม่เป็น: a delayed tactic costs 1 rage or 1 life (%s, holding %i)', (pay, rage, left, lost) => {
+    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = rage;
     const l = card('lightning');
     P(s, 0).hand = [l];
     s = applyAction(s, 'p0', { type: 'play', cardId: l.id });
-    s = drive(s, choose('p0', 'rage'));
-    expect(me(s, 0).tokens).toBe(1);
-    expect(me(s, 0).hp).toBe(me(s, 0).maxHp);
+    expect(s.prompt!.options!.map((o) => o.id)).toEqual(rage ? ['rage', 'hp'] : ['hp']);
+    s = drive(s, choose('p0', pay));
+    expect(me(s, 0).tokens).toBe(left); // losing life this way earns no rage
+    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - lost);
+    expect(me(s, 0).delayed).toHaveLength(1);
   });
 
   // --- เตียวเสี้ยนเทพ (Diaochan, God)
@@ -2866,17 +2938,16 @@ describe('ถามผู้เล่นพร้อมกัน', () => {
   });
 
   it('a strike that takes two guards asks each target for the second card straight away', () => {
-    let s = table(['lubugod', 'xuchu', 'guojia', 'zhenji']);
-    P(s, 0).tokens = 4;
-    P(s, 0).equip.weapon = card('greatBow');
-    const k = card('strike');
-    P(s, 0).hand = [k];
+    let s = table(['liubeigod', 'xuchu', 'guojia', 'zhenji']);
+    P(s, 0).tokens = 6;
+    P(s, 0).borrowed = { general: 'lubu', key: 'hulao' }; // nobody has both by himself
     const gs = [card('guard'), card('guard'), card('guard')];
     me(s, 1).hand = gs.slice(0, 2);
     me(s, 2).hand = gs.slice(2);
-    s = applyAction(s, 'p0', { type: 'skill', key: 'hulaoGod', cardIds: [k.id], target: 'p1' });
-    s = applyAction(s, 'p0', { type: 'choose', id: 'p2' });
-    expect(s.prompt).toMatchObject({ kind: 'guard', group: ['p1', 'p2'] });
+    s = applyAction(s, 'p0', { type: 'skill', key: 'jadeSwords', cardIds: [] });
+    s = applyAction(s, 'p0', { type: 'choose', id: 'jade6' });
+    expect(s.prompt).toMatchObject({ kind: 'guard', group: ['p1', 'p2', 'p3'] });
+    s = pass(s, 'p3');
     s = applyAction(s, 'p1', { type: 'respond', cardIds: [gs[0].id] });
     expect(s.prompt!.group).toEqual(['p1', 'p2']);
     expect(playerView(s, 'p1').prompt!.reason).toContain('ใบที่ 2/2');

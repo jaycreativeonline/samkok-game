@@ -45,8 +45,6 @@ export interface TablePlayer {
 /** ซุนกวนเทพ in his 🦅 peng form (otherwise 🐋 kun). */
 export const inPeng = (p: { general: string; godForm?: string }) => hasSkill(p, 'kunPeng') && p.godForm === 'peng';
 export const inKun = (p: { general: string; godForm?: string }) => hasSkill(p, 'kunPeng') && p.godForm !== 'peng';
-/** ลิโป้เทพ's อสุรโทสะ. */
-const rage = (p: { general: string; tokens?: number }) => (hasSkill(p, 'fourArms') ? (p.tokens ?? 0) : 0);
 
 export type Seated = TablePlayer & { cardCount: number; handCount: number };
 
@@ -67,7 +65,6 @@ export function distance(players: TablePlayer[], fromId: string, toId: string): 
   if (hasSkill(to, 'retreat') && to.hp <= 2) d += 1;
   if (inKun(to)) d += 1; // ซุนกวนเทพ's 🐋 kun
   if (inPeng(from)) d -= 1; // 🦅 peng
-  if (rage(from) >= 2) d -= 1; // ลิโป้เทพ: กิเลนเพลิงเซ็กเธาว์
   // "Attack range +1" is the same as everyone being one step closer.
   if (from.equip.horseMinus) d -= CARD_DEFS[from.equip.horseMinus.def].reach ?? 1;
   else if (from.equip.horsePlus && hasSkill(from, 'whiteHorse')) d -= 1;
@@ -106,7 +103,6 @@ export function strikeLimit(p: TablePlayer): number {
   if (hasSkill(p, 'whiteHorse') && hasHorse(p)) n++; // กองซุนจ้าน
   if (hasSkill(p, 'swordPair') && p.equip.weapon && p.equip.weapon2) n++; // เตียวคับ
   if (inPeng(p)) n++; // ซุนกวนเทพ's 🦅 peng
-  if (rage(p) >= 4) n++; // ลิโป้เทพ: สี่กรอสูร
   return n;
 }
 
@@ -298,7 +294,8 @@ const SPECS: SkillSpec[] = [
   { key: 'southStorm', cost: 6, label: 'พายุใหญ่ทะเลใต้ (พายุ 6)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'chainShips', cost: 1, label: 'ร้อยโซ่เรือรบ (ขนหงส์ 1: ติดโซ่เพลิง)', count: 0, filter: 'any', zone: 'usable', target: 'unchained' },
   { key: 'redCliffBurn', cost: 3, label: 'เผาทัพผาแดง (ขนหงส์ 3)', count: 0, filter: 'any', zone: 'usable', target: null },
-  { key: 'hulaoGod', cost: 4, label: 'ศึกด่านหูเหลา (โทสะ 4 + การ์ดโจมตี: โจมตี 2 คน)', count: 1, filter: 'strike', zone: 'usable', target: 'strike' },
+  { key: 'skyHalberd', cost: 2, label: 'ทวนกรีดนภา (โทสะ 2: ท้าสู้ 1 คน)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
+  { key: 'godWrath', cost: 6, label: 'เทพพิโรธ (โทสะ 6: ทุกคนรับดาเมจ 1 ทิ้ง 2 ใบ)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'twoTigers', cost: 4, label: 'ยุแยงสองพยัคฆ์ (หาง 4: เลือกขุนพลชายคนแรก)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
   { key: 'nineTails', cost: 9, label: 'เก้าหางคืนร่าง (หาง 9)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
   { key: 'spadeHeal', label: 'ราชันไม่สิ้นชีพ (♠ 2 ใบ = ฟื้นพลังชีวิต 1 หน่วย)', count: 2, filter: 'spade', zone: 'usable', target: null },
@@ -334,8 +331,8 @@ export function activeSkills(me: TablePlayer, players: TablePlayer[] = []): Skil
         return !me.gameUsed.includes('gaopingCoup');
       case 'kunpengRise':
         return inKun(me);
-      case 'hulaoGod':
-        return me.strikesUsed < strikeLimit(me);
+      case 'skyHalberd':
+        return !me.turnUsed.includes('skyHalberd');
       case 'drill':
         return !me.turnUsed.includes('drill') && me.strikesUsed < strikeLimit(me);
       case 'hefei':

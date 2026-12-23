@@ -631,6 +631,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       send({ type: 'pick', general: el.dataset.general! });
       return;
     }
+    if (act === 'pay') send({ type: 'respond', cardIds: [], pay: true, ask: view?.prompt?.ask });
     if (act === 'pass') send({ type: 'respond', cardIds: [], ask: view?.prompt?.ask });
     if (act === 'end') send({ type: 'endPlay' });
     if (act === 'cancel') {
@@ -1154,7 +1155,8 @@ function statusHtml(
       <div class="ask-actions">
         ${fits.map((c) => `<button class="btn" data-act="card" data-id="${c.id}">ใช้ ${cardMini(c)}</button>`).join('')}
         ${myPrompt.alt ? `<button class="btn ghost" data-act="alt">${esc(myPrompt.alt.label)}</button>` : ''}
-        <button class="btn ghost" data-act="pass">${fits.length ? 'ไม่ใช้ (ข้าม)' : 'ข้าม'}</button>
+        ${myPrompt.pay ? `<button class="btn" data-act="pay">${esc(myPrompt.pay.label)}</button>` : ''}
+        <button class="btn ghost" data-act="pass">${fits.length || myPrompt.pay ? 'ไม่ใช้ (ข้าม)' : 'ข้าม'}</button>
       </div>
       ${fits.length ? '' : `<div class="ask-note">คุณไม่มีการ์ด${esc(name)} (คนอื่นไม่เห็นข้อความนี้)</div>`}
     </div>`;
@@ -1492,12 +1494,12 @@ function canAnswer(v: PlayerView): boolean {
   const p = v.prompt;
   const me = v.players.find((x) => x.id === v.you);
   if (!p || !me) return false;
-  if (p.alt) return true;
+  if (p.alt || p.pay) return true;
   return [...v.hand, ...v.plans].some((c) => !p.taken?.includes(c.id) && answersPrompt(me, p.kind, c, p.about, p.guardAlso, p.heartOnly));
 }
 /** Clicks on answer buttons this soon after a new question are ignored (they were aimed at the old one). */
 const GUARD_MS = 600;
-const ANSWER_ACTS = new Set(['pass', 'confirm', 'choose', 'respond', 'card', 'alt']);
+const ANSWER_ACTS = new Set(['pass', 'confirm', 'choose', 'respond', 'card', 'alt', 'pay']);
 /** When the current timed question runs out (shared with the status renderer). */
 let askDeadline: number | null = null;
 
