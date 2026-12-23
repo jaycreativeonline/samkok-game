@@ -533,8 +533,6 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
       const c = cheapest(me, pool)[0];
       return isEnemy(s, me, t) && c && cardValue(me, c) < 8 ? take([c]) : pass;
     }
-    case 'floodPay':
-      return me.hp <= 2 || usable(me).length >= 4 ? take(cheapest(me, pool)) : pass;
     case 'longPlan': {
       // keep a defensive card in reserve where it can't be stolen
       const best = dearest(me, pool)[0];

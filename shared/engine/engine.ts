@@ -1293,7 +1293,7 @@ const AT_ONCE = new Set([
   'flee', 'peachOath', 'teacherGive', 'yieldOrDie', 'jadeSave', 'guardLord',
 ]);
 /** Things several players each have to do: all choose at once, and the choices are carried out in order when everyone has. */
-const GATHERED = new Set(['floodPay', 'burnPick', 'lecturePick', 'forceDiscard', 'gatherTalent', 'heroesPick']);
+const GATHERED = new Set(['burnPick', 'lecturePick', 'forceDiscard', 'gatherTalent', 'heroesPick']);
 
 function newAsk(s: GameState) {
   s.askN = (s.askN ?? 0) + 1;
@@ -1648,8 +1648,8 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
     if (hasSkill(p, 'beautyRuin') && !used(p.roundUsed, 'beautyRuin') && usable(p).length && alivePlayers(s).some((x) => x.id !== p.id && x.id !== src.id && inRange(table, src, x.id))) {
       choice(s, 'beautyRuin', p.id, { src: src.id });
     }
-    // กวนอูเทพ: 4 qi stand in for a guard
-    if (hasSkill(p, 'qiGlaive') && tok(p) >= 4 && !task.heartOnly) choice(s, 'qiGuard', p.id, { src: src.id });
+    // กวนอูเทพ: 2 qi stand in for a guard
+    if (hasSkill(p, 'qiGlaive') && tok(p) >= 2 && !task.heartOnly) choice(s, 'qiGuard', p.id, { src: src.id });
     // เตียวคับ's ดาบคู่ครบมือ: drop a sword to parry, then strike back
     if (hasSkill(p, 'swordPair') && p.equip.weapon && p.equip.weapon2 && src.id !== p.id) choice(s, 'parry', p.id, { src: src.id });
     // โจหยิน's ช่วยงูกิม: guard for someone next to him
@@ -3299,8 +3299,8 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return { ...base, kind: 'choose', reason: `ง้าวมังกรเขียวผ่าฟ้า: ใช้ปราณ 3 อัน ให้การโจมตีนี้ตั้งรับไม่ได้? (มี ${tok(p)} อัน)`, options: yesNo('ใช้ปราณ 3 อัน') };
     }
     case 'qiGuard': {
-      if (!liveNeed(s, p.id) || tok(p) < 4) return null;
-      return { ...base, kind: 'choose', reason: `ง้าวมังกรเขียวผ่าฟ้า: ใช้ปราณ 4 อัน แทนการ์ดตั้งรับ? (มี ${tok(p)} อัน)`, options: yesNo('ใช้ปราณ 4 อัน') };
+      if (!liveNeed(s, p.id) || tok(p) < 2) return null;
+      return { ...base, kind: 'choose', reason: `ง้าวมังกรเขียวผ่าฟ้า: ใช้ปราณ 2 อัน แทนการ์ดตั้งรับ? (มี ${tok(p)} อัน)`, options: yesNo('ใช้ปราณ 2 อัน') };
     }
     case 'betrayWorld': {
       const dmg = liveDamage(s, p.id);
@@ -3391,11 +3391,6 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
     case 'tyrantUndying': {
       if (p.hp > 0 || tok(p) < 6) return null;
       return { ...base, kind: 'choose', reason: 'ทรราชไม่มีวันตาย: ทิ้งตรา 6 อัน กลับมามีพลังชีวิต 1 หน่วย ทำดาเมจคนที่ทำให้คุณใกล้ตาย 1 หน่วย แล้วจั่ว 2 ใบ?', options: yesNo('ทิ้งตรา 6 อัน') };
-    }
-    case 'floodPay': {
-      const by = getPlayer(s, d.by);
-      if (usable(p).length < 2) return { ...base, kind: 'choose', reason: `ทุ่มน้ำท่วมเจ็ดทัพของ ${who(by)}: การ์ดไม่พอ 2 ใบ ต้องเสียพลังชีวิต 1 หน่วย`, options: [{ id: 'hp', label: 'เสียพลังชีวิต 1 หน่วย' }] };
-      return { ...base, kind: 'cards', zone: 'usable', filter: 'any', count: 2, optional: true, reason: `ทุ่มน้ำท่วมเจ็ดทัพของ ${who(by)}: ทิ้งการ์ด 2 ใบ ไม่งั้นเสียพลังชีวิต 1 หน่วย` };
     }
     case 'twoTigersB': {
       const a = getPlayer(s, d.a);
@@ -4251,7 +4246,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'qiGuard': {
       const need = liveNeed(s, me.id);
       if (opt !== 'yes' || !need) return;
-      spendTok(s, me, 4, 'ง้าวมังกรเขียวผ่าฟ้า (แทนการ์ดตั้งรับ)');
+      spendTok(s, me, 2, 'ง้าวมังกรเขียวผ่าฟ้า (แทนการ์ดตั้งรับ)');
       fx(s, { kind: 'guard', to: me.id, label: '🐉 ปราณมังกรเขียว' });
       need.left = (need.left ?? 1) - 1;
       if (need.left <= 0) need.blocked = true;
@@ -4391,15 +4386,6 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (by?.alive && by.id !== me.id) s.stack.push({ t: 'damage', src: me.id, tgt: by.id, n: 1, via: 'skill' });
       return;
     }
-    case 'floodPay':
-      if (cards.length === 2) {
-        for (const c of cards) discardFrom(s, me, c.id);
-        log(s, `🌊 ${who(me)} ทิ้ง ${cards.map(cardLabel).join(', ')} (ทุ่มน้ำท่วมเจ็ดทัพ)`);
-      } else {
-        log(s, `🌊 ${who(me)} ถูกน้ำท่วม: เสียพลังชีวิต 1 หน่วย`);
-        s.stack.push({ t: 'damage', src: d.by, tgt: me.id, n: 1, via: 'loss' });
-      }
-      return;
     case 'twoTigersB':
       choice(s, 'twoTigersFirst', me.id, { a: d.a, b: opt });
       return;
@@ -4781,8 +4767,11 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'sevenArmies': {
       spendTok(s, me, tok(me), 'ทุ่มน้ำท่วมเจ็ดทัพ');
       fx(s, { kind: 'tactic', from: me.id, to: me.id, label: '🌊 ทุ่มน้ำท่วมเจ็ดทัพ' });
-      const others = fromCurrent(s).filter((x) => x.alive && x.id !== me.id);
-      for (const x of [...others].reverse()) choice(s, 'floodPay', x.id, { by: me.id });
+      log(s, `🌊 ${who(me)} ทุ่มน้ำท่วมเจ็ดทัพ: ผู้เล่นคนอื่นทุกคนเสียพลังชีวิต 1 หน่วย และทิ้งการ์ด 2 ใบ`);
+      const others = fromCurrent(s).filter((x) => x.alive && x.id !== me.id).reverse();
+      // as เทพพิโรธ: everyone loses the life first, then whoever is left throws, all choosing at once
+      for (const x of others) choice(s, 'forceDiscard', x.id, { count: 2, why: 'ทุ่มน้ำท่วมเจ็ดทัพ', zone: 'equipAll', by: me.id });
+      for (const x of others) s.stack.push({ t: 'damage', src: me.id, tgt: x.id, n: 1, via: 'loss' });
       return;
     }
     case 'gaopingCoup': {

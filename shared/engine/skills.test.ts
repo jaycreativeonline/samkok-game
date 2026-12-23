@@ -2259,28 +2259,39 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(2);
   });
 
-  it('กวนอูเทพ ง้าว: 4 qi stand in for a guard', () => {
+  it('กวนอูเทพ ง้าว: 2 qi stand in for a guard', () => {
     let s = table(['zhangliao', 'guanyugod', 'guojia', 'xuchu']);
-    P(s, 1).tokens = 4;
+    P(s, 1).tokens = 2;
     s = strike(s, 0, 1);
+    expect(s.prompt).toMatchObject({ player: 'p1', reason: expect.stringContaining('ใช้ปราณ 2 อัน') });
+    expect(s.prompt!.options![0].label).toContain('2 อัน');
     s = drive(s, choose('p1', 'yes', 'แทนการ์ดตั้งรับ'));
     expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
     expect(me(s, 1).tokens).toBe(0);
   });
 
-  it('กวนอูเทพ ทุ่มน้ำท่วมเจ็ดทัพ: 5 qi, everyone else throws 2 cards or loses 1 life', () => {
+  it('กวนอูเทพ ทุ่มน้ำท่วมเจ็ดทัพ: 5 qi, everyone else loses 1 life and throws 2 cards, worn gear too', () => {
     let s = table(['guanyugod', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 0).tokens = 4;
+    expect(() => applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] })).toThrow();
     P(s, 0).tokens = 5;
-    const two = [card('strike'), card('guard')];
-    P(s, 1).hand = [...two];
-    P(s, 2).hand = [card('strike')];
+    const mine = card('feast');
+    P(s, 0).hand = [mine];
+    const h1 = [card('strike'), card('guard'), card('elixir')];
+    const h2 = [card('strike')];
+    const bow = card('greatBow');
+    P(s, 1).hand = h1;
+    P(s, 2).hand = h2;
+    P(s, 2).equip.weapon = bow;
+    P(s, 3).hand = [];
     s = applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] });
-    s = drive(s, give('p1', two.map((c) => c.id)));
-    expect(me(s, 0).tokens).toBe(0);
-    expect(me(s, 1).hand).toHaveLength(0);
-    expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
-    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1); // only one card
-    expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1); // declined
+    s = drive(s, any(give('p1', [h1[0].id, h1[1].id]), give('p2', [h2[0].id, bow.id])));
+    expect(me(s, 0).tokens).toBe(0); // losing life is not damage he dealt
+    expect(me(s, 0)).toMatchObject({ hp: me(s, 0).maxHp, hand: [mine] });
+    for (const i of [1, 2, 3]) expect(me(s, i).hp).toBe(me(s, i).maxHp - 1);
+    expect(me(s, 1).hand.map((c) => c.id)).toEqual([h1[2].id]);
+    expect(me(s, 2).hand).toHaveLength(0);
+    expect(me(s, 2).equip.weapon).toBeUndefined();
   });
 
   it('กวนอูเทพ ใจเดียวกับพี่ใหญ่: without his consent Liu Bei cannot use the qi', () => {
@@ -3042,21 +3053,17 @@ describe('ถามผู้เล่นพร้อมกัน', () => {
     expect(s.discard.map((c) => c.id)).toEqual(expect.arrayContaining(gs.map((c) => c.id)));
   });
 
-  it('ทุ่มน้ำท่วมเจ็ดทัพ: everyone decides at once; nothing happens until all have', () => {
+  it('ทุ่มน้ำท่วมเจ็ดทัพ: everyone picks what to throw at once; nothing is thrown until all have', () => {
     let s = table(['guanyugod', 'xuchu', 'zhangfei', 'machao']);
     P(s, 0).tokens = 5;
-    const pay = [card('guard'), card('strike')];
-    me(s, 2).hand = [...pay];
+    const hands = [1, 2, 3].map((i) => (me(s, i).hand = [card('guard'), card('strike'), card('elixir')]).map((c) => c.id));
     s = applyAction(s, 'p0', { type: 'skill', key: 'sevenArmies', cardIds: [] });
     expect(s.prompt!.group).toEqual(['p1', 'p2', 'p3']);
-    const only = playerView(s, 'p1').prompt!.options![0].id;
-    s = choose(s, 'p3', only);
-    s = applyAction(s, 'p2', { type: 'respond', cardIds: pay.map((c) => c.id) });
-    expect(me(s, 2).hand).toHaveLength(2);
-    expect(me(s, 3).hp).toBe(me(s, 3).maxHp);
-    s = drive(choose(s, 'p1', only));
-    expect(me(s, 2)).toMatchObject({ hp: me(s, 2).maxHp, hand: [] });
-    expect([1, 3].map((i) => me(s, i).maxHp - me(s, i).hp)).toEqual([1, 1]);
+    for (const i of [1, 2, 3]) expect(me(s, i).hp).toBe(me(s, i).maxHp - 1);
+    for (const i of [3, 2]) s = applyAction(s, `p${i}`, { type: 'respond', cardIds: hands[i - 1].slice(0, 2) });
+    expect(me(s, 2).hand).toHaveLength(3);
+    s = drive(applyAction(s, 'p1', { type: 'respond', cardIds: hands[0].slice(0, 2) }));
+    for (const i of [1, 2, 3]) expect(me(s, i).hand.map((c) => c.id)).toEqual([hands[i - 1][2]]);
   });
 
   it('บรรยายคัมภีร์: all choose at once; two want the same card, the earlier seat gets it and only the other chooses again', () => {
