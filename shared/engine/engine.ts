@@ -1280,8 +1280,6 @@ type DyingTask = Extract<Task, { t: 'dying' }>;
 const AT_ONCE = new Set([
   // a strike on its way
   'beautyRuin', 'qiGuard', 'parry', 'rescueGuard',
-  // a strike just stopped
-  'rageCounter',
   // damage about to land
   'horseShield', 'feignSurrender', 'throneProp', 'rescueLord', 'shoulder', 'jade1', 'betrayWorld', 'nineLives',
   // after damage
@@ -1740,8 +1738,6 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
   if (task.via === 'strike' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'counterStrike') && usable(p).some((c) => matchFilter(c, 'strike'))) {
     choice(s, 'counter', p.id, { tgt: src.id, key: 'counterStrike' });
   }
-  // ลิโป้เทพ's ทวนกรีดนภา: strike straight back
-  if (task.via === 'strike' && task.need === 'guard' && src.alive && p.alive && src.id !== p.id && hasSkill(p, 'skyHalberd') && tok(p) >= 1) choice(s, 'rageCounter', p.id, { tgt: src.id });
   // เกียงอุย's ทัพเหนือ: a guarded strike while armed earns a token
   if (task.via === 'strike' && src.alive && hasSkill(src, 'northernAdvance') && weaponOf(src) && (src.tokens ?? 0) < 3) {
     src.tokens = (src.tokens ?? 0) + 1;
@@ -2474,6 +2470,8 @@ function afterTacticUsed(s: GameState, me: Player, kind: CardKind) {
     me.turnUsed.push('strategist');
     drawLog(s, me, 1, 'เสนาธิการ');
   }
+  // ลิโป้เทพ pays for tactics that work at once (ยับยั้ง too), before anyone answers them
+  if (hasSkill(me, 'noTricks') && !isDelayedKind(kind)) choice(s, 'tricksPay', me.id);
   if (hasSkill(me, 'meiwu') && !isDelayedKind(kind)) {
     if (me.gold > 0) choice(s, 'meiwuPay', me.id);
     else {
@@ -2843,15 +2841,10 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       const n = Math.min(d.count, pool.length);
       return { ...base, kind: 'cards', zone: d.zone ?? 'hand', filter: 'any', count: n, reason: `${d.why}: เลือกทิ้งการ์ด ${n} ใบ${d.zone === 'equipAll' ? ' (ในมือหรืออุปกรณ์)' : ''}` };
     }
-    case 'impatientPay': {
+    case 'tricksPay': {
       const opts = [{ id: 'hp', label: 'เสียพลังชีวิต 1 หน่วย' }];
       if (tok(p) >= 1) opts.unshift({ id: 'rage', label: `💢 เสียโทสะ 1 อัน (มี ${tok(p)})` });
-      return { ...base, kind: 'choose', reason: 'ใจร้อนรอไม่เป็น: ใช้การ์ดกลยุทธ์หน่วงเวลา ต้องจ่ายเพิ่ม', options: opts };
-    }
-    case 'rageCounter': {
-      const t = getPlayer(s, d.tgt);
-      if (!t.alive || !p.alive || tok(p) < 1) return null;
-      return { ...base, kind: 'choose', reason: `ทวนกรีดนภา: คุณตั้งรับได้ ใช้โทสะ 1 อัน (มี ${tok(p)}) โจมตี ${who(t)} กลับทันทีไหม?`, options: [{ id: 'yes', label: '💢 โจมตีกลับ' }, { id: 'no', label: 'ไม่ใช้' }] };
+      return { ...base, kind: 'choose', reason: 'ไม่ถนัดกลอุบาย: ใช้การ์ดกลยุทธ์ ต้องจ่ายเพิ่ม', options: opts };
     }
     case 'recommend': {
       const opts = alivePlayers(s).map((x) => ({ id: x.id, label: x.id === p.id ? `ตัวเอง (${who(x)})` : `${who(x)} (${gname(x)})` }));
@@ -3615,17 +3608,12 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       log(s, `${who(me)} ทิ้ง ${cards.map(cardLabel).join(', ')} (${d.why})`);
       if (d.by) afterLoss(s, me, getPlayer(s, d.by), { hand: true, cards });
       return;
-    case 'impatientPay':
-      if (opt === 'rage' && tok(me) >= 1) spendTok(s, me, 1, 'ใจร้อนรอไม่เป็น');
+    case 'tricksPay':
+      if (opt === 'rage' && tok(me) >= 1) spendTok(s, me, 1, 'ไม่ถนัดกลอุบาย');
       else {
-        log(s, `💢 ${who(me)} ใจร้อนรอไม่เป็น: เสียพลังชีวิต 1 หน่วย`);
+        log(s, `💢 ${who(me)} ไม่ถนัดกลอุบาย: เสียพลังชีวิต 1 หน่วย`);
         s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
       }
-      return;
-    case 'rageCounter':
-      if (opt !== 'yes') return;
-      spendTok(s, me, 1, 'ทวนกรีดนภา (สวนกลับ)');
-      s.stack.push({ t: 'later', src: me.id, tgt: d.tgt, note: 'ทวนกรีดนภา (สวนกลับ)' });
       return;
     case 'recommend': {
       const t = getPlayer(s, opt!);
@@ -4708,8 +4696,6 @@ function play(s: GameState, me: Player, cardId: number, targetId?: string) {
 
   if (isTacticKind(def.kind)) {
     useTactic(s, me, def.kind, target, card);
-    // ลิโป้เทพ's ใจร้อนรอไม่เป็น (asked first, before anyone answers the tactic)
-    if (isDelayedKind(def.kind) && hasSkill(me, 'impatient')) choice(s, 'impatientPay', me.id);
     return;
   }
 

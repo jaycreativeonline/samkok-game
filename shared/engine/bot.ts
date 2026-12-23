@@ -1,6 +1,6 @@
-import { CARD_DEFS, isRed, kindOf, matchFilter } from './cards';
+import { CARD_DEFS, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter } from './cards';
 import { askedState, currentActor, getPlayer, judgeGood, playController, seatsOf, zoneCards } from './engine';
-import { isFemale } from './generals';
+import { hasSkill, isFemale } from './generals';
 import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, inRange, skillTargets, strikeLimit, validTargets } from './rules';
 import type { Action, Card, EffectInfo, GameState, Player } from './types';
 
@@ -235,6 +235,9 @@ function effectValue(s: GameState, me: Player, eff: EffectInfo): number {
   }
 }
 
+const instantTactic = (c: Card) => isTacticKind(kindOf(c)) && !isDelayedKind(kindOf(c));
+const tricksTooDear = (me: Player) => hasSkill(me, 'noTricks') && !me.tokens && me.hp <= 2;
+
 function answerPrompt(s: GameState, me: Player): Action {
   const prompt = s.prompt!;
   const task = s.stack[s.stack.length - 1];
@@ -251,7 +254,7 @@ function answerPrompt(s: GameState, me: Player): Action {
   );
 
   if (prompt.kind === 'nullify') {
-    if (task?.t !== 'window' || !matching.length) return pass;
+    if (task?.t !== 'window' || !matching.length || tricksTooDear(me)) return pass;
     const v = effectValue(s, me, task.eff);
     const want = task.cancelled ? v > 0 : v < 0;
     return want ? { type: 'respond', cardIds: [matching[0].id] } : pass;
@@ -489,10 +492,8 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0];
       return t ? t.id : 'no';
     }
-    case 'impatientPay':
+    case 'tricksPay':
       return has('rage') ? 'rage' : 'hp';
-    case 'rageCounter':
-      return isFriend(s, me, getPlayer(s, d.tgt)) ? 'no' : 'yes';
     case 'twoTigersB': {
       const t = players.filter((p) => isEnemy(s, me, p))[0] ?? players[0];
       return t.id;
@@ -631,7 +632,9 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
 function playTurn(s: GameState, me: Player): Action {
   const table = seatsOf(s);
   const playable = usable(me).filter((c) => !cannotPlayReason(me, c));
-  const byKind = (k: string) => playable.filter((c) => kindOf(c) === k);
+  // ลิโป้เทพ with no rage left and little life keeps his tactics
+  const dear = tricksTooDear(me);
+  const byKind = (k: string) => playable.filter((c) => kindOf(c) === k && !(dear && instantTactic(c)));
   const enemies = (ids: string[]) =>
     ids
       .map((id) => getPlayer(s, id))
