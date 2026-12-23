@@ -31,6 +31,7 @@ import type { GameClient } from './clients';
 import { esc, toast } from './dom';
 import { arriving, createDrawPlayer, setDrawOrigin } from './draw';
 import { cardFace } from './cardface';
+import { skillLines, skillPlain } from './skilltext';
 import { drawChains, watchChains } from './chains';
 import { bindsHtml, deathHtml } from './binds';
 import { createFxPlayer } from './fx';
@@ -863,13 +864,13 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
         .map((s) => {
           const useBtn = (key: string, label: string) =>
-            `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(label)}<b>ใช้</b></button>`;
+            `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(skillPlain(s.text))}">${skillIcon(s.icon)} ${esc(label)}<b>ใช้</b></button>`;
           if (usable.some((u) => u.key === s.key)) return useBtn(s.key, s.name);
           // one skill with several uses (เตียวหยุน's ♥ / ♦): a button for each, named by what is in its brackets
           const ways = usable.filter((u) => u.owner === s.key);
           return ways.length
             ? ways.map((u) => useBtn(u.key, u.label.match(/\((.*)\)/)?.[1] ?? u.label)).join('')
-            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(s.text)}">${skillIcon(s.icon)} ${esc(s.name)}</span>`;
+            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(skillPlain(s.text))}">${skillIcon(s.icon)} ${esc(s.name)}</span>`;
         })
         .join('')}</div>
       <div class="p-hp">${hearts(p)}</div>
@@ -910,7 +911,7 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
       t.push(
         `<button class="tag tag-form" data-act="formSkill" data-general="${esc(p.borrowed.general)}" data-key="${esc(sk.key)}" title="แตะเพื่อดูการ์ด${esc(GENERALS[p.borrowed.general].name)}">🎭 ${esc(sk.name)} <small>ⓘ</small></button>`,
       );
-    else if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${sk.text}`, `🎭 ${sk.name}`);
+    else if (sk) tag(`เวทแปลงกาย: ${sk.name} (จาก${GENERALS[p.borrowed.general].name}) — ${skillPlain(sk.text)}`, `🎭 ${sk.name}`);
   }
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };
@@ -1050,7 +1051,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
     <div class="gc-skills">${g.skills
       .map(
         (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" data-key="${esc(s.key)}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
-          <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${esc(s.text)}</div></div>`,
+          <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${skillLines(s.text)}</div></div>`,
       )
       .join('')}${g.rank === 'leader' ? '<div class="gc-note">⭐ มีผลเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิต</div>' : ''}</div>
   </div>`;
@@ -1528,14 +1529,24 @@ function longDuration(ms: number) {
  * Every general card keeps one size: shrink each skill box's text until it fits.
  * Runs after each render (and for a zoomed card, with a larger starting size).
  */
-export function fitCards(scope: ParentNode, start = 13, min = 5) {
+export function fitCards(scope: ParentNode, start = 13, min = 5, comfy = 7.5, tallest = 50) {
   scope.querySelectorAll<HTMLElement>('.gc-skills').forEach((box) => {
+    const card = box.closest<HTMLElement>('.gcard');
+    const over = () => box.scrollHeight > box.clientHeight + 1;
     let size = start;
+    const shrink = (to: number) => {
+      while (size > to && over()) {
+        size -= 0.5;
+        box.style.fontSize = `${size}px`;
+      }
+    };
+    card?.style.removeProperty('--skh');
     box.style.fontSize = `${size}px`;
-    while (size > min && box.scrollHeight > box.clientHeight + 1) {
-      size -= 0.5;
-      box.style.fontSize = `${size}px`;
-    }
+    // smaller letters first; once they would be hard to read, a taller box; only then smaller still
+    shrink(comfy);
+    for (let h = 36; card && h <= tallest && over(); h += 3) card.style.setProperty('--skh', `${h}%`);
+    shrink(min);
+    box.classList.toggle('more', over());
   });
 }
 
@@ -1608,5 +1619,7 @@ export function zoomCard(card: HTMLElement, v?: PlayerView) {
     if (!(e.target as HTMLElement).closest('.gzoom-pick')) wrap.remove();
   });
   document.body.appendChild(wrap);
-  fitCards(wrap, 19, 12);
+  fitCards(wrap, 19, 12, 14, 72);
+  const box = wrap.querySelector<HTMLElement>('.gc-skills.more');
+  box?.addEventListener('scroll', () => box.classList.toggle('more', box.scrollTop + box.clientHeight < box.scrollHeight - 4), { passive: true });
 }
