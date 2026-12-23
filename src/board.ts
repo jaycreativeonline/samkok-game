@@ -16,7 +16,7 @@ import {
   isRed,
   kindOf,
   matchFilter,
-  redBlackLeft,
+  redReady,
   skillTargets,
   strikeLimit,
   validTargets,
@@ -965,8 +965,8 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   else if (GENERALS[p.general]?.skills.some((x) => x.key === 'sevenStars')) tag('ดวงดาวของจูกัดเหลียงเทพ (คว่ำไว้)', `🌟 ดวงดาว ${p.starCount ?? 0}/${MAX_STARS}`);
   if (p.roundUsed?.includes('starShield')) tag('ฟ้าคุ้มมังกรหลับ: ไม่ได้รับความเสียหายจนถึงเริ่มเทิร์นถัดไปของผู้เล่นนี้ ยกเว้นสายฟ้า', '🛡️ ฟ้าคุ้ม');
   if (p.alive && GENERALS[p.general]?.skills.some((x) => x.key === 'redBlack')) {
-    const [r, b] = [redBlackLeft(p, 'red'), redBlackLeft(p, 'black')];
-    tag(`แดงทลาย ดำฟื้น: รอบนี้เหลือ แดง ${r} ครั้ง ดำ ${b} ครั้ง`, `⭐ แดง ${r} · ดำ ${b}`);
+    const ready = redReady(p);
+    tag(ready ? 'แดงทลาย: รอบนี้ยังไม่ได้ใช้' : 'แดงทลาย: ใช้ไปแล้วในรอบนี้', ready ? '⭐ แดงพร้อม' : '⭐ แดงใช้แล้ว');
   }
   if (p.letterCount) tag('จดหมายลับคว่ำอยู่ ต้องทายสีตอนเริ่มเทิร์น', `✉️ ${p.letterCount}`);
   const DUO: Record<string, string> = { yan: 'งันเหลียงออกรบ', wen: 'บุนทิวออกรบ', hong: 'เตียวเหียน (บุก)', zhao: 'เตียวเจียว (ป้องกัน)' };

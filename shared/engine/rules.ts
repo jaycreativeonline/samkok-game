@@ -42,8 +42,8 @@ export interface TablePlayer {
   maxHp: number;
 }
 
-/** How many times เตียวหยุนเทพ's แดงทลาย / ดำฟื้น may still work this round: twice each. */
-export const redBlackLeft = (p: { roundUsed?: string[] }, side: 'red' | 'black') => 2 - (p.roundUsed ?? []).filter((x) => x === `redBlack:${side}`).length;
+/** เตียวหยุนเทพ's แดงทลาย works once a round; ดำฟื้น has no limit. */
+export const redReady = (p: { roundUsed?: string[] }) => !p.roundUsed?.includes('redBlack');
 
 /** ซุนกวนเทพ in his 🦅 peng form (otherwise 🐋 kun). */
 export const inPeng = (p: { general: string; godForm?: string }) => hasSkill(p, 'kunPeng') && p.godForm === 'peng';
