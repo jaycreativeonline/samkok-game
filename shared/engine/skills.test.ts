@@ -2451,7 +2451,7 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
   });
 
   // --- จิวยี่เทพ (Zhou Yu, God)
-  it('จิวยี่เทพ เพลงพิณเพลิง: a feather per red card in his turn, at most 3 a turn', () => {
+  it('จิวยี่เทพ เพลงพิณเพลิง: a feather per red card played, at most 3 a turn', () => {
     let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
     P(s, 0).hp = 1;
     for (let i = 0; i < 4; i++) {
@@ -2464,9 +2464,11 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(3);
   });
 
-  it('จิวยี่เทพ เผาทัพผาแดง: 3 feathers burn everyone in a fire chain, then the chains drop', () => {
+  it('จิวยี่เทพ เผาทัพผาแดง: 2 feathers burn everyone in a fire chain, then the chains drop', () => {
     let s = table(['zhouyugod', 'zhangliao', 'guojia', 'xuchu']);
-    P(s, 0).tokens = 3;
+    P(s, 0).tokens = 1;
+    expect(() => applyAction(s, 'p0', { type: 'skill', key: 'redCliffBurn', cardIds: [] })).toThrow();
+    P(s, 0).tokens = 2;
     P(s, 1).fireChain = true;
     P(s, 3).fireChain = true;
     P(s, 1).hand = [card('guard')];
@@ -2479,19 +2481,48 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(0);
   });
 
-  it('จิวยี่เทพ หงส์คืนชีพจากเถ้า: with 3 feathers, comes back at 2 life once a game', () => {
+  it('จิวยี่เทพ เพลงพิณเพลิง: red cards in answer count too, in others\' turns, up to 5 feathers', () => {
     let s = table(['zhangliao', 'zhouyugod', 'guojia', 'xuchu']);
-    P(s, 1).tokens = 3;
+    const guardWith = (suit: 'heart' | 'spade') => {
+      const g = card('guard', suit);
+      P(s, 1).hand = [g];
+      s = drive(strike(s, 0, 1), give('p1', [g.id], 'guard'));
+      return me(s, 1).tokens ?? 0;
+    };
+    expect(guardWith('spade')).toBe(0);
+    expect([1, 2, 3, 4].map(() => guardWith('heart'))).toEqual([1, 2, 3, 3]); // 3 in one turn
+    P(s, 1).turnUsed = [];
+    expect([1, 2, 3].map(() => guardWith('heart'))).toEqual([4, 5, 5]); // 5 at most
+  });
+
+  it.each([
+    [1, 1],
+    [3, 3],
+    [5, 5],
+  ])('จิวยี่เทพ หงส์คืนชีพจากเถ้า: %i feathers bring back %i life, once a game', (feathers, life) => {
+    let s = table(['zhangliao', 'zhouyugod', 'guojia', 'xuchu']);
+    const die = (n: number, answer = 'yes') => {
+      P(s, 1).tokens = n;
+      P(s, 1).hp = 1;
+      s = drive(strike(s, 0, 1), choose('p1', answer, 'หงส์คืนชีพ'));
+    };
+    die(feathers);
+    expect(me(s, 1)).toMatchObject({ alive: true, hp: life, tokens: 0 });
+    die(5);
+    expect(me(s, 1).alive).toBe(false);
+  });
+
+  it('จิวยี่เทพ หงส์คืนชีพจากเถ้า: nothing without a feather; saying no leaves the elixirs to save him', () => {
+    let s = table(['zhangliao', 'zhouyugod', 'guojia', 'xuchu']);
+    const e = card('elixir', 'spade');
     P(s, 1).hp = 1;
-    s = strike(s, 0, 1);
-    s = drive(s);
-    expect(me(s, 1).alive).toBe(true);
-    expect(me(s, 1).hp).toBe(2);
-    expect(me(s, 1).tokens).toBe(0);
-    P(s, 1).tokens = 3;
-    P(s, 1).hp = 1;
-    s = strike(s, 0, 1);
-    s = drive(s);
+    P(s, 1).tokens = 4;
+    P(s, 1).hand = [e];
+    s = drive(strike(s, 0, 1), any(choose('p1', 'no', 'หงส์คืนชีพ'), give('p1', [e.id], 'elixir')));
+    expect(me(s, 1)).toMatchObject({ alive: true, hp: 1, tokens: 4 });
+    expect(me(s, 1).gameUsed).not.toContain('phoenixRebirth');
+    P(s, 1).tokens = 0;
+    s = drive(strike(s, 0, 1));
     expect(me(s, 1).alive).toBe(false);
   });
 

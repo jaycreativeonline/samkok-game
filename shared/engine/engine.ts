@@ -523,16 +523,24 @@ function noteSuit(s: GameState, p: Player, c: Card) {
 /** จิวเฟย's จังหวะพิณ: a card used in her turn of another suit than the last one draws a card (2 a turn). */
 function noteUse(s: GameState, p: Player, c: Card) {
   if (s.players[s.current]?.id !== p.id) return;
-  // จิวยี่เทพ's เพลงพิณเพลิง
-  if (hasSkill(p, 'zitherFire') && isRed(c) && p.turnUsed.filter((x) => x === 'zitherFire').length < 3) {
-    p.turnUsed.push('zitherFire');
-    gainTok(s, p, 1, 'เพลงพิณเพลิง');
-  }
   if (hasSkill(p, 'zitherRhythm') && p.lastSuit && p.lastSuit !== c.suit && p.turnUsed.filter((x) => x === 'zither').length < 2) {
     p.turnUsed.push('zither');
     drawLog(s, p, 1, 'จังหวะพิณ:');
   }
   p.lastSuit = c.suit;
+}
+
+/** A card has been used, played or in answer to something, in anyone's turn. */
+function cardUsed(s: GameState, p: Player, c: Card) {
+  zitherFire(s, p, c);
+  redBlack(s, p, c);
+}
+
+/** จิวยี่เทพ's เพลงพิณเพลิง: a feather for a red card, in anyone's turn, at most 3 in one turn. */
+function zitherFire(s: GameState, p: Player, c: Card) {
+  if (!p.alive || !hasSkill(p, 'zitherFire') || !isRed(c) || p.turnUsed.filter((x) => x === 'zitherFire').length >= 3) return;
+  p.turnUsed.push('zitherFire');
+  gainTok(s, p, 1, 'เพลงพิณเพลิง');
 }
 
 /** เตียวหยุน's แดงทลาย ดำฟื้น: any card he uses, in anyone's turn; red once a round, black twice.
@@ -2084,12 +2092,8 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
         p.skipDraw = true;
         fx(s, { kind: 'heal', to: p.id, label: '2' });
         log(s, `👑 ${who(p)} ราชันไม่สิ้นชีพ: ทิ้งการ์ดในมือและอุปกรณ์ทั้งหมด พลังชีวิตกลับมาเป็น 2 หน่วย (เทิร์นหน้าข้ามช่วงจั่ว)`);
-      } else if (hasSkill(p, 'phoenixRebirth') && !used(p.gameUsed, 'phoenixRebirth') && tok(p) >= 3) {
-        p.gameUsed.push('phoenixRebirth');
-        p.tokens = 0;
-        p.hp = 2;
-        fx(s, { kind: 'heal', to: p.id, label: '🔥 2' });
-        log(s, `🛡️ ${who(p)} หงส์คืนชีพจากเถ้า: ทิ้งขนหงส์ทั้งหมด พลังชีวิตกลับมาเป็น 2 หน่วย`);
+      } else if (hasSkill(p, 'phoenixRebirth') && !used(p.gameUsed, 'phoenixRebirth') && tok(p) >= 1) {
+        choice(s, 'phoenixRebirth', p.id);
       } else if (hasSkill(p, 'tyrantUndying') && tok(p) >= 6) {
         choice(s, 'tyrantUndying', p.id, { src: task.src });
       } else if (hasSkill(p, 'sevenCaptures')) {
@@ -3388,6 +3392,10 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
         reason: `แดงทลาย: เลือกการ์ดของ ${who(getPlayer(s, d.tgt))} ที่จะทิ้ง 1 ใบ`,
         options: d.order.map((_: number, i: number) => ({ id: `back:${i}`, label: `ใบที่ ${i + 1}` })),
       };
+    case 'phoenixRebirth': {
+      if (p.hp > 0 || tok(p) < 1) return null;
+      return { ...base, kind: 'choose', reason: `หงส์คืนชีพจากเถ้า: ทิ้งขนหงส์ทั้งหมด ${tok(p)} อัน กลับมามีพลังชีวิต ${Math.min(tok(p), p.maxHp)} หน่วย? (ครั้งเดียวต่อเกม)`, options: [{ id: 'yes', label: '🔥 คืนชีพ' }, { id: 'no', label: 'ไม่ใช้' }] };
+    }
     case 'tyrantUndying': {
       if (p.hp > 0 || tok(p) < 6) return null;
       return { ...base, kind: 'choose', reason: 'ทรราชไม่มีวันตาย: ทิ้งตรา 6 อัน กลับมามีพลังชีวิต 1 หน่วย ทำดาเมจคนที่ทำให้คุณใกล้ตาย 1 หน่วย แล้วจั่ว 2 ใบ?', options: yesNo('ทิ้งตรา 6 อัน') };
@@ -4375,6 +4383,16 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       afterLoss(s, t, me, { hand: true, cards: [c] });
       return;
     }
+    case 'phoenixRebirth': {
+      const n = Math.min(tok(me), me.maxHp);
+      if (opt !== 'yes' || me.hp > 0 || n < 1) return;
+      me.gameUsed.push('phoenixRebirth');
+      spendTok(s, me, tok(me), 'หงส์คืนชีพจากเถ้า');
+      me.hp = n;
+      fx(s, { kind: 'heal', to: me.id, label: `🔥 ${n}` });
+      log(s, `🛡️ ${who(me)} หงส์คืนชีพจากเถ้า: พลังชีวิตกลับมาเป็น ${n} หน่วย`);
+      return;
+    }
     case 'tyrantUndying': {
       if (opt !== 'yes' || me.hp > 0) return;
       spendTok(s, me, 6, 'ทรราชไม่มีวันตาย');
@@ -4493,7 +4511,7 @@ export function applyAction(prev: GameState, actorId: string, action: Action): G
   } else if (action.type === 'play') {
     const used = findUsable(me, action.cardId);
     play(s, me, action.cardId, action.target);
-    redBlack(s, me, used);
+    cardUsed(s, me, used);
   } else if (action.type === 'skill') {
     useSkill(s, me, action.key, action.cardIds ?? [], action.target);
   } else {
@@ -4561,7 +4579,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
       task.waiting = undefined; // a new round: everyone (but this player) is asked again
       log(s, `🚫 ${who(me)} ใช้ยับยั้ง${task.cancelled ? '' : ' (ยกเลิกการยับยั้ง)'} — ${task.label}`);
       afterTacticUsed(s, me, 'nullify');
-      redBlack(s, me, card);
+      cardUsed(s, me, card);
     } else {
       task.waiting = (task.waiting ?? []).filter((id) => id !== me.id);
     }
@@ -4586,7 +4604,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
         dying.hp = 1;
         fx(s, { kind: 'heal', to: dying.id, label: '1' });
         log(s, `☠ ${who(me)} ใช้ยาพิษฝืนลมหายใจ พลังชีวิตกลับมาเป็น 1 หน่วย`);
-        redBlack(s, me, card);
+        cardUsed(s, me, card);
         return;
       }
       dying.hp += 1;
@@ -4605,7 +4623,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
         }
         if (hasSkill(dying, 'jiangdongTiger') && kingdomOf(me) === 'wu') drawLog(s, me, 1, 'พยัคฆ์กังตั๋ง:');
       }
-      redBlack(s, me, card);
+      cardUsed(s, me, card);
     } else {
       task.waiting = task.waiting?.filter((id) => id !== me.id);
     }
@@ -4635,7 +4653,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
       task.left = (task.left ?? 1) - 1;
       if (task.left <= 0) task.blocked = true;
       task.helpAsk = undefined;
-      if (!alt) redBlack(s, me, card);
+      if (!alt) cardUsed(s, me, card);
     } else if (helper) {
       task.helpers = task.helpers?.filter((id) => id !== me.id);
     } else {
@@ -4649,7 +4667,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
       discardFrom(s, me, card.id);
       log(s, `${who(me)} ทิ้งการ์ดโจมตีสู้ต่อ`);
       task.turnOf = task.turnOf === task.src ? task.tgt : task.src;
-      redBlack(s, me, card);
+      cardUsed(s, me, card);
     } else if (pay) {
       spendTok(s, me, 1, 'ทวนกรีดนภา (แทนการ์ดโจมตี)');
       task.turnOf = task.turnOf === task.src ? task.tgt : task.src;
@@ -4758,7 +4776,10 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     target = getPlayer(s, targetId);
   }
   const sname = skillName(me, key as SkillKey);
-  for (const c of cards) noteUse(s, me, c);
+  for (const c of cards) {
+    noteUse(s, me, c);
+    zitherFire(s, me, c);
+  }
   switch (key) {
     // ---------------------------------------------------------------- ขุนพลเทพ
     case 'jadeSwords':
@@ -4814,7 +4835,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       return;
     }
     case 'redCliffBurn': {
-      spendTok(s, me, 3, 'เผาทัพผาแดง');
+      spendTok(s, me, 2, 'เผาทัพผาแดง');
       const burnt = fromCurrent(s).filter((x) => x.alive && x.fireChain);
       for (const x of s.players) x.fireChain = false;
       log(s, `🔥 ${who(me)} เผาทัพผาแดง! ${burnt.map(who).join(', ')} ถูกไฟเผา แล้วโซ่เพลิงหลุดทั้งหมด`);
@@ -4875,13 +4896,13 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'spearElixir':
       discardFrom(s, me, cards[0].id);
       drinkElixir(s, me, target!, `สี่วิถีทวนเงิน (${cardLabel(cards[0])} แทนยาวิเศษ)`);
-      redBlack(s, me, cards[0]);
+      cardUsed(s, me, cards[0]);
       return;
     case 'spearFire':
       discardFrom(s, me, cards[0].id);
       s.stack.push({ t: 'strikeEnd', who: me.id });
       launchStrike(s, me, target!, cards, { quota: true, note: sname, el: 'fire' });
-      redBlack(s, me, cards[0]);
+      cardUsed(s, me, cards[0]);
       return;
     case 'fiveBeasts': {
       discardFrom(s, me, cards[0].id);

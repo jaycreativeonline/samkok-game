@@ -471,6 +471,8 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       const t = getPlayer(s, d.tgt ?? d.who);
       return t.id === me.id || isFriend(s, me, t) ? 'yes' : 'no';
     }
+    case 'phoenixRebirth':
+      return (me.tokens ?? 0) >= 2 || !me.hand.some((x) => kindOf(x) === 'elixir') ? 'yes' : 'no';
     case 'qiUnguard':
     case 'qiGuard':
     case 'nineLives':

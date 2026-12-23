@@ -297,7 +297,7 @@ const SPECS: SkillSpec[] = [
   { key: 'kunpengRise', cost: 3, label: 'คุนเผิงทะยานฟ้า (พายุ 3: แปลงเป็นร่างเผิง)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'southStorm', cost: 6, label: 'พายุใหญ่ทะเลใต้ (พายุ 6)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'chainShips', cost: 1, label: 'ร้อยโซ่เรือรบ (ขนหงส์ 1: ติดโซ่เพลิง)', count: 0, filter: 'any', zone: 'usable', target: 'unchained' },
-  { key: 'redCliffBurn', cost: 3, label: 'เผาทัพผาแดง (ขนหงส์ 3)', count: 0, filter: 'any', zone: 'usable', target: null },
+  { key: 'redCliffBurn', cost: 2, label: 'เผาทัพผาแดง (ขนหงส์ 2)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'skyHalberd', cost: 2, label: 'ทวนกรีดนภา (โทสะ 2: ท้าสู้ 1 คน)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'godWrath', cost: 6, label: 'เทพพิโรธ (โทสะ 6: ทุกคนรับดาเมจ 1 ทิ้ง 2 ใบ)', count: 0, filter: 'any', zone: 'usable', target: null },
   { key: 'twoTigers', cost: 4, label: 'ยุแยงสองพยัคฆ์ (หาง 4: เลือกขุนพลชายคนแรก)', count: 0, filter: 'any', zone: 'usable', target: 'male' },
