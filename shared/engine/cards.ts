@@ -52,7 +52,7 @@ export const CARD_DEFS: Record<string, CardDef> = {
   thunderSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบสายฟ้า', text: 'อาวุธ ระยะ 2 · ฟ้าผ่าตามดาบ: ถูกตั้งรับ เปิดตัดสิน ถ้าได้ ♠ เป้าหมายยังเสียพลังชีวิต 1 หน่วย' },
   bloodSword: { kind: 'weapon', slot: 'weapon', range: 2, name: 'ดาบเลือด', text: 'อาวุธ ระยะ 2 · แลกเลือด: เทิร์นละครั้ง ยอมเสียพลังชีวิต 1 หน่วย ให้การโจมตีนั้นตั้งรับไม่ได้' },
   veilBow: { kind: 'weapon', slot: 'weapon', range: 3, name: 'ธนูม่านศร', text: 'อาวุธ ระยะ 3 · ม่านศร: เทิร์นละครั้ง ตอนโจมตี เปิดการ์ดบนกองจั่ว ถ้าเป็นการ์ดโจมตีเก็บเข้ามือ' },
-  rhinoArmor: { kind: 'armor', slot: 'armor', name: 'เกราะหนังแรด', text: 'เมื่อต้องตั้งรับการโจมตีหรือฝนธนู เปิดการ์ดตัดสิน สีแดงถือว่าตั้งรับสำเร็จ สีดำต้องใช้การ์ดตั้งรับเอง' },
+  rhinoArmor: { kind: 'armor', slot: 'armor', name: 'เกราะหนังแรด', text: 'เมื่อถูกโจมตี เปิดการ์ดตัดสิน สีแดงถือว่าตั้งรับสำเร็จ สีดำต้องใช้การ์ดตั้งรับเอง · กันฝนธนูไม่ได้' },
   rattan: { kind: 'armor', slot: 'armor', name: 'โล่หวาย', text: 'ไม่ได้รับผลจากฝนธนูและทัพโจรป่า' },
   ironShield: { kind: 'armor', slot: 'armor', name: 'โล่เหล็ก', text: 'ดาเมจที่คุณได้รับจากการโจมตี ไม่เกินครั้งละ 1' },
   warHorse: { kind: 'horsePlus', slot: 'horsePlus', name: 'ม้าศึก', text: 'ผู้ที่จะโจมตีคุณ ระยะโจมตี −1' },

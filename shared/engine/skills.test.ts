@@ -564,52 +564,35 @@ describe('ฮัวโต๋', () => {
 });
 
 describe('เกราะหนังแรด', () => {
-  it('judges once on a volley and shows a block only when it blocks; a barbarian raid does not wake it', () => {
-    const shown = (kind: string, suit: Card['suit']) => {
-      let s = table(['caocao', 'zhangfei', 'zhaoyun', 'guojia']);
-      me(s, 1).equip.armor = card('rhinoArmor');
-      const c = card(kind);
-      me(s, 0).hand = [c];
-      stack(s, card('strike', suit));
-      const from = s.fxN ?? 0;
-      s = drive(applyAction(s, 'p0', { type: 'play', cardId: c.id }));
-      return (s.fx ?? []).filter((f) => f.n > from && f.to === 'p1' && (f.kind === 'judge' || f.gear === 'rhinoArmor')).map((f) => f.kind);
-    };
-    expect(shown('volley', 'heart')).toEqual(['judge', 'guard']);
-    expect(shown('volley', 'club')).toEqual(['judge', 'gear']);
-    expect(shown('barbarian', 'heart')).toEqual([]);
-  });
-
-  it('on a volley, the armor judges first; only a black card leads to the guard question', () => {
+  const setup = (kind: string, suit: Card['suit']) => {
     let s = table(['caocao', 'zhangfei', 'zhaoyun', 'guojia']);
     me(s, 1).equip.armor = card('rhinoArmor');
-    const v = card('volley');
-    me(s, 0).hand = [v];
-    stack(s, card('strike', 'heart')); // red: the armor blocks
-    s = applyAction(s, 'p0', { type: 'play', cardId: v.id });
+    const c = card(kind);
+    me(s, 0).hand = [c];
+    stack(s, card('strike', suit));
+    const from = s.fxN ?? 0;
+    s = applyAction(s, 'p0', { type: 'play', cardId: c.id, target: kind === 'strike' ? 'p1' : undefined });
     const asked: string[] = [];
     s = drive(s, (st) => {
       if (st.prompt?.kind === 'guard') asked.push(...(st.prompt.group ?? [st.prompt.player]));
       return undefined;
     });
-    expect(asked).not.toContain('p1');
-    expect(me(s, 1).hp).toBe(4);
-    expect(me(s, 2).hp).toBe(3);
-    // black: the armor fails, then the wearer is asked and takes the hit
-    s = table(['caocao', 'zhangfei', 'zhaoyun', 'guojia']);
-    me(s, 1).equip.armor = card('rhinoArmor');
-    const v2 = card('volley');
-    me(s, 0).hand = [v2];
-    stack(s, card('strike', 'club'));
-    s = applyAction(s, 'p0', { type: 'play', cardId: v2.id });
-    const order: string[] = [];
-    s = drive(s, (st) => {
-      const pr = st.prompt;
-      if (pr?.kind === 'guard' && (pr.group ?? [pr.player]).includes('p1')) order.push(st.fx?.some((f) => f.gear === 'rhinoArmor') ? 'after-armor' : 'before-armor');
-      return undefined;
-    });
-    expect(order).toEqual(['after-armor']);
-    expect(me(s, 1).hp).toBe(3);
+    const shown = (s.fx ?? []).filter((f) => f.n > from && f.to === 'p1' && (f.kind === 'judge' || f.gear === 'rhinoArmor')).map((f) => f.kind);
+    return { hp: me(s, 1).hp, shown, asked };
+  };
+
+  it('against a strike it judges: red blocks, black leaves the guard to its wearer', () => {
+    expect(setup('strike', 'heart')).toMatchObject({ hp: 4, shown: ['judge', 'guard'], asked: [] });
+    expect(setup('strike', 'club')).toMatchObject({ hp: 3, shown: ['judge', 'gear'], asked: ['p1'] });
+  });
+
+  it('does nothing against a volley or a barbarian raid: no judgment, nothing shown, asked like everyone else', () => {
+    for (const suit of ['heart', 'club'] as const) {
+      const v = setup('volley', suit);
+      expect(v).toMatchObject({ hp: 3, shown: [] });
+      expect(v.asked).toContain('p1');
+      expect(setup('barbarian', suit)).toMatchObject({ hp: 3, shown: [] });
+    }
   });
 });
 

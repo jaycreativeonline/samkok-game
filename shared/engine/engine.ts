@@ -1453,7 +1453,8 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
   }
   if (task.need === 'guard' && !task.armorChecked) {
     task.armorChecked = true;
-    const armor = p.equip.armor;
+    // เกราะหนังแรด stops strikes only: arrows from a volley go straight past it
+    const armor = task.aoe ? undefined : p.equip.armor;
     if (armor?.def === 'rhinoArmor' && task.heartOnly) {
       log(s, `🗡️ ซ่อนกระบี่: เกราะของ ${who(p)} ไม่มีผล ต้องใช้การ์ดตั้งรับ ♥ เท่านั้น`);
     } else if (armor?.def === 'rhinoArmor') {
@@ -2019,12 +2020,12 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
   switch (task.kind) {
     case 'armor':
       if (good && below?.t === 'need') {
-        log(s, `→ เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ได้! (สีแดง)`);
-        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: `เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ได้!` });
+        log(s, `→ เกราะหนังแรดกันการโจมตีได้! (สีแดง)`);
+        fx(s, { kind: 'guard', to: p.id, gear: 'rhinoArmor', label: 'เกราะหนังแรดกันการโจมตีได้!' });
         below.blocked = true;
       } else if (below?.t === 'need') {
         // the armor was tried and failed: say so before the guard question comes up
-        log(s, `→ เกราะหนังแรดกัน${below.aoe ? 'ฝนธนู' : 'การโจมตี'}ไม่ได้ (สีดำ) ต้องใช้การ์ดตั้งรับ`);
+        log(s, `→ เกราะหนังแรดกันการโจมตีไม่ได้ (สีดำ) ต้องใช้การ์ดตั้งรับ`);
         fx(s, { kind: 'gear', to: p.id, gear: 'rhinoArmor', label: 'กันไม่ได้ — ต้องใช้การ์ดตั้งรับ', good: false });
       }
       return;
@@ -2365,8 +2366,6 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
           .filter((p) => !(eff.kind === 'barbarian' && hasSkill(p, 'elephantTroop')))
           .filter((p) => eff.kind !== 'volley' || !thickSkinAlt(p))
           .filter((p) => eff.kind !== 'volley' || !hasSkill(p, 'riverDance'))
-          // rhino armor judges before its wearer is asked for a guard, so they are asked in their own turn
-          .filter((p) => eff.kind !== 'volley' || p.equip.armor?.def !== 'rhinoArmor' || ignoresArmor(src))
           .map((p) => p.id);
         if (targets.length) s.stack.push({ t: 'aoeAsk', kind: eff.kind, src: src.id, targets, answers: {} });
         return;
