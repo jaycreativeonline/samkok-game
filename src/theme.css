@@ -1191,9 +1191,21 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 /* everyone's weapon, armor and horse places are always shown, like your own: dim while empty, lit once worn */
 .in-game .opponents .eq-slot:not(.on) {
   flex: none !important; display: grid !important; place-items: center; min-height: 0 !important; padding: 0 !important; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.25); border: 1px dashed rgba(227, 154, 128, 0.55); opacity: 0.7;
+  
 }
-.in-game .opponents .eq-slot:not(.on) i { line-height: 1; filter: grayscale(1) brightness(0.8); }
+.in-game .opponents .eq-slot:not(.on) i { line-height: 1; }
 .in-game .opponents .eq-slot:not(.on) b { display: none; }
 .opponents .eq-slot { width: 30px; height: 30px; } /* the smaller sizes on low windows above still win */
 @media (max-width: 640px) { .opponents .eq-slot { width: 22px; height: 22px; } .in-game .opponents .eq-slot:not(.on) i { font-size: 11px; } }
+/* worn: its own colour (weapon red, armor blue, horse green) with a bright gold edge; empty: dark and grey */
+.eq-slot.eq-weapon { --eq: #d8432f; --eq2: #7d1c12; }
+.eq-slot.eq-armor { --eq: #3d8fe0; --eq2: #173f78; }
+.eq-slot.eq-horse { --eq: #4fae4a; --eq2: #1c5a26; }
+.in-game .p-equip.slots .eq-slot.on {
+  opacity: 1; border: 1.5px solid #ffd978; background: radial-gradient(circle at 35% 25%, var(--eq), var(--eq2));
+  box-shadow: 0 0 9px color-mix(in srgb, var(--eq) 80%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.in-game .p-equip.slots .eq-slot.on b { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.in-game .p-equip.slots .eq-slot.on i { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) brightness(1.15); }
+.in-game .p-equip.slots .eq-slot:not(.on) { opacity: 0.6; border: 1px dashed rgba(190, 180, 165, 0.4); background: rgba(0, 0, 0, 0.35); box-shadow: none; }
+.in-game .p-equip.slots .eq-slot:not(.on) i { filter: grayscale(1) brightness(0.55); }

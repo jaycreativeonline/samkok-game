@@ -1544,7 +1544,7 @@ let askDeadline: number | null = null;
 function equipSlots(p: PublicPlayer, tappable = false) {
   const slot = (key: string, icon: string, label: string, c: Card | undefined, extra = '') =>
     c
-      ? `<span class="eq-slot on ${tappable ? 'tap' : ''}" ${tappable ? `data-act="gear" data-pid="${esc(p.id)}" data-slot="${key}"` : ''} title="${esc(CARD_DEFS[c.def].name)}: ${esc(CARD_DEFS[c.def].text)}"><i>${icon}</i><b>${esc(CARD_DEFS[c.def].name)}</b>${extra}</span>`
+      ? `<span class="eq-slot on eq-${key.replace(/\d|Plus|Minus/, '')} ${tappable ? 'tap' : ''}" ${tappable ? `data-act="gear" data-pid="${esc(p.id)}" data-slot="${key}"` : ''} title="${esc(CARD_DEFS[c.def].name)}: ${esc(CARD_DEFS[c.def].text)}"><i>${icon}</i><b>${esc(CARD_DEFS[c.def].name)}</b>${extra}</span>`
       : `<span class="eq-slot" title="ยังไม่มี${label}"><i>${icon}</i><b>${label}</b></span>`;
   const w = p.equip.weapon;
   const range = w && CARD_DEFS[w.def].range ? `<small>ระยะ ${CARD_DEFS[w.def].range}${WEAPON_TAG[w.def] ? ` · ${WEAPON_TAG[w.def]}` : ''}</small>` : '';
