@@ -1176,12 +1176,6 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
   box-shadow: 0 0 0 1px #8a6417, 0 0 14px rgba(242, 205, 102, 0.55), inset 0 0 10px rgba(242, 205, 102, 0.18);
 }
 .p-portrait, .gc-art { position: relative; }
-.form-badge {
-  position: absolute; bottom: 3px; right: 3px; z-index: 2;
-  padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 16px;
-  color: #eaf6ff; background: rgba(14, 40, 70, 0.85); border: 1px solid #7fb4e0;
-  pointer-events: none;
-}
 .tag.god-tok { color: #ffe9a8; border-color: #c9a13b; background: rgba(90, 62, 12, 0.75); }
 .tag.god-tok b { color: #fff; margin-left: 2px; }
 .player.chained { outline: 2px dashed #9aa3ad; outline-offset: 2px; }
