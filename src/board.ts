@@ -739,7 +739,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
 
     root.innerHTML = `
       <header class="topbar">
-        <div class="top-info"><b>เทิร์น ${v.turn}</b> · ${clockHtml(v)}<span class="wide-only"> · กองจั่ว ${v.deckCount} ใบ ${v.discardTop ? `· ทิ้งล่าสุด ${cardMini(v.discardTop)}` : ''}</span></div>
+        <div class="top-info"><b>เทิร์น ${v.turn}</b> · ${clockHtml(v)}<span class="wide-only"> · กองจั่ว ${v.deckCount} ใบ </span></div>
         <div class="role-badge role-${v.myRole}"><span class="lbl">บทบาทของคุณ: </span>${ROLE_NAMES[v.myRole]}</div>
         <div class="top-right">
           <button class="btn small ghost guide-toggle" data-act="guide" title="คู่มือการเล่น">📖</button>
@@ -810,15 +810,42 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     `;
     renderLog();
     chat?.refresh();
+    holdOwnArea(root);
     drawChains(root);
   }
 
   watchChains(root);
+  window.addEventListener('resize', () => holdOwnArea(root));
   render();
 }
 
 const KINGDOM_NAME: Record<string, string> = { shu: 'จ๊ก', wei: 'วุย', wu: 'ง่อ', qun: 'อิสระ' };
 
+
+/** The height kept for your own area, per window size and general. */
+let ownRoom = { key: '', height: 0 };
+
+/**
+ * Your own area keeps the room it first had. When a mark or a wider skill button makes it taller, it grows
+ * up over the pile row instead of pushing the table and the message box.
+ */
+function holdOwnArea(root: HTMLElement) {
+  const mine = root.querySelector<HTMLElement>('section.mine');
+  if (!mine) return;
+  mine.style.marginTop = mine.style.minHeight = '';
+  // a phone's height changes by itself as its address bar comes and goes
+  const size = `${window.innerWidth}${window.innerWidth > 640 ? `x${window.innerHeight}` : ''}`;
+  const key = `${size} ${mine.querySelector<HTMLElement>('.player')?.dataset.g}`;
+  const now = mine.getBoundingClientRect().height;
+  if (key !== ownRoom.key) {
+    if (!now || document.fonts.status !== 'loaded') return; // not its real height yet
+    ownRoom = { key, height: now };
+  }
+  const rise = Math.max(0, now - ownRoom.height);
+  root.style.setProperty('--own-rise', `${rise}px`); // the message box floats clear of it
+  if (rise) mine.style.marginTop = `${-rise}px`;
+  else mine.style.minHeight = `${ownRoom.height}px`;
+}
 
 /** The seq a floating deck was first shown at, so re-renders don't replay its entrance. */
 let tapShownAt = -1;

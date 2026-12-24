@@ -996,14 +996,14 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 120, 0); filter: brightness(1); border-color: #c9b6ff; }
   50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, 0.9), 0 0 16px 4px rgba(255, 200, 90, 0.85); filter: brightness(1.45); border-color: #ffe08a; }
 }
-.p-skills .sk.sk-use { position: relative; overflow: hidden; animation-duration: 1.1s; animation-delay: var(--skd, 0ms); }
+.p-skills .sk.sk-use { position: relative; animation-duration: 1.1s; animation-delay: var(--skd, 0ms); }
 /* a light sweeps across the button */
 .p-skills .sk.sk-use::after {
-  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55), transparent 70%) 160% 0 / 60% 100% no-repeat;
   animation: skShine 2.2s ease-in-out infinite; animation-delay: var(--sks, 0ms);
 }
-@keyframes skShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+@keyframes skShine { 0% { background-position: -160% 0; } 55%, 100% { background-position: 260% 0; } }
 .p-skills .sk.sk-use b { animation: skBadge 1.1s ease-in-out infinite; animation-delay: var(--skd, 0ms); }
 @keyframes skBadge { 50% { background: #ffe08a; color: #5a1a0a; transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .p-skills .sk.sk-use, .p-skills .sk.sk-use b, .p-skills .sk.sk-use::after { animation: none; } }
@@ -1209,3 +1209,16 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .in-game .p-equip.slots .eq-slot.on i { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) brightness(1.15); }
 .in-game .p-equip.slots .eq-slot:not(.on) { opacity: 0.6; border: 1px dashed rgba(190, 180, 165, 0.4); background: rgba(0, 0, 0, 0.35); box-shadow: none; }
 .in-game .p-equip.slots .eq-slot:not(.on) i { filter: grayscale(1) brightness(0.55); }
+
+/* ================= nothing pushes the table when the turn comes to you ================= */
+/* the "ใช้" badge sits on the corner of the skill, so a usable skill is as wide as before */
+.p-skills .sk.sk-use b { position: absolute; z-index: 1; top: -8px; right: -5px; margin: 0; padding: 0 4px; font-size: 9.5px; line-height: 1.35; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.in-game .mine .p-skills .sk { box-sizing: border-box; border-width: 1px; line-height: 1.5; padding: 1px 5px; }
+/* the current player's plaque is ringed and flagged, not moved */
+.in-game .opponents .player.current { transform: none; }
+/* own gear: icon over name whether worn or not, so putting something on doesn't make it taller */
+@media (min-width: 641px) and (max-width: 899px) {
+  .in-game .mine .p-equip.slots .eq-slot { flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 1px; height: 42px; padding: 2px 4px; }
+  .in-game .mine .p-equip.slots .eq-slot b { max-width: 100%; }
+}
+.in-game .ask-float { translate: 0 calc(-1 * var(--own-rise, 0px)); }
