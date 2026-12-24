@@ -949,7 +949,7 @@ function hearts(p: PublicPlayer) {
 }
 
 /** Delayed tactics sitting in front of a player: what they look like on the plaque. */
-const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียพลังชีวิต 2 หน่วย · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ไม่ได้จั่วและไม่ได้เล่นการ์ด' };
+const DELAY_HINT: Record<string, string> = { lightning: '♠ = เสียหายไฟฟ้า 2 หน่วย · ไม่งั้นส่งต่อ', confine: 'ไม่ใช่ ♥ = ไม่ได้จั่วและไม่ได้เล่นการ์ด' };
 
 function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetable: boolean, place = '') {
   const g = GENERALS[p.general];
