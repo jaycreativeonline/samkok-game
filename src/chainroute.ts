@@ -185,20 +185,112 @@ export function rounded(path: Pt[], radius = 9): Pt[] {
   return out;
 }
 
-/** Chains for a group: every box joined to the rest by the shortest ways round, each chain in its own lane. */
-export function linkUp(sc: Scene, group: number[], used = new Used()): Pt[][] {
-  const pairs: { a: number; b: number; len: number }[] = [];
-  for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) pairs.push({ a: group[i], b: group[j], len: lengthOf(route(sc, group[i], group[j])) });
-  pairs.sort((x, y) => x.len - y.len);
+/** Chains for a group: every box joined to the rest by the shortest ways round, each chain in its own lane. `joined`: pairs already chained. */
+export function linkUp(sc: Scene, group: number[], used = new Used(), joined: [number, number][] = []): { a: number; b: number; path: Pt[] }[] {
   const team = new Map(group.map((g) => [g, g]));
-  const out: Pt[][] = [];
-  for (const { a, b } of pairs) {
+  const join = (a: number, b: number) => {
     const [ta, tb] = [team.get(a)!, team.get(b)!];
-    if (ta === tb) continue;
+    if (ta === tb) return false;
     for (const [k, t] of team) if (t === tb) team.set(k, ta);
+    return true;
+  };
+  for (const [a, b] of joined) join(a, b);
+  const pairs: { a: number; b: number; len: number }[] = [];
+  for (let i = 0; i < group.length; i++)
+    for (let j = i + 1; j < group.length; j++) if (team.get(group[i]) !== team.get(group[j])) pairs.push({ a: group[i], b: group[j], len: lengthOf(route(sc, group[i], group[j])) });
+  pairs.sort((x, y) => x.len - y.len);
+  const out: { a: number; b: number; path: Pt[] }[] = [];
+  for (const { a, b } of pairs) {
+    if (!join(a, b)) continue;
     const path = route(sc, a, b, used);
     used.add(path);
-    out.push(path);
+    out.push({ a, b, path });
   }
   return out;
+}
+
+/** A point of a chain, held by the box nearest to it, so the chain moves with the boxes and keeps its shape. */
+interface Held {
+  box: string;
+  fx: number;
+  fy: number;
+  dx: number;
+  dy: number;
+}
+
+function hold(p: Pt, boxes: Box[], ids: string[], own?: number): Held {
+  const near = (b: Box): Pt => ({ x: Math.min(b.r, Math.max(b.l, p.x)), y: Math.min(b.b, Math.max(b.t, p.y)) });
+  const far = (b: Box) => Math.hypot(near(b).x - p.x, near(b).y - p.y);
+  const i = own ?? boxes.reduce((best, b, k) => (far(b) < far(boxes[best]) ? k : best), 0);
+  const b = boxes[i];
+  const q = near(b);
+  return { box: ids[i], fx: (q.x - b.l) / (b.r - b.l || 1), fy: (q.y - b.t) / (b.b - b.t || 1), dx: p.x - q.x, dy: p.y - q.y };
+}
+
+function placed(h: Held[], boxes: Box[], ids: string[]): Pt[] | null {
+  const out: Pt[] = [];
+  for (const { box, fx, fy, dx, dy } of h) {
+    const b = boxes[ids.indexOf(box)];
+    if (!b) return null;
+    out.push({ x: b.l + (b.r - b.l) * fx + dx, y: b.t + (b.b - b.t) * fy + dy });
+  }
+  return out;
+}
+
+/** No box in the way of the path, its own two only touched at the ends. */
+const isClear = (path: Pt[], boxes: Box[]) => path.slice(1).every((q, i) => boxes.every((b) => !crossing(path[i], q, grow(b, -1))));
+
+interface Link {
+  a: string;
+  b: string;
+  /** Ways it has taken so far, the first one liked best. */
+  ways: Held[][];
+}
+
+/**
+ * Remembers who is chained to whom and the way each chain takes. The board is drawn again at every step and its boxes
+ * shift a little each time; a chain only looks for another way when a box has really moved across its own,
+ * and takes the old one again as soon as that is free.
+ */
+export class ChainMemory {
+  private links: Link[][] = [];
+  private size = '';
+
+  /** `groups`: for each kind of chain, the ids of everyone on it. `size`: anything that lays the table out anew (the window). */
+  paths(sc: Scene, ids: string[], groups: string[][], size: string): Pt[][][] {
+    if (size !== this.size) this.links = [];
+    this.size = size;
+    const used = new Used();
+    return groups.map((g, k) => {
+      const kept = (this.links[k] ?? []).filter((l) => g.includes(l.a) && g.includes(l.b));
+      const out = kept.map((l) => {
+        const path = this.wayOf(l, sc, ids, used);
+        used.add(path);
+        return path;
+      });
+      const at = (id: string) => ids.indexOf(id);
+      const fresh = linkUp(sc, g.map(at), used, kept.map((l) => [at(l.a), at(l.b)]));
+      for (const { a, b, path } of fresh) {
+        kept.push({ a: ids[a], b: ids[b], ways: [this.held(path, sc, ids, a, b)] });
+        out.push(path);
+      }
+      this.links[k] = kept;
+      return out;
+    });
+  }
+
+  private held(path: Pt[], sc: Scene, ids: string[], a: number, b: number): Held[] {
+    return path.map((p, i) => hold(p, sc.boxes, ids, i === 0 ? a : i === path.length - 1 ? b : undefined));
+  }
+
+  private wayOf(l: Link, sc: Scene, ids: string[], used: Used): Pt[] {
+    for (const w of l.ways) {
+      const path = placed(w, sc.boxes, ids);
+      if (path && isClear(path, sc.boxes)) return path;
+    }
+    const [a, b] = [ids.indexOf(l.a), ids.indexOf(l.b)];
+    const path = route(sc, a, b, used);
+    l.ways = [...l.ways.slice(0, 3), this.held(path, sc, ids, a, b)];
+    return path;
+  }
 }

@@ -1,9 +1,9 @@
 /**
  * ⛓️ โซ่ตรวน and 🔥⛓️ โซ่เพลิง drawn as real chains between the boxes of everyone chained:
  * an SVG layer over the table, redrawn after every board render and on resize. The chains go round
- * the other players' boxes, never over them (src/chainroute.ts finds the way).
+ * the other players' boxes, never over them (src/chainroute.ts finds the way), and keep that way from turn to turn.
  */
-import { type Box, type Pt, type Scene, Used, lengthOf, linkUp, rounded, walk } from './chainroute';
+import { type Box, type Pt, type Scene, ChainMemory, lengthOf, rounded, walk } from './chainroute';
 
 const LINK = 13; // px between links
 
@@ -34,24 +34,31 @@ const boxOf = (el: Element): Box => {
 
 /** The last drawing, kept while nothing has moved: the board re-renders far more often than chains change. */
 let last = { key: '', body: '' };
+let memory = new ChainMemory();
 
 export function drawChains(root: HTMLElement) {
   root.querySelector('.chain-layer')?.remove();
   const panels = [...root.querySelectorAll<HTMLElement>('.player[data-pid]')];
-  const groups = KINDS.map(([cls]) => panels.flatMap((p, i) => (p.classList.contains(cls) && !p.classList.contains('dead') ? [i] : [])));
-  if (!groups.some((g) => g.length > 1)) return;
+  const groups = KINDS.map(([cls]) => panels.flatMap((p) => (p.classList.contains(cls) && !p.classList.contains('dead') ? [p.dataset.pid!] : [])));
+  if (!groups.some((g) => g.length > 1)) {
+    memory = new ChainMemory();
+    return;
+  }
 
   const boxes = panels.map(boxOf);
-  const soft = [...root.querySelectorAll('.status, .deck-pile, .gdeck-pile, .discard-pile, .hand, .log-wrap, .tray, .turn-flag')].map(boxOf).filter((b) => b.r > b.l && b.b > b.t);
+  const soft = [...root.querySelectorAll('.status, .deck-pile, .gdeck-pile, .discard-pile, .hand, .log-wrap')].map(boxOf).filter((b) => b.r > b.l && b.b > b.t);
   const bounds: Box = { l: 6, t: Math.min(...boxes.map((b) => b.t)) - 14, r: document.documentElement.clientWidth - 6, b: Math.max(...boxes.map((b) => b.b)) + 14 };
   const key = JSON.stringify([groups, boxes, soft, bounds], (_, x) => (typeof x === 'number' ? Math.round(x) : x));
   if (key !== last.key) {
     const sc: Scene = { boxes, soft, bounds };
-    const used = new Used();
-    const body = groups
-      .map((g, k) => {
+    // a phone's height changes by itself as its address bar comes and goes
+    const size = `${window.innerWidth}${window.innerWidth > 640 ? `x${window.innerHeight}` : ''}`;
+    const ids = panels.map((p) => p.dataset.pid!);
+    const body = memory
+      .paths(sc, ids, groups, size)
+      .map((paths, k) => {
         const lk = KINDS[k][1];
-        return linkUp(sc, g, used)
+        return paths
           .map((path) => {
             // a hook bolted to each box, the links between
             const hook = (q: Pt) => `<circle class="lk-bolt ${lk}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="4.5"/>`;

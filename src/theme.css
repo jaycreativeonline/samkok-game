@@ -1065,7 +1065,7 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   .in-game > .opponents { align-content: safe center; align-items: safe center; grid-auto-rows: max-content; }
 }
 @media (min-width: 900px) {
-  .in-game > .mine { padding-top: 14px; padding-bottom: 10px; padding-left: 16px; gap: 16px; align-items: stretch; justify-content: safe center; }
+  .in-game > .mine { padding-top: 14px; padding-bottom: 10px; padding-left: max(16px, calc((100% - 1300px) / 2)); gap: 16px; align-items: stretch; }
   .in-game .mine .player {
     display: grid; width: clamp(440px, 44vw, 560px); padding: 9px 12px 8px; column-gap: 12px; row-gap: 3px;
     grid-template-columns: auto auto minmax(0, 1fr) 122px; grid-template-rows: auto auto minmax(0, 1fr) auto; align-items: center;
@@ -1085,7 +1085,7 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   .in-game .mine .player::after { right: 146px; }
 
   /* small 3:4 cards; the full text opens over the foot of the card while you point at it */
-  .in-game .hand { --cw: 108px; flex: 0 1 calc(var(--n) * (var(--cw) + 12px)); align-items: center; padding: 0; }
+  .in-game .hand { --cw: 108px; flex: 1 1 0; align-items: center; padding: 0; }
   .in-game .hand .card { width: var(--cw) !important; aspect-ratio: 3 / 4; min-height: 0; padding: 5px 5px 6px; overflow: visible; }
   .in-game .hand .card .c-art { flex: 1 1 0; aspect-ratio: auto; margin: 0 0 3px; }
   .in-game .hand .card .c-name { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

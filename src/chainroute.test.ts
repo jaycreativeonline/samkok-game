@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Box, type Scene, crossing, linkUp, rounded, route } from './chainroute';
+import { type Box, type Scene, ChainMemory, crossing, linkUp, rounded, route } from './chainroute';
 
 const box = (l: number, t: number, r: number, b: number): Box => ({ l, t, r, b });
 // real tables, measured in the browser
@@ -42,11 +42,49 @@ describe.each(Object.entries(TABLES))('chains go round the players: %s', (_, sc)
       for (const g of groups) {
         const runs = linkUp(sc, g);
         expect(runs).toHaveLength(Math.max(0, g.length - 1));
-        for (const r of runs) {
+        for (const { path: r } of runs) {
           const owners = sc.boxes.flatMap((b, i) => ([r[0], r[r.length - 1]].some((p) => p.x >= b.l && p.x <= b.r && p.y >= b.t && p.y <= b.b) ? [i] : []));
           expect(over(rounded(r), owners)).toEqual([]);
         }
       }
     }
+  });
+
+  it('keeps its shape from turn to turn while the boxes shift a little', () => {
+    const ids = sc.boxes.map((_, i) => `p${i}`);
+    for (let g = 0; g < 12; g++) {
+      const group = ids.filter((_, i) => (i * 5 + g * 3) % 7 < 3);
+      if (group.length < 2) continue;
+      const mem = new ChainMemory();
+      const first = mem.paths(sc, ids, [group, []], 'w')[0];
+      // on each player's turn: his box grows by a line of marks, the row moves, a turn flag gets in the way
+      for (let turn = 0; turn < n; turn++) {
+        const boxes = sc.boxes.map((b, i) => (i === turn ? box(b.l, b.t - 3, b.r, b.b + 5) : b));
+        const now = mem.paths({ ...sc, boxes, soft: [...sc.soft, box(boxes[turn].l + 40, boxes[turn].t - 12, boxes[turn].l + 120, boxes[turn].t + 8)] }, ids, [group, []], 'w')[0];
+        expect(now.map((p) => p.length)).toEqual(first.map((p) => p.length));
+        now.forEach((p, i) => p.forEach((q, j) => expect(Math.hypot(q.x - first[i][j].x, q.y - first[i][j].y)).toBeLessThan(6)));
+      }
+      expect(mem.paths(sc, ids, [group, []], 'w')[0]).toEqual(first);
+    }
+  });
+
+  it('one more player chained: the chains already there stay; one let go: only his go', () => {
+    const ids = sc.boxes.map((_, i) => `p${i}`);
+    const mem = new ChainMemory();
+    const two = mem.paths(sc, ids, [['p0', 'p2']], 'w')[0];
+    const three = mem.paths(sc, ids, [['p0', 'p2', 'p3']], 'w')[0];
+    expect(three).toHaveLength(2);
+    expect(three[0]).toEqual(two[0]);
+    expect(mem.paths(sc, ids, [['p0', 'p2']], 'w')[0]).toEqual(two);
+  });
+
+  it('a box moved across a chain: it goes round, and comes back when the way is free', () => {
+    const ids = sc.boxes.map((_, i) => `p${i}`);
+    const mem = new ChainMemory();
+    const first = mem.paths(sc, ids, [['p0', 'p3']], 'w')[0];
+    const boxes = sc.boxes.map((b) => box(b.l, b.t * 0.8, b.r, b.t * 0.8 + (b.b - b.t)));
+    const now = mem.paths({ ...sc, boxes }, ids, [['p0', 'p3']], 'w')[0][0];
+    expect(boxes.some((b, i) => i !== 0 && i !== 3 && now.slice(1).some((q, k) => crossing(now[k], q, box(b.l + 1, b.t + 1, b.r - 1, b.b - 1)) > 0.01))).toBe(false);
+    expect(mem.paths(sc, ids, [['p0', 'p3']], 'w')[0]).toEqual(first);
   });
 });
