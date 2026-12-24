@@ -1980,6 +1980,48 @@ describe('การ์ดไฟและโซ่', () => {
     expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
   });
 
+  describe('ฟ้าผ่า with nobody to pass it to', () => {
+    /** Only p0 and p1 are left, each with a lightning; p1's turn starts. */
+    const duel = (gen: string) => {
+      const s = table(['simayigod', gen, 'guojia', 'xuchu'], ['ruler', 'spy', 'rebel', 'loyal']);
+      for (const i of [2, 3]) Object.assign(P(s, i), { alive: false, hp: 0 });
+      P(s, 0).delayed = [card('lightning')];
+      P(s, 1).delayed = [card('lightning')];
+      stack(s, ...Array.from({ length: 12 }, () => card('guard', 'heart', 9)));
+      return nextTurnOf(s, 1);
+    };
+    /** the ♥9 cards turned over so far: p1 draws the others */
+    const judged = (s: GameState) => s.discard.filter((c) => c.suit === 'heart' && c.rank === 9).length;
+
+    it('is judged once a turn, and waits in front of the same player', () => {
+      const s = duel('zhouyugod');
+      expect(s.players[s.current].id).toBe('p1');
+      expect(judged(s)).toBe(1);
+      expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
+      expect(me(s, 0).delayed.map((c) => c.def)).toEqual(['lightning']);
+      expect(me(s, 1).delayed.map((c) => c.def)).toEqual(['lightning']);
+      // and it comes down again on p1's next turn
+      const next = nextTurnOf(s, 1);
+      expect(judged(next)).toBe(2);
+    });
+
+    it('ฟ้าเขียวสิ้นแล้ว (Zhang Jiao) lets it lie without going round for ever', () => {
+      const s = duel('zhangjiao');
+      expect(s.players[s.current].id).toBe('p1');
+      expect(judged(s)).toBe(0);
+      expect(me(s, 1).delayed.map((c) => c.def)).toEqual(['lightning']);
+    });
+
+    it('still moves on to whoever has none', () => {
+      let s = table(['simayigod', 'zhouyugod', 'guojia', 'xuchu']);
+      P(s, 1).delayed = [card('lightning')];
+      P(s, 2).delayed = [card('lightning')];
+      stack(s, ...Array.from({ length: 12 }, () => card('guard', 'heart', 9)));
+      s = nextTurnOf(s, 1);
+      expect(s.players.map((p) => p.delayed.length)).toEqual([0, 0, 1, 1]);
+    });
+  });
+
   it('a lightning judgment deals lightning damage that spreads', () => {
     let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
     P(s, 1).chained = true;

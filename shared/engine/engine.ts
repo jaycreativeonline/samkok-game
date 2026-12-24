@@ -1012,10 +1012,12 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
       return;
     }
     case 4: {
-      // Judgment phase: resolve delayed tactics, newest first.
-      if (p.delayed.length > 0) {
+      // Judgment phase: resolve delayed tactics, newest first, each once a turn.
+      const next = p.delayed.map((c) => !task.judged?.includes(c.id)).lastIndexOf(true);
+      if (next >= 0) {
         task.stage = 4; // come back here until none are left
-        const card = p.delayed.pop()!;
+        const [card] = p.delayed.splice(next, 1);
+        (task.judged ??= []).push(card.id);
         const kind = kindOf(card);
         // no nullify here: delayed tactics can only be nullified when they are laid down
         s.stack.push({ t: 'effect', eff: { kind, src: p.id, tgt: p.id }, card });
@@ -2372,7 +2374,7 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
 
 function passLightning(s: GameState, from: Player, card: Card) {
   const n = s.players.length;
-  for (let i = 1; i <= n; i++) {
+  for (let i = 1; i < n; i++) {
     const next = s.players[(from.seat + i) % n];
     if (!next.alive) continue;
     if (next.delayed.some((c) => kindOf(c) === 'lightning')) continue;
@@ -2381,7 +2383,10 @@ function passLightning(s: GameState, from: Player, card: Card) {
     fx(s, { kind: 'move', from: from.id, to: next.id, label: 'ฟ้าผ่า', tactic: 'lightning' });
     return;
   }
-  s.discard.push(card);
+  // everyone else has one already: it stays, and comes down again on this player's next turn
+  if (!from.alive) return void s.discard.push(card);
+  from.delayed.unshift(card);
+  log(s, `⚡ ไม่มีใครรับฟ้าผ่าต่อได้ ฟ้าผ่ายังอยู่หน้า ${who(from)} รอตัดสินใหม่เทิร์นถัดไป`);
 }
 
 // ---------------------------------------------------------------- tactics & nullify

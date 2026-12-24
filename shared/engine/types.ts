@@ -164,7 +164,8 @@ export interface EffectInfo {
 
 /** Things the engine must resolve, processed as a stack (last in, first out). */
 export type Task =
-  | { t: 'turnStart'; stage: number }
+  /** `judged`: delayed cards already resolved this turn (a lightning nobody can take stays put until the next one). */
+  | { t: 'turnStart'; stage: number; judged?: number[] }
   | { t: 'turnEnd'; stage: number }
   /** Below an attack made in the play phase: once it resolves, the play phase ends unless more attacks are allowed. */
   | { t: 'strikeEnd'; who: string }
