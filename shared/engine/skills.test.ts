@@ -3418,3 +3418,26 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     expect(me(s, 0).stars!.map((c) => c.def)).toEqual(['nullify']);
   });
 });
+
+describe('จั่วตัดสิน', () => {
+  it('nothing comes between a judgment and its result but a skill that changes it', () => {
+    let seen = 0;
+    let changers = 0;
+    for (let g = 0; g < 24; g++) {
+      const seats: SeatInfo[] = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
+      let s = createGame(seats, g * 91 + 5, { sandbox: { generals: { p1: 'simayigod', p2: 'zhugelianggod', p3: 'zhugeliang' }, hands: { p0: ['lightning', 'confine'], p4: ['lightning', 'rhinoArmor'] } } });
+      for (let i = 0; i < 700 && s.phase !== 'over'; i++) {
+        const open = s.stack.some((t) => t.t === 'judge' && t.card);
+        if (s.prompt?.judging) changers++;
+        if (open) {
+          seen++;
+          expect(s.prompt?.judging, s.prompt?.reason).toBe(true);
+        } else expect(s.prompt?.judging).toBeFalsy();
+        const who = currentActor(s)!;
+        s = applyAction(s, who, botAction(s, who));
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+    expect(changers).toBe(seen);
+  });
+});

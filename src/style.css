@@ -710,7 +710,7 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 .jr-corner { position: absolute; top: 6px; left: 8px; font-weight: 800; font-size: 18px; }
 .jr-suit { font-size: 54px; line-height: 1; }
 .jr-card b { font-family: 'Mitr', sans-serif; font-weight: 500; font-size: 15px; color: #2a1a0e; }
-.jr-result { font-weight: 800; font-size: 17px; }
+.jr-result { font-weight: 800; font-size: 17px; white-space: nowrap; }
 .judge-reveal.good .jr-result { color: #6fe08f; }
 .judge-reveal.bad .jr-result { color: #ff5a4a; }
 @media (max-width: 640px) { .jr-card { width: 92px; height: 132px; } .jr-suit { font-size: 44px; } .jr-title { font-size: 13px; white-space: normal; max-width: 80vw; } }

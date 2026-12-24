@@ -20,7 +20,7 @@ import {
 } from '../shared/engine';
 import { callFn, db, ensureSignedIn } from './firebase';
 import { paced } from './speed';
-import { fxActive } from './pace';
+import { fxActive, judgeShowing } from './pace';
 
 export interface GameClient {
   subscribe(cb: (v: PlayerView) => void): void;
@@ -130,8 +130,8 @@ export class LocalClient implements GameClient {
       this.timer = null;
       const a = currentActor(this.state);
       if (!a || !getPlayer(this.state, a).isBot) return;
-      // wait for the last move to finish playing out on screen (but never forever)
-      if (fxActive() && Date.now() - started < 9000) {
+      // wait for the last move to finish playing out on screen (but never forever), and always for a judgment
+      if ((fxActive() && Date.now() - started < 9000) || judgeShowing()) {
         this.timer = setTimeout(go, 150);
         return;
       }

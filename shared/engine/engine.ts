@@ -2794,6 +2794,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return {
         ...base,
         kind: 'choose',
+        judging: true,
         reason: `ยืมลมตะวันออก: ${who(target)} เปิดตัดสิน${JUDGE_NAME[j.kind]}ได้ ${cardLabel(j.card)} (${judgeGood(j.kind, j.card) ? 'ผลดีต่อเขา' : 'ผลร้ายต่อเขา'}) — เปิดใหม่ไหม?`,
         options: yesNo('ทิ้งแล้วเปิดใหม่', 'ปล่อยไว้'),
       };
@@ -3406,6 +3407,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
         filter: 'any',
         count: 1,
         optional: true,
+        judging: true,
         reason: `ดาราพลิกชะตาฟ้า: ${t.id === p.id ? 'คุณ' : who(t)} เปิดตัดสินฟ้าผ่าได้ ${cardLabel(j.card)} (${judgeGood(j.kind, j.card) ? 'ฟ้าไม่ผ่า' : 'ฟ้าผ่า!'}) ใช้ดวงดาว 1 ใบแทนผลนี้ไหม? (♠ = ฟ้าผ่า)`,
       };
     }
@@ -3424,6 +3426,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
         filter: 'any',
         count: 1,
         optional: true,
+        judging: true,
         reason: `ลิขิตชะตาฟ้า: ${who(t)} เปิดตัดสิน${JUDGE_NAME[j.kind]}ได้ ${cardLabel(j.card)} (${judgeGood(j.kind, j.card) ? 'ผลดีต่อเขา' : 'ผลร้ายต่อเขา'}) — ใช้ดารา 2 อัน เลือกการ์ด 1 ใบจาก 3 ใบบนสุดมาเป็นผลแทน?`,
       };
     }

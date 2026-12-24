@@ -268,6 +268,8 @@ export interface Prompt {
   taken?: number[];
   /** Which round of asking this is, so an answer to an older question is refused. */
   ask?: number;
+  /** Asks whether to change the result of the judgment on show: the only thing that may come between a judgment and its result. */
+  judging?: boolean;
   /** choose: a human draws this themselves by tapping the deck (draw phase / own judgment). */
   tap?: 'draw' | 'judge';
   /** guard: may instead answer with this many cards of any kind (Zhang Fei). */

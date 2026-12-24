@@ -163,6 +163,8 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     sfx('draw');
   };
   let view: PlayerView | null = null;
+  /** While a judgment is on show, the table as it was stays up and what came of it waits here: nobody plays on yet. */
+  let held: PlayerView | null = null;
   let selected: number | null = null;
   let discardSel = new Set<number>();
   let starsOpen = false; // จูกัดเหลียงเทพ: his stars laid open
@@ -190,7 +192,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   };
 
   const selection = (): Selection | null => {
-    if (!view) return null;
+    if (!view || held) return null;
     const v = view;
     const me = v.players.find((p) => p.id === (v.puppetOf ?? v.you))!;
     const pr = v.prompt?.player === v.you ? v.prompt : null;
@@ -232,12 +234,15 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   // A short clock on guard and nullify questions: when it runs out, the answer is "no".
   let askTimer: ReturnType<typeof setTimeout> | null = null;
   let askTick: ReturnType<typeof setInterval> | null = null;
-  const startAskTimer = (v: PlayerView, key: string) => {
+  const stopAskTimer = () => {
     if (askTimer) clearTimeout(askTimer);
     if (askTick) clearInterval(askTick);
     askTimer = askTick = null;
     askDeadline = null;
     autoSkip = false;
+  };
+  const startAskTimer = (v: PlayerView, key: string) => {
+    stopAskTimer();
     const p = v.prompt;
     if (p && p.player === v.you && p.kind === 'choose' && p.tap) {
       // the floating deck draws by itself if you don't tap it in time
@@ -340,7 +345,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       .join('');
   };
   let seenLog: string[] = [];
-  const effects = createFxPlayer(root);
+  const effects = createFxPlayer(root, () => {
+    const v = held;
+    held = null;
+    if (v && root.isConnected) present(v);
+  });
   const draws = createDrawPlayer(root, () => render());
   // tick the game clock once a second without re-rendering the board
   const clockTick = setInterval(() => {
@@ -350,7 +359,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   }, 1000);
 
   const send = async (action: Parameters<GameClient['send']>[0]) => {
-    if (busy || (waitSeq !== null && view?.seq === waitSeq)) return;
+    if (busy || held || (waitSeq !== null && view?.seq === waitSeq)) return;
     busy = true;
     const before = view?.seq ?? null;
     try {
@@ -372,6 +381,24 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   let revealAnimated = false;
   let confirmLeave = false;
   client.subscribe((v) => {
+    effects.update(v);
+    // a judgment is watched to the end before anything goes on (whoever may change its result is asked right after)
+    if (view?.phase === 'play' && effects.judging()) {
+      if (!held) {
+        stopAskTimer();
+        lastPromptKey = '';
+        reset();
+        document.body.classList.remove('has-ask');
+      }
+      held = v;
+      render();
+      return;
+    }
+    held = null;
+    present(v);
+  });
+
+  function present(v: PlayerView) {
     const firstView = view === null;
     view = v;
     if (firstView) chat?.refresh();
@@ -396,7 +423,6 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     document.body.classList.toggle('has-ask', v.prompt?.player === v.you || !!v.prompt?.group?.includes(v.you));
     render();
     askFresh = false;
-    effects.update(v);
     draws.update(v);
     const turnKey = v.phase === 'play' ? `${v.turn}:${v.current}` : null;
     if (turnKey && lastTurnKey !== null && turnKey !== lastTurnKey) {
@@ -408,7 +434,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       sfx(iWon(v) ? 'win' : 'lose');
     }
     if (turnKey) lastTurnKey = turnKey;
-  });
+  }
 
   root.addEventListener('change', (ev) => {
     const el = ev.target as HTMLSelectElement;
@@ -506,6 +532,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (act === 'noop') return;
     if (waitSeq !== null && view.seq === waitSeq && act !== 'leave' && act !== 'stay') return;
     const v = view;
+    if (held && act !== 'leave' && act !== 'stay') return; // everyone waits for the judgment
     const myPrompt = v.prompt?.player === v.you ? v.prompt : null;
     const myTurn = !v.prompt && v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play';
     // นางเจ๋าสี's สะกดใจ: on a bewitched player's turn you act with their cards
@@ -673,7 +700,9 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
       root.innerHTML = `<div class="center-msg">กำลังโหลด…</div>`;
       return;
     }
-    const v = view;
+    // while a judgment is on show: the table as it was, less the cards already played, and no questions
+    const kept = held && new Set([...held.hand, ...held.plans].map((c) => c.id));
+    const v: PlayerView = kept ? { ...view, prompt: null, hand: view.hand.filter((c) => kept.has(c.id)), plans: view.plans.filter((c) => kept.has(c.id)) } : view;
     if (v.phase === 'role') sawRolePhase = true;
     // the card flips once; later re-renders (bots drawing) keep it still
     const reveal = sawRolePhase && !roleRevealed && v.roleDrawn && v.phase !== 'over' ? roleReveal(v, !revealAnimated) : '';
@@ -696,7 +725,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     const others = Array.from({ length: n - 1 }, (_, i) => v.players[(me.seat + 1 + i) % n]);
     const selCard = selected !== null ? [...v.hand, ...v.plans].find((c) => c.id === selected) : undefined;
     const myPrompt = v.prompt?.player === v.you ? v.prompt : null;
-    const myTurn = !v.prompt && v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play';
+    const myTurn = !held && !v.prompt && v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play';
     const actor = myTurn && v.puppetOf ? v.players.find((p) => p.id === v.puppetOf)! : { ...me, sealed: v.sealed === null ? undefined : { card: v.sealed, by: '' } };
     const sel = selection();
     const skillReady = !!skill && !!skill.target && discardSel.size === skill.count;
@@ -747,7 +776,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="table-row">
           <div class="deck-pile" title="กองจั่ว"><span class="cb"></span><span class="cb"></span><span class="cb"></span><b>${v.deckCount}</b></div>
           ${v.generalDeck !== undefined ? `<div class="gdeck-pile" title="กองขุนพล (ร่างแปลงของจอเจ๋าจั่วจากกองนี้)"><span class="gb"></span><span class="gb"></span><span class="gb"></span><b>${v.generalDeck}</b><small>กองขุนพล</small></div>` : ''}
-          <div class="status ${myPrompt ? 'asking' : myTurn ? 'my-turn' : ''}">${statusHtml(v, me, myPrompt, myTurn, selCard, sel, skill, altMode, discardSel.size, skillReady)}</div>
+          <div class="status ${myPrompt ? 'asking' : myTurn ? 'my-turn' : ''}">${held ? '<b class="alert">🎴 เปิดการ์ดตัดสิน — ทุกคนรอดูผลก่อน…</b>' : statusHtml(v, me, myPrompt, myTurn, selCard, sel, skill, altMode, discardSel.size, skillReady)}</div>
           <div class="discard-pile" title="การ์ดที่ถูกทิ้งล่าสุด">${v.discardTop ? cardMini(v.discardTop) : '<span class="muted">กองทิ้ง</span>'}</div>
         </div>
         ${
@@ -1182,6 +1211,7 @@ function statusHtml(
       return `${tagNames(head, v)} — รอ ${names} ตัดสินใจ${what} (ทุกคนตอบพร้อมกัน)…`;
     }
     const p = v.players.find((x) => x.id === v.prompt!.player)!;
+    if (v.prompt.judging) return `🎴 รอ ${who(p, v)} ตัดสินใจว่าจะเปลี่ยนผลตัดสินไหม…`;
     return `รอ ${who(p, v)} ตัดสินใจ…`;
   }
   if (myTurn) {

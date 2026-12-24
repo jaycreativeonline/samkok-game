@@ -16,10 +16,15 @@ const gearName = (def: string) => CARD_DEFS[def as keyof typeof CARD_DEFS]?.name
  * Events arrive in batches (a bot burst online); they are queued and played one after another.
  */
 
-export function createFxPlayer(root: HTMLElement) {
+/** How long a judgment stays up: close to the same on every screen, whatever speed each player chose. */
+const judgeMs = () => Math.min(2600, Math.max(2000, paced(2600)));
+
+export function createFxPlayer(root: HTMLElement, onJudged: () => void = () => {}) {
   let last: number | null = null;
   const queue: Fx[] = [];
   let busy = false;
+  /** A judgment card is up in the middle right now. */
+  let judgeUp = false;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   let layer = document.querySelector<HTMLDivElement>('.fx-layer');
@@ -1423,7 +1428,7 @@ fireBurst(L, to, paced(1100), at);
         if (e.label === 'ฟ้าผ่า' && !e.good && !reduced) bolt(to, paced(900));
         // a small tag over the judged player…
         const el = spawn(`fx-pill ${e.good ? 'good' : 'bad'}`, e.good ? '✓' : '✗', to, 0, -to.height / 2);
-        done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: paced(2600) }));
+        done(el, el.animate([{ transform: 'translate(-50%,-50%) rotateY(90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotateY(0)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: judgeMs() }));
         glow(e.to, e.good ? 'rgba(111,224,143,.8)' : 'rgba(255,90,74,.8)');
         // …and the card itself, big in the middle, so the whole table sees what came up
         if (e.card) {
@@ -1438,52 +1443,91 @@ fireBurst(L, to, paced(1100), at);
             <div class="jr-result">${e.label === 'เกราะหนังแรด' ? (e.good ? '✓ สีแดง — เกราะกันได้' : '✗ สีดำ — เกราะกันไม่ได้') : `${e.good ? '✓ ผลดีต่อ' : '✗ ผลร้ายต่อ'} ${esc(name)}`}</div>`;
           L.appendChild(box);
           const card = box.querySelector<HTMLElement>('.jr-card')!;
-          card.animate([{ transform: 'rotateY(180deg) scale(.7)' }, { transform: 'rotateY(0) scale(1.08)', offset: 0.7 }, { transform: 'rotateY(0) scale(1)' }], { duration: paced(650), easing: 'ease-out', fill: 'backwards' });
-          done(box, box.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: paced(2600) }));
+          if (!reduced) card.animate([{ transform: 'rotateY(180deg) scale(.7)' }, { transform: 'rotateY(0) scale(1.08)', offset: 0.7 }, { transform: 'rotateY(0) scale(1)' }], { duration: paced(650), easing: 'ease-out', fill: 'backwards' });
+          done(box, box.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: judgeMs() }));
         }
-        return paced(e.card ? 1900 : 800);
+        // the last one stays up in full; before another, it makes way a little sooner
+        return e.card ? (queue.some((x) => x.kind === 'judge') ? judgeMs() * 0.75 : judgeMs()) : paced(800);
       }
     }
     return 0;
   }
 
+  const judging = () => judgeUp || queue.some((e) => e.kind === 'judge');
+
   const next = () => {
+    if (judgeUp) {
+      judgeUp = false;
+      // everyone has seen the last result: the table may go on
+      if (!judging()) onJudged();
+    }
     const e = queue.shift();
     if (!e) {
       busy = false;
       return;
     }
     busy = true;
-    const wait = play(e);
+    judgeUp = e.kind === 'judge';
+    let wait = 0;
+    try {
+      wait = play(e);
+    } catch (err) {
+      console.error('fx', err); // a broken effect must never hold up the table
+    }
     setTimeout(next, wait);
   };
 
-  setFxProbe(() => busy || queue.length > 0 || !!(centre && centre.isConnected));
+  setFxProbe(() => busy || queue.length > 0 || !!(centre && centre.isConnected), judging);
+
+  /** Drop the oldest effects beyond `max`, but never a judgment: everyone gets to see those. */
+  const trim = (list: Fx[], max: number) => {
+    let extra = list.length - max;
+    return extra <= 0 ? list : list.filter((e) => e.kind === 'judge' || extra-- <= 0);
+  };
 
   return {
+    /** A judgment is on show, or about to be. */
+    judging,
     update(v: PlayerView) {
       warmUp((v.players ?? []).map((p) => p.general));
       const list = v.fx ?? [];
       latest = list;
       const top = list.length ? list[list.length - 1].n : 0;
-      if (last === null || reduced) {
+      if (last !== null && reduced) {
+        // no animations wanted, but a judgment is still shown to everyone
+        queue.push(...list.filter((e) => e.n > last! && e.kind === 'judge'));
+        last = Math.max(last, top);
+        if (queue.length && !busy) {
+          busy = true;
+          setTimeout(next, 30);
+        }
+        return;
+      }
+      if (last === null) {
         last = top; // nothing replays when the board first opens
         // ...except จอเจ๋า's first forms, dealt as the game starts, so everyone sees the general deck at work
         if (!reduced && v.turn <= 1 && v.phase === 'play') {
           queue.push(...list.filter((e) => e.kind === 'forms'));
-          if (queue.length && !busy) setTimeout(next, 600);
+          if (queue.length && !busy) {
+            busy = true;
+            setTimeout(next, 600);
+          }
         }
         return;
       }
       const fresh = list.filter((e) => e.n > last! && e.kind !== 'draw'); // draws fly in draw.ts
       last = Math.max(last, top);
       // far behind (tab was hidden): only the last few are worth showing
-      queue.push(...fresh.slice(-12));
-      if (queue.length > 16) queue.splice(0, queue.length - 16);
-      if (!busy) setTimeout(next, 30); // let the board render first
+      queue.push(...trim(fresh, 12));
+      queue.splice(0, queue.length, ...trim(queue, 16));
+      if (!busy) {
+        busy = true;
+        setTimeout(next, 30); // let the board render first
+      }
     },
     stop() {
       queue.length = 0;
+      judgeUp = false;
       L.innerHTML = '';
     },
   };
