@@ -1218,7 +1218,7 @@ button.tag.tag-form:hover { filter: brightness(1.2); }
 .gc-skills.brief .gc-sk-text div::after { content: ' '; }
 .gc-skills.names .gc-sk-text { display: none; }
 /* chains (z-index 6) pass behind the words and buttons, not over them */
-.table-row > .status { position: relative; z-index: 7; }
+.ask-float { z-index: 8; }
 section.mine > .btn.end-turn { z-index: 7; }
 
 /* จูกัดเหลียงเทพ's stars */

@@ -46,7 +46,7 @@ export function drawChains(root: HTMLElement) {
   }
 
   const boxes = panels.map(boxOf);
-  const soft = [...root.querySelectorAll('.status, .deck-pile, .gdeck-pile, .discard-pile, .hand, .log-wrap')].map(boxOf).filter((b) => b.r > b.l && b.b > b.t);
+  const soft = [...root.querySelectorAll('.status-slot, .deck-pile, .gdeck-pile, .discard-pile, .hand, .log-wrap')].map(boxOf).filter((b) => b.r > b.l && b.b > b.t);
   const bounds: Box = { l: 6, t: Math.min(...boxes.map((b) => b.t)) - 14, r: document.documentElement.clientWidth - 6, b: Math.max(...boxes.map((b) => b.b)) + 14 };
   const key = JSON.stringify([groups, boxes, soft, bounds], (_, x) => (typeof x === 'number' ? Math.round(x) : x));
   if (key !== last.key) {

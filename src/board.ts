@@ -752,8 +752,6 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         </div>
       </header>
       ${turnOrder(v)}
-      ${v.table.length ? `<div class="lecture-table" title="บรรยายคัมภีร์: แต่ละคนเลือกเก็บ 1 ใบ">📖 บรรยายคัมภีร์ ${v.table.map((c) => cardMini(c)).join(' ')}</div>` : ''}
-      ${myTurn && v.puppetOf ? `<div class="lecture-table puppet-note">💋 สะกดใจ: คุณกำลังเล่นช่วงเล่นการ์ดแทน ${pname(v.players.find((p) => p.id === v.puppetOf)!)} — การ์ดด้านล่างเป็นของเขา</div>` : ''}
       ${(() => {
         const q = `${myPrompt?.reason ?? ''} ${sel?.label ?? ''} ${skill?.label ?? ''}`;
         pickBadge = /ทิ้ง/.test(q) ? '🗑 ทิ้ง' : /มอบ|ให้/.test(q) ? '🎁 มอบให้' : '✓ เลือก';
@@ -776,9 +774,11 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="table-row">
           <div class="deck-pile" title="กองจั่ว"><span class="cb"></span><span class="cb"></span><span class="cb"></span><b>${v.deckCount}</b></div>
           ${v.generalDeck !== undefined ? `<div class="gdeck-pile" title="กองขุนพล (ร่างแปลงของจอเจ๋าจั่วจากกองนี้)"><span class="gb"></span><span class="gb"></span><span class="gb"></span><b>${v.generalDeck}</b><small>กองขุนพล</small></div>` : ''}
+          <!-- questions and messages float up over the table from here; the row itself never changes height -->
+          <div class="status-slot"><div class="ask-float">
+      ${v.table.length ? `<div class="lecture-table" title="บรรยายคัมภีร์: แต่ละคนเลือกเก็บ 1 ใบ">📖 บรรยายคัมภีร์ ${v.table.map((c) => cardMini(c)).join(' ')}</div>` : ''}
+      ${myTurn && v.puppetOf ? `<div class="lecture-table puppet-note">💋 สะกดใจ: คุณกำลังเล่นช่วงเล่นการ์ดแทน ${pname(v.players.find((p) => p.id === v.puppetOf)!)} — การ์ดด้านล่างเป็นของเขา</div>` : ''}
           <div class="status ${myPrompt ? 'asking' : myTurn ? 'my-turn' : ''}">${held ? '<b class="alert">🎴 เปิดการ์ดตัดสิน — ทุกคนรอดูผลก่อน…</b>' : statusHtml(v, me, myPrompt, myTurn, selCard, sel, skill, altMode, discardSel.size, skillReady)}</div>
-          <div class="discard-pile" title="การ์ดที่ถูกทิ้งล่าสุด">${v.discardTop ? cardMini(v.discardTop) : '<span class="muted">กองทิ้ง</span>'}</div>
-        </div>
         ${
           sel?.tray
             ? `${sel.title ? `<div class="tray-title">${esc(sel.title)}</div>` : ''}<div class="tray">${(sel.shown ?? sel.pool).length === 0 ? '<div class="empty">ไม่มีการ์ดให้เลือก</div>' : ''}${(sel.shown ?? sel.pool)
@@ -786,6 +786,9 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
                 .join('')}</div>`
             : ''
         }
+          </div></div>
+          <div class="discard-pile" title="การ์ดที่ถูกทิ้งล่าสุด">${v.discardTop ? cardMini(v.discardTop) : '<span class="muted">กองทิ้ง</span>'}</div>
+        </div>
         <div class="log-wrap"><div class="log-title">บันทึกศึก <button class="btn small ghost log-close" data-act="log">✕ ปิด</button></div><ol class="log"></ol></div>
       </section>
       <section class="mine ${v.players[v.current]?.id === (v.puppetOf ?? v.you) && v.phase === 'play' ? 'my-turn' : ''}">
