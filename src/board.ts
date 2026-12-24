@@ -448,6 +448,13 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     if (!el || !view) return;
     const act = el.dataset.act!;
     if (Date.now() - promptAt < GUARD_MS && ANSWER_ACTS.has(act)) return;
+    if (act === 'readCard') {
+      const id = Number(el.dataset.id);
+      const sel = selection();
+      const c = [...view.hand, ...view.plans, ...view.stars, ...(sel?.shown ?? []), ...(sel?.pool ?? [])].find((x) => x.id === id);
+      if (c) readCard(c);
+      return;
+    }
     if (act === 'zoomCard') {
       zoomCard(el, view);
       return;
@@ -1045,11 +1052,12 @@ function handCard(c: Card, usable: boolean, selected: boolean, picked: boolean, 
   const def = CARD_DEFS[c.def];
   return `
     <button class="card ${isRed(c) ? 'red' : ''} kind-${def.kind} ${usable ? 'usable' : 'dim'} ${selected ? 'selected' : ''} ${picked ? 'discarding' : ''} ${plan ? 'plan' : ''} ${arriving.has(c.id) ? 'arriving' : ''}"
-      data-act="${act}" data-id="${c.id}"${act === 'card' ? '' : ` title="${esc(def.text)}"`}>
+      data-act="${act}" data-id="${c.id}">
       <span class="c-art" style="background-image:url('${import.meta.env.BASE_URL}art/cards-shadow/${c.def}.jpg')"></span>
       <span class="c-corner">${SUIT_SYMBOL[c.suit]}${RANK[c.rank]}</span>
       <span class="c-name">${esc(def.name)}</span>
-      <span class="c-text">${plan ? '📜 การ์ดแผน · ' : ''}${esc(def.text)}</span>
+      <span class="c-text">${plan ? '📜 การ์ดแผน · ' : ''}${esc(def.short)}</span>
+      <span class="c-zoom" data-act="readCard" data-id="${c.id}" role="button" aria-label="ดูการ์ด ${esc(def.name)} เต็มใบ">🔍</span>
       ${picked ? `<span class="pick-badge">${pickBadge}</span>` : ''}
     </button>`;
 }
@@ -1756,6 +1764,22 @@ function formSkillCard(general: string, key: string, v: PlayerView, pid?: string
   note.className = 'gzoom-note';
   note.innerHTML = `🎭 ${who ? `${pname(who)}${who.id === v.you ? ' (คุณ)' : ''}` : 'จอเจ๋า'} แปลงเป็น<b>${esc(GENERALS[general].name)}</b> ใช้สกิล <b>${esc(sk?.name ?? '')}</b> จนกว่าจะเลือกสกิลใหม่`;
   box.insertBefore(note, box.querySelector('.gcard'));
+}
+
+/** The magnifier on a card: the whole card, big, with its full rules. Closes on a tap anywhere or Esc. */
+function readCard(c: Card) {
+  document.querySelector('.gzoom')?.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'gzoom card-zoom';
+  wrap.innerHTML = `<button class="gzoom-close" aria-label="ปิด">✕</button>${cardFace(c, 'zoom-face')}`;
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  const close = () => {
+    wrap.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  wrap.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(wrap);
 }
 
 /** The enlarged card's skill box: small and scrolling, or opened to show every skill. Kept for the next card. */
