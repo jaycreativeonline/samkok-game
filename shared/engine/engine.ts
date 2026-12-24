@@ -1,4 +1,5 @@
 import { buildDeck, CARD_DEFS, SWORDS, cardLabel, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter, SUIT_SYMBOL } from './cards';
+import { noteDeed } from './suspicion';
 import { GENERALS, GOD_TOKENS, MAX_STARS, hasSkill, isFemale, kingdomOf, skillDef, type SkillKey } from './generals';
 import { randInt, shuffle } from './rng';
 import { activeSkills, answersPrompt, cannotPlayReason, distance, weaponOf, handLimit, inKun, inPeng, inRange, skillSpec, skillTargets, strikeLimit, targetsFor, validTargets, redBlackLeft } from './rules';
@@ -108,7 +109,7 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
     winner: null,
     turn: 1,
     seq: 0,
-    heat: {},
+    deeds: {},
   };
   if (opts.timers) s.timers = cleanTimers(opts.timers);
   s.deck = shuffle(s, buildDeck());
@@ -120,7 +121,6 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
   if (opts.drawRoles) {
     // Everyone sits at a random seat with no role yet; the cards lie face down and each player takes one.
     s.players = seats.map((info, seat) => newPlayer(info, seat, 'rebel'));
-    for (const p of s.players) s.heat[p.id] = 0;
     s.phase = 'role';
     s.roleDeck = roles;
     // humans draw first, in a random order of their own
@@ -147,7 +147,6 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
     const rulerAt = roles.indexOf('ruler');
     const order = seats.map((_, i) => (i + rulerAt) % seats.length);
     s.players = order.map((seatIdx, seat) => newPlayer(seats[seatIdx], seat, roles[seatIdx]));
-    for (const p of s.players) s.heat[p.id] = 0;
     s.phase = 'pick';
     const chosen = opts.sandbox.generals ?? {};
     const taken = new Set(Object.values(chosen).filter((g) => GENERALS[g]));
@@ -162,7 +161,6 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
   const rulerIdx = roles.indexOf('ruler');
   const order = seats.map((_, i) => (i + rulerIdx) % seats.length);
   s.players = order.map((seatIdx, seat) => newPlayer(seats[seatIdx], seat, roles[seatIdx]));
-  for (const p of s.players) s.heat[p.id] = 0;
   beginGenerals(s, opts.pickGenerals !== false);
   return s;
 }
@@ -838,7 +836,7 @@ function doJade(s: GameState, lb: Player, act: JadeAct) {
       if (t?.alive) {
         heal(s, t, 1);
         drawLog(s, t, 2, `${name} (จาก ${who(lb)}): ฟื้นพลังชีวิต 1 หน่วย และ`);
-        if (t.id !== lb.id) friendlyHeat(s, lb, t);
+        if (t.id !== lb.id) noteDeed(s, lb.id, t.id, 'help');
       }
       return;
     case 'jadeSave':
@@ -846,13 +844,13 @@ function doJade(s: GameState, lb: Player, act: JadeAct) {
         t.hp += 1;
         fx(s, { kind: 'heal', from: lb.id, to: t.id, label: '+1' });
         drawLog(s, t, 2, `${JADE_NAME.jade4} (จาก ${who(lb)}): พลังชีวิต +1 และ`);
-        if (t.id !== lb.id) friendlyHeat(s, lb, t);
+        if (t.id !== lb.id) noteDeed(s, lb.id, t.id, 'help');
       }
       return;
     case 'jade5':
       if (t?.alive) {
         log(s, `👑 ${who(lb)} ใช้${name} กับ ${who(t)}`);
-        if (t.id !== lb.id) adjustHeat(s, lb, t);
+        if (t.id !== lb.id) noteDeed(s, lb.id, t.id, 'attack');
         pushEffect(s, { kind: 'godStrip', src: lb.id, tgt: t.id }, `${name} ของ ${who(lb)} ต่อ ${who(t)}`);
       }
       return;
@@ -911,18 +909,6 @@ export function playController(s: GameState): string | null {
   if (!cur?.controlledBy || s.prompt || s.stack.length || s.phase !== 'play') return null;
   const c = s.players.find((x) => x.id === cur.controlledBy);
   return c?.alive ? c.id : null;
-}
-
-function adjustHeat(s: GameState, src: Player, tgt: Player) {
-  if (src.id === tgt.id) return;
-  if (tgt.role === 'ruler') s.heat[src.id] += 2;
-  else if (s.heat[tgt.id] > 0) s.heat[src.id] -= 1;
-  else if (s.heat[tgt.id] < 0) s.heat[src.id] += 1;
-}
-
-function friendlyHeat(s: GameState, src: Player, tgt: Player) {
-  if (src.id === tgt.id) return;
-  if (tgt.role === 'ruler') s.heat[src.id] -= 1;
 }
 
 function choice(s: GameState, key: string, whoId: string, data: object = {}) {
@@ -1559,7 +1545,7 @@ function launchStrike(
     src.feign = undefined;
     feigned = true;
   }
-  adjustHeat(s, src, tgt);
+  noteDeed(s, src.id, tgt.id, 'attack');
   const rebelBone = boneActive(s, src);
   const hulao = twoGuards(s, src);
   const twoName = rebelBone && !hasSkill(src, 'hulao') ? 'กระดูกกบฏ' : rageHalberd(src) ? 'ทวนกรีดนภา' : 'ศึกด่านหูเหลา';
@@ -2468,7 +2454,7 @@ function useTactic(s: GameState, me: Player, kind: CardKind, target: Player | un
     // nullify only now, while it is being laid down; at judgment it can't be stopped
     pushEffect(s, { kind, src: me.id, tgt: me.id, place: true }, `${name} ของ ${who(me)}`, card!);
   } else if (kind === 'confine') {
-    adjustHeat(s, me, target!);
+    noteDeed(s, me.id, target!.id, 'attack');
     pushEffect(s, { kind, src: me.id, tgt: target!.id, place: true }, `${name} ของ ${who(me)} ต่อ ${who(target!)}`, card!);
     onTargeted(s, me, target!, kind, suit);
   } else {
@@ -2496,8 +2482,8 @@ function useTactic(s: GameState, me: Player, kind: CardKind, target: Player | un
         break;
       default:
         log(s, `${who(me)} ใช้${name} กับ ${who(target!)}`);
-        if (kind === 'alliance') friendlyHeat(s, me, target!);
-        else adjustHeat(s, me, target!);
+        if (kind === 'alliance') noteDeed(s, me.id, target!.id, 'help');
+        else noteDeed(s, me.id, target!.id, 'attack');
         pushEffect(s, { kind, src: me.id, tgt: target!.id, cardId: card?.id }, `${name} ของ ${who(me)} ต่อ ${who(target!)}`);
         onTargeted(s, me, target!, kind, suit);
     }
@@ -3508,7 +3494,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (opt && opt !== 'no') {
         const t = getPlayer(s, opt);
         heal(s, t, 1);
-        friendlyHeat(s, me, t);
+        noteDeed(s, me.id, t.id, 'help');
         log(s, `🌿 ${who(me)} หมอเทวดา: ${who(t)} ฟื้นพลังชีวิต 1 หน่วย`);
       }
       return;
@@ -3717,7 +3703,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       return;
     case 'recommend': {
       const t = getPlayer(s, opt!);
-      friendlyHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'help');
       drawLog(s, t, 2, `แนะนำคนเก่ง (จาก ${who(me)}):`);
       return;
     }
@@ -3830,7 +3816,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       s.reveal = null;
       const from = getPlayer(s, d.from);
       giveCard(from, me, cards[0].id);
-      friendlyHeat(s, from, me);
+      noteDeed(s, from.id, me.id, 'help');
       log(s, `🍐 ${who(me)} เลือกการ์ด 1 ใบจาก ${who(from)}`);
       if (from.alive) drawLog(s, from, 1, 'แบ่งสาลี่: จั่วเพิ่ม');
       return;
@@ -4008,7 +3994,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'fullHouseGive': {
       const to = getPlayer(s, d.to);
       for (const c of cards) giveCard(me, to, c.id);
-      friendlyHeat(s, me, to);
+      noteDeed(s, me.id, to.id, 'help');
       fx(s, { kind: 'steal', from: me.id, to: to.id, label: 'แขกเต็มบ้าน' });
       log(s, `🍶 ${who(me)} แขกเต็มบ้านเหล้าเต็มจอก: มอบการ์ด ${cards.length} ใบให้ ${who(to)}`);
       return;
@@ -4096,7 +4082,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (opt !== 'yes' || !dmg) return;
       ls.roundUsed.push('throneProp');
       dmg.tgt = me.id;
-      friendlyHeat(s, me, ls);
+      noteDeed(s, me.id, ls.id, 'help');
       log(s, `⭐ ${who(me)} ขุนนางค้ำบัลลังก์: รับดาเมจแทน ${who(ls)}`);
       drawLog(s, me, 2, 'ขุนนางค้ำบัลลังก์:');
       return;
@@ -4107,7 +4093,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (opt !== 'yes' || !dmg) return;
       me.roundUsed.push('rescueLord');
       dmg.tgt = me.id;
-      friendlyHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'help');
       log(s, `🔴 ${who(me)} ฝ่าวงล้อมช่วยนาย: รับดาเมจแทน ${who(t)}`);
       drawLog(s, me, 2, 'ฝ่าวงล้อมช่วยนาย:');
       return;
@@ -4132,7 +4118,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (!cards.length) return;
       const t = getPlayer(s, d.who);
       giveCard(me, t, cards[0].id);
-      friendlyHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'help');
       log(s, `📚 ${who(me)} ครูไม่ทิ้งศิษย์: มอบการ์ด 1 ใบให้ ${who(t)}`);
       return;
     }
@@ -4154,7 +4140,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       me.gameUsed.push('guardLord');
       t.hp = 1;
       fx(s, { kind: 'heal', from: me.id, to: t.id, label: '1' });
-      friendlyHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'help');
       log(s, `⭐ ${who(me)} พิทักษ์นาย: เสียพลังชีวิต 1 หน่วย ให้ ${who(t)} กลับมามีพลังชีวิต 1 หน่วย`);
       s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
       return;
@@ -4205,7 +4191,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
     case 'fluteHeal': {
       const t = getPlayer(s, opt!);
       heal(s, t, 1);
-      if (t.id !== me.id) friendlyHeat(s, me, t);
+      if (t.id !== me.id) noteDeed(s, me.id, t.id, 'help');
       log(s, `🎵 ${who(me)} ขลุ่ยสิบแปดท่อน: ${who(t)} ฟื้นพลังชีวิต 1 หน่วย (→ ${t.hp})`);
       return;
     }
@@ -4216,10 +4202,10 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       const [kind, id] = opt!.split(':');
       const t = getPlayer(s, id);
       if (kind === 'draw') {
-        if (t.id !== me.id) friendlyHeat(s, me, t);
+        if (t.id !== me.id) noteDeed(s, me.id, t.id, 'help');
         drawLog(s, t, 1, `สองพี่น้องสองแผน (ไขว่เหลียง จาก ${who(me)}):`);
       } else {
-        adjustHeat(s, me, t);
+        noteDeed(s, me.id, t.id, 'attack');
         log(s, `🟢 ${who(me)} สองพี่น้องสองแผน (ไขว่โอ๊ด): ${who(t)} ต้องทิ้งการ์ด 1 ใบ`);
         choice(s, 'forceDiscard', t.id, { count: 1, why: 'ไขว่โอ๊ด', zone: 'usable', by: me.id });
       }
@@ -4253,7 +4239,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       if (i < 0) return;
       const t = getPlayer(s, opt!);
       const [card] = s.discard.splice(i, 1);
-      if (t.id !== me.id) friendlyHeat(s, me, t);
+      if (t.id !== me.id) noteDeed(s, me.id, t.id, 'help');
       equipTo(s, t, card, me);
       return;
     }
@@ -4349,7 +4335,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       dmg.cancelled = true;
       log(s, `⚜️ ${who(me)} ยอมให้ข้าทรยศคนทั้งโลก: โยนความเสียหาย ${dmg.n} หน่วยไปให้ ${who(t)}`);
       fx(s, { kind: 'move', from: me.id, to: t.id, label: '⚜️ ทรยศ!' });
-      adjustHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'attack');
       s.stack.splice(s.stack.indexOf(dmg), 0, { t: 'damage', src: dmg.src, tgt: t.id, n: dmg.n, via: dmg.via, el: dmg.el, cards: dmg.cards });
       return;
     }
@@ -4484,7 +4470,7 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       const c = removeCard(t, d.order[Number(opt!.slice(5))]);
       s.discard.push(c);
       destroyFx(s, me, t, c, 'แดงทลาย');
-      adjustHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'attack');
       log(s, `⭐ ${who(me)} แดงทลาย: ทิ้ง ${cardLabel(c)} ของ ${who(t)}`);
       afterLoss(s, t, me, { hand: true, cards: [c] });
       return;
@@ -4717,7 +4703,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
       }
       dying.hp += 1;
       fx(s, { kind: 'heal', from: me.id, to: dying.id, label: '+1' });
-      if (dying.role === 'ruler' && me.id !== dying.id) s.heat[me.id] -= 2;
+      noteDeed(s, me.id, dying.id, 'help', 2);
       const spear = kindOf(card) !== 'elixir' && hasSkill(me, 'fourSpears');
       const adou = kindOf(card) !== 'elixir' && !spear && !(hasSkill(me, 'fiveBeasts') && isRed(card)) && hasSkill(me, 'protectADou') && card.suit === 'heart';
       if (adou) me.roundUsed.push('protectADou');
@@ -4912,7 +4898,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       me.hand.push(...got);
       log(s, `✨ ${who(me)} รัฐประหารสุสานเกาผิง: ยึดการ์ดทั้งหมด ${got.length} ใบของ ${who(t)}`);
       fx(s, { kind: 'steal', from: t.id, to: me.id, label: '✨ รัฐประหารสุสานเกาผิง' });
-      adjustHeat(s, me, t);
+      noteDeed(s, me.id, t.id, 'attack');
       s.stack.push({ t: 'damage', src: me.id, tgt: t.id, n: 1, via: 'loss' });
       if (got.length) afterLoss(s, t, me, { take: true, hand: true, cards: got });
       return;
@@ -4956,7 +4942,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       spendTok(s, me, 2, 'ทวนกรีดนภา');
       log(s, `⚔ ${who(me)} ทวนกรีดนภา: ท้าสู้กับ ${who(target!)} (${who(target!)} ต้องออกการ์ดโจมตีก่อน)`);
       fx(s, { kind: 'tactic', from: me.id, to: target!.id, tactic: 'duel', label: '💢 ทวนกรีดนภา' });
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       s.stack.push({ t: 'duel', src: me.id, tgt: target!.id, turnOf: target!.id, rage: true });
       return;
     case 'godWrath': {
@@ -5022,7 +5008,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       me.turnUsed.push('invest');
       giveCard(me, target!, cards[0].id);
       me.invest = target!.id;
-      friendlyHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'help');
       log(s, `💰 ${who(me)} ลงทุนคน: มอบการ์ด 1 ใบให้ ${who(target!)}`);
       return;
     }
@@ -5030,7 +5016,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       me.turnUsed.push('gift');
       giveCard(me, target!, cards[0].id);
       me.noStrikeFemale = true;
-      friendlyHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'help');
       drawLog(s, me, 2, `ของกำนัลแด่นารี: มอบการ์ดให้ ${who(target!)} แล้ว`);
       return;
     }
@@ -5042,7 +5028,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     }
     case 'palaceSpy': {
       me.turnUsed.push('palaceSpy');
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       s.reveal = { player: me.id, cards: [...target!.hand] };
       log(s, `🕵️ ${who(me)} สายลับในวัง: ดูการ์ดในมือของ ${who(target!)}`);
       choice(s, 'spyTake', me.id, { tgt: target!.id });
@@ -5116,7 +5102,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'teaComfort': {
       me.turnUsed.push('teaComfort');
       giveCard(me, target!, cards[0].id);
-      friendlyHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'help');
       if (target!.hp < target!.maxHp) {
         heal(s, target!, 1);
         log(s, `🍵 ${who(me)} ${sname}: มอบ ${cardLabel(cards[0])} ให้ ${who(target!)} ฟื้นพลังชีวิต 1 หน่วย`);
@@ -5126,7 +5112,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'taiping': {
       me.turnUsed.push('taiping');
       discardFrom(s, me, cards[0].id);
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       log(s, `☯ ${who(me)} ${sname}: ทิ้ง ${cardLabel(cards[0])} เรียกสายฟ้าใส่ ${who(target!)}`);
       s.stack.push({ t: 'judge', who: me.id, kind: 'taiping', card: null, asked: false, about: target!.id });
       return;
@@ -5151,21 +5137,21 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'sevenSteps': {
       me.turnUsed.push('sevenSteps');
       discardFrom(s, me, cards[0].id);
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       choice(s, 'sevenStepsType', me.id, { tgt: target!.id });
       return;
     }
     case 'careForHeir': {
       me.turnUsed.push('careForHeir');
       for (const c of cards) giveCard(me, target!, c.id);
-      friendlyHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'help');
       heal(s, me, 1);
       log(s, `👶 ${who(me)} ${sname}: มอบการ์ด 2 ใบให้ ${who(target!)} แล้วฟื้นพลังชีวิต 1 หน่วย (→ ${me.hp})`);
       return;
     }
     case 'ratCase': {
       me.turnUsed.push('ratCase');
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       log(s, `🐀 ${who(me)} ${sname}: ดูการ์ดในมือของ ${who(target!)}`);
       choice(s, 'ratCaseTake', me.id, { tgt: target!.id });
       return;
@@ -5180,7 +5166,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'chengduEdict': {
       me.turnUsed.push('chengduEdict');
       target!.bonusNext = (target!.bonusNext ?? 0) + 1;
-      friendlyHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'help');
       log(s, `👑 ${who(me)} ${sname}: เทิร์นถัดไปของ ${who(target!)} โจมตีได้เพิ่ม 1 ครั้ง`);
       return;
     }
@@ -5213,7 +5199,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'vanguardOpen': {
       me.turnUsed.push('vanguardOpen');
       discardFrom(s, me, cards[0].id);
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       choice(s, 'vanguardPick', me.id, { tgt: target!.id });
       return;
     }
@@ -5242,7 +5228,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       if ((me.tokens ?? 0) < 3) throw new GameError('ต้องมีโทเคนทัพเหนือ 3 อัน');
       me.tokens = (me.tokens ?? 0) - 3;
       me.turnUsed.push('northernAdvance');
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       log(s, `⭐ ${who(me)} ${sname}: ทิ้งโทเคน 3 อัน ทำดาเมจ 1 หน่วยกับ ${who(target!)}`);
       fx(s, { kind: 'tactic', from: me.id, to: target!.id, label: sname });
       s.stack.push({ t: 'damage', src: me.id, tgt: target!.id, n: 1, via: 'skill' });
@@ -5252,7 +5238,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
       me.turnUsed.push('escort');
       discardFrom(s, me, cards[0].id);
       target!.escorted = me.id;
-      if (target!.id !== me.id) friendlyHeat(s, me, target!);
+      if (target!.id !== me.id) noteDeed(s, me.id, target!.id, 'help');
       log(s, `🛡️ ${who(me)} ${sname}: ดาเมจครั้งแรกที่ ${who(target!)} ได้รับก่อนเทิร์นหน้าของ ${who(me)} −1`);
       return;
     }
@@ -5271,13 +5257,13 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
     case 'bewitch': {
       me.gameUsed.push('bewitch');
       target!.controlledBy = me.id;
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       log(s, `💫 ${who(me)} ${sname}: ${who(me)} จะเป็นคนเล่นช่วงเล่นการ์ดในเทิร์นถัดไปของ ${who(target!)}`);
       return;
     }
     case 'sealPlan': {
       me.turnUsed.push('sealPlan');
-      adjustHeat(s, me, target!);
+      noteDeed(s, me.id, target!.id, 'attack');
       log(s, `🟢 ${who(me)} ${sname}: ดูการ์ดในมือของ ${who(target!)}`);
       choice(s, 'sealPick', me.id, { tgt: target!.id });
       return;
@@ -5318,7 +5304,7 @@ function useSkill(s: GameState, me: Player, key: string, cardIds: number[], targ
         if (p.alive && strippable(p).length > 0) victims.push(p);
       }
       for (const v of victims.reverse()) {
-        adjustHeat(s, me, v);
+        noteDeed(s, me.id, v.id, 'attack');
         choice(s, 'burnPick', v.id);
       }
       return;

@@ -340,8 +340,8 @@ export interface GameState {
   winner: Winner | null;
   turn: number;
   seq: number;
-  /** Public "hostility towards the ruler" estimate, used by bots. >0 looks rebel, <0 looks loyal. */
-  heat: Record<string, number>;
+  /** Who attacked or helped whom so far (all public), for the bots: deeds[doer][target]. Older games have none. */
+  deeds?: Record<string, Record<string, [number, number, number, number]>>;
 }
 
 export type Action =

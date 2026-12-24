@@ -2,15 +2,17 @@ import { CARD_DEFS, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter } fr
 import { askedState, currentActor, getPlayer, judgeGood, playController, seatsOf, zoneCards } from './engine';
 import { hasSkill, isFemale } from './generals';
 import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, inRange, skillTargets, strikeLimit, validTargets } from './rules';
+import { lean, readPlayers, rebelsMayRemain, type Read } from './suspicion';
 import type { Action, Card, EffectInfo, GameState, Player } from './types';
 
 /**
  * A simple rule-based bot. It only uses information its player could know:
- * its own hand and role, public roles (ruler / dead players) and the public "heat" score.
+ * its own hand and role, public roles (ruler / dead players) and who attacked or helped whom (suspicion.ts).
  */
 export function botAction(s: GameState, botId: string): Action {
   if (currentActor(s) !== botId) throw new Error('not bot turn');
   const me = getPlayer(s, botId);
+  reads = null;
   if (s.phase === 'role') {
     const left = (s.roleDeck ?? []).map((r, i) => (r ? i : -1)).filter((i) => i >= 0);
     return { type: 'drawRole', index: left[(s.rng >>> 0) % (left.length || 1)] ?? 0 };
@@ -38,26 +40,38 @@ function knownRole(s: GameState, p: Player) {
   return p.role === 'ruler' || !p.alive ? p.role : null;
 }
 
-function rebelsMayRemain(s: GameState): boolean {
-  const total = s.players.filter((p) => p.role === 'rebel').length;
-  const deadRebels = s.players.filter((p) => !p.alive && p.role === 'rebel').length;
-  return deadRebels < total;
+/** What the bot makes of the others, worked out once per decision. */
+let reads: { key: string; map: Map<string, Read> } | null = null;
+
+/** −1 … 1: how much `other` looks like the one `me` is after (a rebel, or the spy once the rebels are gone). */
+function suspicion(s: GameState, me: Player, other: Player): number {
+  const key = `${me.id}/${me.role}`;
+  if (reads?.key !== key) reads = { key, map: readPlayers(s, me) };
+  const r = reads.map.get(other.id);
+  return r ? lean(r, rebelsMayRemain(s) ? 'rebel' : 'spy') : 0;
 }
+
+/** Below this the bot is not sure enough to act on it. */
+const SURE = 0.25;
+/** A ruler who strikes down a loyal loses every card, so with only loyals and the spy left they ask for more. */
+const SURE_LATE = 0.45;
 
 /** Positive = wants to hurt, negative = wants to help, 0 = unsure. */
 function attitude(s: GameState, me: Player, other: Player): number {
   if (other.id === me.id || other.id === puppetOwner) return -10;
-  const heat = s.heat[other.id] ?? 0;
   const otherIsRuler = knownRole(s, other) === 'ruler';
+  const looks = suspicion(s, me, other);
+  const sure = me.role === 'ruler' && looks > 0 && !rebelsMayRemain(s) ? SURE_LATE : SURE;
+  const hunt = Math.abs(looks) < sure ? 0 : looks * 9;
   switch (me.role) {
     case 'ruler':
-      return heat;
+      return hunt;
     case 'loyal':
-      return otherIsRuler ? -10 : heat;
+      return otherIsRuler ? -10 : hunt;
     case 'rebel':
-      return otherIsRuler ? 10 : -heat;
+      return otherIsRuler ? 10 : -hunt;
     case 'spy': {
-      if (rebelsMayRemain(s)) return otherIsRuler ? -3 : heat;
+      if (rebelsMayRemain(s)) return otherIsRuler ? -3 : hunt;
       // Only the ruler's side is left: knock out loyals first, the ruler last.
       const aliveOthers = s.players.filter((p) => p.alive && p.id !== me.id).length;
       if (otherIsRuler) return aliveOthers === 1 ? 10 : 1;
@@ -963,11 +977,14 @@ function playTurn(s: GameState, me: Player): Action {
   for (const c of byKind('strike')) {
     let target = enemies(validTargets(table, me.id, c))[0];
     if (target && shielded(target) && c.def !== 'thunderStrike') continue;
-    // Late in the game a ruler-side bot with no leads strikes an unknown player rather than stalling.
+    // Late in the game a ruler-side bot with no clear lead goes for whoever looks worst, rather than stalling.
+    // With nothing at all to tell them apart it holds back longer: striking down a loyal costs the ruler dearly.
     if (!target && s.turn > 25 && (me.role === 'ruler' || me.role === 'loyal')) {
+      const least = rebelsMayRemain(s) || s.turn > 120 ? 0 : 0.3;
       target = s.players
-        .filter((p) => p.alive && p.id !== me.id && attitude(s, me, p) >= 0 && !(me.noStrikeFemale && isFemale(p)))
-        .filter((p) => distance(s.players, me.id, p.id) <= attackRange(me) && validTargets(table, me.id, c).includes(p.id))[0];
+        .filter((p) => p.alive && p.id !== me.id && attitude(s, me, p) >= 0 && suspicion(s, me, p) >= least && !(me.noStrikeFemale && isFemale(p)))
+        .filter((p) => distance(s.players, me.id, p.id) <= attackRange(me) && validTargets(table, me.id, c).includes(p.id))
+        .sort((a, b) => suspicion(s, me, b) - suspicion(s, me, a))[0];
     }
     if (target) return { type: 'play', cardId: c.id, target: target.id };
   }

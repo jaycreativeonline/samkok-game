@@ -18,13 +18,10 @@ function table(gens: string[], roles?: Role[]): GameState {
   const seats: SeatInfo[] = gens.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
   const s = createGame(seats, 7, { pickGenerals: false });
   // the game shuffles the seats: name each seat after its place so tests read naturally
-  const heat: Record<string, number> = {};
   s.players.forEach((p, i) => {
-    heat[`p${i}`] = s.heat?.[p.id] ?? 0;
     p.id = `p${i}`;
     p.name = `P${i}`;
   });
-  if (s.heat) s.heat = heat;
   s.players.forEach((p, i) => {
     p.general = gens[i];
     p.hp = p.maxHp = GENERALS[gens[i]].hp;

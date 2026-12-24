@@ -70,7 +70,6 @@ export interface PublicView {
   winner: Winner | null;
   turn: number;
   seq: number;
-  heat: Record<string, number>;
   fx: Fx[];
   /** Role cards still face down (only during the 'role' phase). */
   roleCards: number;
@@ -188,7 +187,6 @@ export function publicView(s: GameState): PublicView {
     turn: s.turn,
     seq: s.seq,
     fx: (s.fx ?? []).map((e) => (secretFx(e) ? { ...e, card: undefined } : e)),
-    heat: s.heat,
     roleCards: s.roleDeck?.length ?? 0,
     roleTaken: (s.roleDeck ?? []).map((r, i) => (r ? -1 : i)).filter((i) => i >= 0),
     roleSet: ROLE_SETS[s.players.length] ?? [],
