@@ -407,7 +407,7 @@ function shieldWithStars(s: GameState, me: Player, ids: string[], stars: Card[])
 }
 
 /** Damage จูกัดเหลียงเทพ's stars can stop: anything but lightning (a loss of life is not damage). */
-const starsStop = (t: Extract<Task, { t: 'damage' }>) => t.via !== 'loss' && t.el !== 'thunder' && t.tag !== 'bolt';
+const starsStop = (t: Extract<Task, { t: 'damage' }>) => t.via !== 'loss' && t.el !== 'thunder';
 
 function draw(s: GameState, p: Player, n: number) {
   const got = drawTo(s, p.hand, n);
@@ -1820,7 +1820,7 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
       const hit = c.suit === 'spade';
       fx(s, { kind: 'judge', to: p.id, label: 'ดาบสายฟ้า', card: c, good: !hit });
       log(s, `⚡ ดาบสายฟ้า: เปิดได้ ${cardLabel(c)}${hit ? ` — ฟ้าผ่า ${who(p)}!` : ' — ไม่เกิดผล'}`);
-      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike', tag: 'bolt' });
+      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike', el: 'thunder' });
     }
   }
   attackStopped(s, task);
@@ -2340,7 +2340,7 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
       if (!t?.alive) return;
       if (good) {
         log(s, `⚡ ไท่ผิงเต้า: สายฟ้าผ่า ${who(t)}!`);
-        s.stack.push({ t: 'damage', src: p.id, tgt: t.id, n: 1, via: 'tactic' });
+        s.stack.push({ t: 'damage', src: p.id, tgt: t.id, n: 1, via: 'tactic', el: 'thunder' });
       } else log(s, `ไท่ผิงเต้า: ไม่ใช่ ♠ — ${who(t)} รอดไป`);
       return;
     }

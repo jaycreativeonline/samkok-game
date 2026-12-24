@@ -2032,6 +2032,31 @@ describe('การ์ดไฟและโซ่', () => {
     expect(me(s, 1).hp).toBe(me(s, 1).maxHp - 2);
     expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 1);
   });
+
+  it('ดาบสายฟ้า: its bolt is lightning damage that spreads', () => {
+    let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
+    P(s, 1).chained = P(s, 2).chained = true;
+    P(s, 0).equip.weapon = card('thunderSword');
+    P(s, 1).hand.push(card('guard', 'heart'));
+    stack(s, card('strike', 'spade', 5));
+    s = drive(strike(s, 0, 1), (g) => {
+      const c = me(g, 1).hand.find((x) => x.def === 'guard');
+      return g.prompt!.kind === 'guard' && c ? { type: 'respond', cardIds: [c.id] } : undefined;
+    });
+    expect([1, 2].map((i) => me(s, i).maxHp - me(s, i).hp)).toEqual([1, 1]);
+    expect(s.players.some((p) => p.chained)).toBe(false);
+  });
+
+  it('ไท่ผิงเต้า (Zhang Jiao): its bolt is lightning damage that spreads', () => {
+    let s = table(['zhangjiao', 'zhangliao', 'guojia', 'luxun']);
+    P(s, 1).chained = P(s, 2).chained = true;
+    const sp = card('feast', 'spade');
+    me(s, 0).hand = [sp];
+    stack(s, card('guard', 'spade'));
+    s = drive(useSkill(s, 0, 'taiping', [sp.id], 2));
+    expect([1, 2].map((i) => me(s, i).maxHp - me(s, i).hp)).toEqual([1, 1]);
+    expect(s.players.some((p) => p.chained)).toBe(false);
+  });
 });
 
 describe('โซ่: กรณีขอบ', () => {
