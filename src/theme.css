@@ -1115,8 +1115,8 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   .in-game .opponents .player .p-portrait { grid-area: 1 / 1; width: 62px !important; height: 70px !important; }
   .in-game .opponents .player .p-body { grid-area: 1 / 2 / 3 / 3; }
   .in-game .opponents .player > .p-equip.slots { grid-area: 2 / 1; flex-wrap: wrap; gap: 2px; margin: 0; align-self: start; }
-  .in-game .opponents .player .eq-slot.on { width: 19px; height: 19px; min-height: 0; border-width: 1px; padding: 0; }
-  .in-game .opponents .player .eq-slot.on i { font-size: 10px !important; }
+  .in-game .opponents .player .eq-slot { width: 19px; height: 19px; min-height: 0; border-width: 1px; padding: 0; }
+  .in-game .opponents .player .eq-slot i { font-size: 10px !important; }
   .in-game .opponents .p-meta { gap: 3px 6px; }
 }
 @media (min-width: 900px) and (max-width: 1199px) {
@@ -1133,8 +1133,8 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   .in-game .opponents { grid-template-columns: repeat(var(--cols, 3), minmax(0, 240px)); }
   .in-game .opponents .player { grid-template-columns: 72px minmax(0, 1fr); }
   .in-game .opponents .player .p-portrait { width: 72px !important; height: 80px !important; }
-  .in-game .opponents .player .eq-slot.on { width: 22px; height: 22px; }
-  .in-game .opponents .player .eq-slot.on i { font-size: 12px !important; }
+  .in-game .opponents .player .eq-slot { width: 22px; height: 22px; }
+  .in-game .opponents .player .eq-slot i { font-size: 12px !important; }
 }
 @media (min-width: 900px) {
   .in-game > .opponents.ring-6, .in-game > .opponents.ring-7 { padding-left: 14px; padding-right: 12px; }
@@ -1187,3 +1187,13 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 .ask .choices .btn.pick-back, .ask .choices .btn.pick-gear { width: 57px; height: 76px; }
 .ask .choices .btn.pick-gear span { font-size: 10.5px; }
 @media (max-width: 640px) { .in-game .ask-float .ask .choices .btn:is(.pick-back, .pick-gear) { width: 48px; height: 64px; margin: 0; } .ask .choices .btn.pick-gear span { font-size: 9px; } }
+
+/* everyone's weapon, armor and horse places are always shown, like your own: dim while empty, lit once worn */
+.in-game .opponents .eq-slot:not(.on) {
+  flex: none !important; display: grid !important; place-items: center; min-height: 0 !important; padding: 0 !important; border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25); border: 1px dashed rgba(227, 154, 128, 0.55); opacity: 0.7;
+}
+.in-game .opponents .eq-slot:not(.on) i { line-height: 1; filter: grayscale(1) brightness(0.8); }
+.in-game .opponents .eq-slot:not(.on) b { display: none; }
+.opponents .eq-slot { width: 30px; height: 30px; } /* the smaller sizes on low windows above still win */
+@media (max-width: 640px) { .opponents .eq-slot { width: 22px; height: 22px; } .in-game .opponents .eq-slot:not(.on) i { font-size: 11px; } }

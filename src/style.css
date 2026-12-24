@@ -631,8 +631,6 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 @media (max-width: 640px) {
   /* opponents: only gear they actually wear */
   .in-game .opponents .p-equip.slots { display: flex; flex-wrap: wrap; }
-  .in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none; }
-  .in-game .opponents .eq-slot:not(.on) { display: none; }
   .in-game .opponents .eq-slot.on { flex: 1 1 0; flex-direction: row; gap: 2px; }
   /* my plaque: hearts and hand on one line, slim gear row */
   .in-game .mine .p-hp, .in-game .mine .p-meta { display: inline-flex; vertical-align: middle; margin-right: 8px; }
@@ -748,7 +746,6 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .in-game .opponents.ring-6 .p-portrait, .in-game .opponents.ring-7 .p-portrait { width: 46px; height: 56px; }
   .in-game .opponents.ring-6 .p-skills, .in-game .opponents.ring-7 .p-skills { display: none; }
   .in-game .opponents.ring-6 .p-equip.slots, .in-game .opponents.ring-7 .p-equip.slots { display: flex; flex-wrap: wrap; gap: 3px; }
-  .in-game .opponents.ring-6 .eq-slot:not(.on), .in-game .opponents.ring-7 .eq-slot:not(.on) { display: none; }
   .in-game .opponents.ring-6 .eq-slot small, .in-game .opponents.ring-7 .eq-slot small { display: none; }
 }
 
@@ -828,8 +825,6 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   .in-game .opponents .p-portrait { width: 52px; height: 63px; }
   .in-game .opponents .p-skills { display: none; }
   .in-game .opponents .p-equip.slots { display: flex; flex-wrap: wrap; gap: 3px; }
-  .in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none; }
-  .in-game .opponents .eq-slot:not(.on) { display: none; }
   .in-game .opponents .eq-slot small { display: none; }
   .in-game .status { padding: 8px 14px; min-height: 0; }
   .in-game .deck-pile, .in-game .gdeck-pile { width: 46px; height: 66px; }
@@ -861,8 +856,6 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
 
 /* opponents' worn gear: just a small round icon button each — tap one for what it does */
 .in-game .opponents .p-equip.slots { display: flex !important; flex-wrap: nowrap; gap: 5px; margin-top: 6px; }
-.in-game .opponents .p-equip.slots:not(:has(.eq-slot.on)) { display: none !important; }
-.in-game .opponents .eq-slot:not(.on) { display: none !important; }
 .in-game .opponents .eq-slot.on {
   flex: none !important; display: grid !important; place-items: center; width: 30px; height: 30px; min-height: 0 !important; padding: 0 !important;
   border-radius: 50%; background: linear-gradient(#4a3420, #2a1c10); border: 1.5px solid var(--gold); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); cursor: pointer;
