@@ -1940,6 +1940,34 @@ describe('การ์ดไฟและโซ่', () => {
     expect(skillTargets(seatsOf(s), 'p0', spec)).not.toContain('p3');
   });
 
+  describe('someone on a chain dies', () => {
+    /** p0 kills p1 with this strike; `iron` and `fire` are the players on each chain. */
+    const killOne = (iron: number[], fire: number[], def = 'strike') => {
+      let s = table(['caocao', 'xiahoudun', 'guojia', 'xuchu', 'huaxiong'], ['ruler', 'rebel', 'loyal', 'rebel', 'spy']);
+      for (const i of iron) P(s, i).chained = true;
+      for (const i of fire) P(s, i).fireChain = true;
+      P(s, 1).hp = 1;
+      s = drive(strike(s, 0, 1, card(def)));
+      expect(me(s, 1).alive).toBe(false);
+      return s;
+    };
+    const on = (s: GameState, key: 'chained' | 'fireChain') => s.players.flatMap((p, i) => (p[key] ? [i] : []));
+
+    it('โซ่ตรวน falls off the one left alone on it', () => {
+      const s = killOne([1, 3], []);
+      expect(on(s, 'chained')).toEqual([]);
+      expect(me(s, 3).hp).toBe(me(s, 3).maxHp);
+    });
+    it('two still chained together stay chained', () => expect(on(killOne([1, 2, 3], []), 'chained')).toEqual([2, 3]));
+    it('a death off the chain changes nothing', () => expect(on(killOne([3], []), 'chained')).toEqual([3]));
+    it('โซ่เพลิง stays on the one left', () => expect(on(killOne([], [1, 3]), 'fireChain')).toEqual([3]));
+    it('a deadly lightning strike still spreads first', () => {
+      const s = killOne([1, 3], [], 'thunderStrike');
+      expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 1);
+      expect(on(s, 'chained')).toEqual([]);
+    });
+  });
+
   it('ลอบเผาค่าย: a same-colour card sets the camp on fire', () => {
     let s = table(['caocao', 'zhangliao', 'guojia', 'xuchu']);
     const fr = card('fireRaid', 'heart');

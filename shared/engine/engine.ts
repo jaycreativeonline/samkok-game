@@ -1165,6 +1165,7 @@ function kill(s: GameState, p: Player, killerId: string | null) {
   p.stars = [];
   p.starShield = undefined;
   for (const x of s.players) if (x.starShield === p.id) x.starShield = undefined; // no next turn of his to end it
+  const wasChained = p.chained;
   p.chained = false;
   p.fireChain = false;
   for (const x of s.players) if (x.controlledBy === p.id) x.controlledBy = undefined;
@@ -1187,6 +1188,14 @@ function kill(s: GameState, p: Player, killerId: string | null) {
     s.reveal = null;
     log(s, `🏆 ${WINNER_TEXT[w]}`);
     return;
+  }
+  // ⛓️ โซ่ตรวน needs two: once a death leaves one player on it, it falls off (🔥⛓️ โซ่เพลิง stays)
+  const chained = alivePlayers(s).filter((x) => x.chained);
+  if (wasChained && chained.length === 1) {
+    const [last] = chained;
+    last.chained = false;
+    log(s, `⛓️ ${who(last)} ไม่เหลือใครติดโซ่ด้วย โซ่ตรวนหลุด`);
+    fx(s, { kind: 'gear', to: last.id, label: '⛓️ โซ่หลุด', good: true });
   }
   const killer = killerId ? s.players.find((x) => x.id === killerId) : undefined;
   if (killer) killer.turnUsed.push('killed');
