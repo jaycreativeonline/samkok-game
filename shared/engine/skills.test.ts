@@ -3422,7 +3422,7 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     expect(me(s, 1).stars).toHaveLength(1);
   });
 
-  it('ดาวตกเติมโคม: the lightning card striking anyone gives a star, striking him gives two, a miss gives none', () => {
+  it('ดาวตกเติมโคม: the lightning card striking anyone gives a star; on himself both ways count; a miss gives none', () => {
     const strikeDown = (i: number, stars: string[], suit = 'spade') => {
       let s = duo(stars);
       omen(s, i, suit);
@@ -3438,7 +3438,7 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     let s = strikeDown(2, []);
     expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 2);
     expect(me(s, 1).stars).toHaveLength(1);
-    // himself: two in all, not two and one more for losing more than 1 life
+    // himself: one for the strike and one for losing more than 1 life at once
     s = strikeDown(1, []);
     expect(me(s, 1).hp).toBe(2);
     expect(me(s, 1).stars).toHaveLength(2);

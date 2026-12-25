@@ -1989,8 +1989,7 @@ function afterDamageStage(s: GameState, task: Extract<Task, { t: 'afterDamage' }
           }
         }
       }
-      // (the lightning card has already given him his stars when it struck)
-      if (hasSkill(tgt, 'fallenStar') && task.via !== 'loss' && task.n > 1 && task.tag !== 'lightningCard') gainStars(s, tgt, 1, 'ดาวตกเติมโคม');
+      if (hasSkill(tgt, 'fallenStar') && task.via !== 'loss' && task.n > 1) gainStars(s, tgt, 1, 'ดาวตกเติมโคม');
       if (hasSkill(tgt, 'jadeThrone')) gainTok(s, tgt, 1, 'บัลลังก์มังกรหยก');
       if (inKun(tgt)) gainTok(s, tgt, 1, 'ร่างคุน (ได้รับความเสียหาย)');
       if (hasSkill(tgt, 'warriorPride') && task.via !== 'loss') gainTok(s, tgt, 1, 'ศักดิ์ศรีอันดับหนึ่ง (ได้รับดาเมจ)');
@@ -2330,9 +2329,9 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
       if (!good) {
         s.discard.push(card);
         log(s, `⚡ ฟ้าผ่า ${who(p)}!`);
-        // จูกัดเหลียงเทพ's ดาวตกเติมโคม: a star whenever lightning strikes a general, two when it is him
-        for (const x of holders(s, 'fallenStar')) gainStars(s, x, x.id === p.id ? 2 : 1, `ดาวตกเติมโคม (ฟ้าผ่า ${who(p)})`);
-        s.stack.push({ t: 'damage', src: null, tgt: p.id, n: 2, via: 'tactic', el: 'thunder', cards: [card.id], tag: 'lightningCard' });
+        // จูกัดเหลียงเทพ's ดาวตกเติมโคม: a star whenever the lightning card strikes a general, himself included
+        for (const x of holders(s, 'fallenStar')) gainStars(s, x, 1, `ดาวตกเติมโคม (ฟ้าผ่า ${who(p)})`);
+        s.stack.push({ t: 'damage', src: null, tgt: p.id, n: 2, via: 'tactic', el: 'thunder', cards: [card.id] });
       } else {
         passLightning(s, p, card);
       }
