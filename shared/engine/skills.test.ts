@@ -3354,7 +3354,9 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     omen(s, 3, 'heart');
     s = nextTurnOf(s, 3, give('p1', [black.id], 'cards'));
     expect(me(s, 3).hp).toBe(me(s, 3).maxHp - 2);
-    expect(me(s, 1).stars).toHaveLength(0);
+    // the star is gone, and the strike brings a new one (ดาวตกเติมโคม)
+    expect(ids(me(s, 1).stars!)).not.toContain(black.id);
+    expect(me(s, 1).stars).toHaveLength(1);
   });
 
   it('ดาราพลิกชะตาฟ้า: may be declined, and is only for lightning', () => {
@@ -3362,7 +3364,7 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     omen(s, 2);
     s = drive(nextTurnOf(s, 2));
     expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 2);
-    expect(me(s, 1).stars).toHaveLength(2);
+    expect(me(s, 1).stars).toHaveLength(3); // none thrown, one more for the strike
     s = duo();
     me(s, 2).delayed = [card('confine')];
     s.deck.push(card('strike', 'spade', 5));
@@ -3418,6 +3420,35 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     expect(me(s, 1).stars).toHaveLength(7);
     s = hit(duo([]), 2);
     expect(me(s, 1).stars).toHaveLength(1);
+  });
+
+  it('ดาวตกเติมโคม: the lightning card striking anyone gives a star, striking him gives two, a miss gives none', () => {
+    const strikeDown = (i: number, stars: string[], suit = 'spade') => {
+      let s = duo(stars);
+      omen(s, i, suit);
+      s.current = (i + 3) % 4;
+      s = applyAction(s, me(s, s.current).id, { type: 'endPlay' });
+      for (let k = 0; k < 20 && s.prompt; k++) {
+        const pr = s.prompt;
+        s = applyAction(s, pr.player, pr.kind === 'choose' ? { type: 'choose', id: 'no' } : { type: 'respond', cardIds: [] });
+        if (s.current === i && !s.stack.length) break;
+      }
+      return s;
+    };
+    let s = strikeDown(2, []);
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 2);
+    expect(me(s, 1).stars).toHaveLength(1);
+    // himself: two in all, not two and one more for losing more than 1 life
+    s = strikeDown(1, []);
+    expect(me(s, 1).hp).toBe(2);
+    expect(me(s, 1).stars).toHaveLength(2);
+    // never more than seven
+    s = strikeDown(1, Array(6).fill('strike'));
+    expect(me(s, 1).stars).toHaveLength(7);
+    // the lightning passes on
+    s = strikeDown(2, [], 'heart');
+    expect(me(s, 2).hp).toBe(me(s, 2).maxHp);
+    expect(me(s, 1).stars).toHaveLength(0);
   });
 
   it('his stars go to the discard pile when he dies', () => {
