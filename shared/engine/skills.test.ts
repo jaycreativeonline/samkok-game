@@ -3359,17 +3359,100 @@ describe('จูกัดเหลียงเทพ (Zhuge Liang, God)', () => 
     expect(me(s, 1).stars).toHaveLength(1);
   });
 
-  it('ดาราพลิกชะตาฟ้า: may be declined, and is only for lightning', () => {
+  it('ดาราพลิกชะตาฟ้า: may be declined', () => {
     let s = duo();
     omen(s, 2);
     s = drive(nextTurnOf(s, 2));
     expect(me(s, 2).hp).toBe(me(s, 2).maxHp - 2);
     expect(me(s, 1).stars).toHaveLength(3); // none thrown, one more for the strike
-    s = duo();
-    me(s, 2).delayed = [card('confine')];
-    s.deck.push(card('strike', 'spade', 5));
-    s = nextTurnOf(s, 2);
-    expect(s.prompt?.reason ?? '').not.toContain('ดาราพลิกชะตาฟ้า');
+  });
+
+  describe('ดาราพลิกชะตาฟ้า: every judgment, read by the suit and colour of the star', () => {
+    /** One star of this suit; the deck would show the other; he always throws the star. */
+    const starred = (star: string, top: string) => {
+      const s = duo([]);
+      const c = card('feast', star as never);
+      me(s, 1).stars = [c];
+      s.deck.push(card('feast', top as never));
+      return { s, throwIt: ((g) => (g.prompt?.player === 'p1' && g.prompt.judging ? { type: 'respond', cardIds: [c.id] } : undefined)) as Handler, c };
+    };
+    const spent = (s: GameState, c: { id: number }) => {
+      expect(ids(me(s, 1).stars!)).not.toContain(c.id);
+      expect(ids(s.discard)).toContain(c.id);
+    };
+
+    it('กักบริเวณ: ♥ sets free, any other suit does not', () => {
+      for (const [star, top, skips] of [['heart', 'club', false], ['diamond', 'heart', true]] as const) {
+        const { s: s0, throwIt, c } = starred(star, top);
+        me(s0, 2).delayed = [card('confine')];
+        const s = nextTurnOf(s0, 2, throwIt);
+        spent(s, c);
+        expect(s.log.some((l) => l.includes('พ้นจากการกักบริเวณ'))).toBe(!skips);
+      }
+    });
+
+    it('เกราะหนังแรด: a red star stops the strike, a black one lets it through', () => {
+      for (const [star, top, lost] of [['diamond', 'club', 0], ['club', 'heart', 1]] as const) {
+        const { s: s0, throwIt, c } = starred(star, top);
+        me(s0, 3).equip.armor = card('rhinoArmor');
+        const s = drive(strike(s0, 0, 3, card('strike', 'heart')), throwIt);
+        spent(s, c);
+        expect(me(s, 3).hp).toBe(me(s, 3).maxHp - lost);
+      }
+    });
+
+    it('ดาบสายฟ้า and ไท่ผิงเต้า: only a spade star brings the bolt down', () => {
+      for (const [star, top, lost] of [['heart', 'spade', 0], ['club', 'spade', 0], ['spade', 'heart', 1]] as const) {
+        const a = starred(star, top);
+        me(a.s, 0).equip.weapon = card('thunderSword');
+        me(a.s, 3).hand = [card('guard', 'heart')];
+        let s = drive(strike(a.s, 0, 3, card('strike', 'heart')), (g) =>
+          g.prompt!.kind === 'guard' && me(g, 3).hand[0] ? { type: 'respond', cardIds: [me(g, 3).hand[0].id] } : a.throwIt(g),
+        );
+        spent(s, a.c);
+        expect(me(s, 3).hp).toBe(me(s, 3).maxHp - lost);
+
+        const b = starred(star, top);
+        me(b.s, 0).general = 'zhangjiao';
+        const sp = card('strike', 'spade');
+        me(b.s, 0).hand = [sp];
+        s = drive(useSkill(b.s, 0, 'taiping', [sp.id], 3), b.throwIt);
+        spent(s, b.c);
+        expect(me(s, 3).hp).toBe(me(s, 3).maxHp - lost);
+      }
+    });
+
+    it('says whose judgment it is and what the suit decides', () => {
+      const { s: s0 } = starred('heart', 'club');
+      me(s0, 3).equip.armor = card('rhinoArmor');
+      const s = strike(s0, 0, 3, card('strike', 'heart'));
+      expect(s.prompt).toMatchObject({ player: 'p1', kind: 'cards', zone: 'stars', optional: true, judging: true });
+      expect(s.prompt!.reason).toContain('เกราะหนังแรด');
+      expect(s.prompt!.reason).toContain('แดง = กันการโจมตีได้');
+    });
+
+    it('nothing is asked without a star', () => {
+      const s0 = duo([]);
+      me(s0, 3).equip.armor = card('rhinoArmor');
+      s0.deck.push(card('feast', 'heart'));
+      const s = strike(s0, 0, 3, card('strike', 'heart'));
+      expect(s.prompt?.player === 'p1').toBe(false);
+      expect(me(s, 3).hp).toBe(me(s, 3).maxHp);
+    });
+
+    it('a bot saves itself, turns a bolt aimed at it, and keeps its last stars out of small matters', () => {
+      const { s: s0, c } = starred('heart', 'spade');
+      me(s0, 0).general = 'zhangjiao';
+      const sp = card('strike', 'spade');
+      me(s0, 0).hand = [sp];
+      let s = useSkill(s0, 0, 'taiping', [sp.id], 1);
+      expect(botAction(s, 'p1')).toEqual({ type: 'respond', cardIds: [c.id] });
+      const small = starred('heart', 'club').s;
+      me(small, 3).equip.armor = card('rhinoArmor');
+      s = strike(small, 0, 3, card('strike', 'heart'));
+      expect(s.prompt!.player).toBe('p1');
+      expect(botAction(s, 'p1')).toMatchObject({ cardIds: [] });
+    });
   });
 
   it('without a star thrown, damage goes through and nothing is asked', () => {

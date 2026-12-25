@@ -549,10 +549,16 @@ function cardsFor(s: GameState, me: Player, key: string, d: any): Action {
     case 'starOmen': {
       const j = s.stack[s.stack.length - 2];
       if (j?.t !== 'judge' || !j.card) return pass;
-      const t = getPlayer(s, j.who);
+      // whose fate it is: with an attack by judgment, the one it is aimed at
+      const t = getPlayer(s, j.about ?? j.who);
       const friend = t.id === me.id || isFriend(s, me, t);
-      if (judgeGood(j.kind, j.card) === friend || (!friend && !isEnemy(s, me, t))) return pass;
-      return take([...pool].sort((a, b) => starValue(me, a) - starValue(me, b)).filter((c) => judgeGood(j.kind, c) === friend));
+      if (!friend && !isEnemy(s, me, t)) return pass;
+      const want = j.about ? !friend : friend; // "good" is good for the one who judges
+      if (judgeGood(j.kind, j.card) === want) return pass;
+      // the last two stars are for keeping himself safe, not for small matters of others
+      const grave = j.kind === 'lightning' || j.kind === 'confine' || j.kind === 'haunt' || t.id === me.id || t.hp <= 2;
+      if (!grave && pool.length <= 2) return pass;
+      return take([...pool].sort((a, b) => starValue(me, a) - starValue(me, b)).filter((c) => judgeGood(j.kind, c) === want));
     }
     case 'fateStars': {
       const j = s.stack[s.stack.length - 2];

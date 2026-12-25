@@ -146,7 +146,7 @@ export type Element = 'fire' | 'thunder';
 /** Where a damage came from. */
 export type Via = 'strike' | 'tactic' | 'loss' | 'skill';
 
-export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'jadeSeal' | 'haunt' | 'southStorm';
+export type JudgeKind = 'armor' | 'charm' | 'lightning' | 'confine' | 'taiping' | 'thunderSword' | 'jadeSeal' | 'haunt' | 'southStorm';
 
 export interface EffectInfo {
   kind: CardKind;

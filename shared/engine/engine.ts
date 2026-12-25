@@ -1820,13 +1820,7 @@ function blockSucceeded(s: GameState, task: Extract<Task, { t: 'need' }>) {
     }
   }
   if (task.via === 'strike' && src.alive && p.alive && weaponOf(src)?.def === 'thunderSword') {
-    const c = revealTop(s);
-    if (c) {
-      const hit = c.suit === 'spade';
-      fx(s, { kind: 'judge', to: p.id, label: 'ดาบสายฟ้า', card: c, good: !hit });
-      log(s, `⚡ ดาบสายฟ้า: เปิดได้ ${cardLabel(c)}${hit ? ` — ฟ้าผ่า ${who(p)}!` : ' — ไม่เกิดผล'}`);
-      if (hit) s.stack.push({ t: 'damage', src: src.id, tgt: p.id, n: 1, via: 'strike', el: 'thunder' });
-    }
+    s.stack.push({ t: 'judge', who: src.id, kind: 'thunderSword', card: null, asked: false, about: p.id });
   }
   attackStopped(s, task);
 }
@@ -2223,6 +2217,7 @@ export function judgeGood(kind: JudgeKind, c: Card): boolean {
     case 'lightning':
       return c.suit !== 'spade';
     case 'taiping':
+    case 'thunderSword':
       return c.suit === 'spade';
     case 'jadeSeal':
       return c.suit === 'diamond';
@@ -2239,9 +2234,23 @@ const JUDGE_NAME: Record<JudgeKind, string> = {
   lightning: 'ฟ้าผ่า',
   confine: 'กักบริเวณ',
   taiping: 'ไท่ผิงเต้า',
+  thunderSword: 'ดาบสายฟ้า',
   jadeSeal: 'ตราหยกแผ่นดิน',
   haunt: 'วิญญาณหลอกหลอน',
   southStorm: 'พายุใหญ่ทะเลใต้',
+};
+
+/** What the suit or colour decides, for whoever may change the result. */
+const JUDGE_RULE: Record<JudgeKind, string> = {
+  armor: 'แดง = กันการโจมตีได้',
+  charm: '♥ = ยกเลิกการโจมตี',
+  lightning: '♠ = ฟ้าผ่า',
+  confine: '♥ = พ้นกักบริเวณ',
+  taiping: '♠ = สายฟ้าผ่า',
+  thunderSword: '♠ = สายฟ้าผ่า',
+  jadeSeal: '♦ = จั่ว 2 ใบ',
+  haunt: '♠ = เสียพลังชีวิต 2',
+  southStorm: 'ดำ = เสียพลังชีวิต 1 · แดง = ทิ้งการ์ด',
 };
 
 function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
@@ -2279,8 +2288,8 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
       return;
     }
   }
-  // จูกัดเหลียงเทพ's ดาราพลิกชะตาฟ้า: a star of his in place of a lightning result
-  if (task.kind === 'lightning' && !task.omen) {
+  // จูกัดเหลียงเทพ's ดาราพลิกชะตาฟ้า: a star of his in place of any result, read by its suit and colour
+  if (!task.omen) {
     task.omen = true;
     const zg = holders(s, 'starOmen').find((x) => x.stars?.length);
     if (zg) {
@@ -2349,6 +2358,15 @@ function stepJudge(s: GameState, task: Extract<Task, { t: 'judge' }>) {
         log(s, `⚡ ไท่ผิงเต้า: สายฟ้าผ่า ${who(t)}!`);
         s.stack.push({ t: 'damage', src: p.id, tgt: t.id, n: 1, via: 'tactic', el: 'thunder' });
       } else log(s, `ไท่ผิงเต้า: ไม่ใช่ ♠ — ${who(t)} รอดไป`);
+      return;
+    }
+    case 'thunderSword': {
+      const t = task.about ? s.players.find((x) => x.id === task.about) : undefined;
+      if (!t?.alive) return;
+      if (good) {
+        log(s, `⚡ ดาบสายฟ้า: ฟ้าผ่า ${who(t)}!`);
+        s.stack.push({ t: 'damage', src: p.id, tgt: t.id, n: 1, via: 'strike', el: 'thunder' });
+      } else log(s, `ดาบสายฟ้า: ไม่ใช่ ♠ — ไม่เกิดผล`);
       return;
     }
     case 'jadeSeal':
@@ -3415,7 +3433,7 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
         count: 1,
         optional: true,
         judging: true,
-        reason: `ดาราพลิกชะตาฟ้า: ${t.id === p.id ? 'คุณ' : who(t)} เปิดตัดสินฟ้าผ่าได้ ${cardLabel(j.card)} (${judgeGood(j.kind, j.card) ? 'ฟ้าไม่ผ่า' : 'ฟ้าผ่า!'}) ใช้ดวงดาว 1 ใบแทนผลนี้ไหม? (♠ = ฟ้าผ่า)`,
+        reason: `ดาราพลิกชะตาฟ้า: ${t.id === p.id ? 'คุณ' : who(t)} เปิดตัดสิน${JUDGE_NAME[j.kind]}${j.about ? `ใส่${j.about === p.id ? 'คุณ' : ` ${who(getPlayer(s, j.about))}`}` : ''} ได้ ${cardLabel(j.card).split(' ').pop()} (${JUDGE_RULE[j.kind]}) — ใช้ดาว 1 ใบแทนไหม?`,
       };
     }
     case 'fateStars': {
@@ -4416,8 +4434,8 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       const c = cards[0];
       me.stars = me.stars!.filter((x) => x.id !== c.id);
       s.discard.push(c);
-      log(s, `🌟 ${who(me)} ดาราพลิกชะตาฟ้า: เปลี่ยนผลตัดสินฟ้าผ่าของ ${who(getPlayer(s, j.who))} จาก ${cardLabel(j.card)} เป็น ${cardLabel(c)} (ดวงดาวเหลือ ${me.stars.length})`);
-      fx(s, { kind: 'judge', to: j.who, label: '🌟 ดาราพลิกชะตาฟ้า: ฟ้าผ่า', card: c, good: judgeGood(j.kind, c) });
+      log(s, `🌟 ${who(me)} ดาราพลิกชะตาฟ้า: เปลี่ยนผลตัดสิน${JUDGE_NAME[j.kind]}ของ ${who(getPlayer(s, j.who))} จาก ${cardLabel(j.card)} เป็น ${cardLabel(c)} (ดวงดาวเหลือ ${me.stars.length})`);
+      fx(s, { kind: 'judge', to: j.who, label: `🌟 ดาราพลิกชะตาฟ้า: ${JUDGE_NAME[j.kind]}`, card: c, good: judgeGood(j.kind, c) });
       j.card = c;
       return;
     }
