@@ -17,6 +17,7 @@ import {
   kindOf,
   matchFilter,
   redBlackLeft,
+  sideWon,
   skillTargets,
   strikeLimit,
   validTargets,
@@ -1286,25 +1287,17 @@ function statusHtml(
 }
 
 function iWon(v: PlayerView): boolean {
-  return (
-    (v.winner === 'ruler' && (v.myRole === 'ruler' || v.myRole === 'loyal')) ||
-    (v.winner === 'rebel' && v.myRole === 'rebel') ||
-    (v.winner === 'spy' && v.myRole === 'spy')
-  );
-}
-
-function roleWon(winner: PlayerView['winner'], role: Role | null | undefined): boolean {
-  return (winner === 'ruler' && (role === 'ruler' || role === 'loyal')) || (winner === 'rebel' && role === 'rebel') || (winner === 'spy' && role === 'spy');
+  return sideWon(v.winner, v.myRole, !!v.players.find((p) => p.id === v.you)?.alive);
 }
 
 /** End-of-game summary: winning side's emblem, play time, then every seat with its role. */
 function overlay(v: PlayerView) {
   const won = iWon(v);
   const w = v.winner!;
-  const ordered = [...v.players].sort((a, b) => Number(roleWon(w, b.role)) - Number(roleWon(w, a.role)));
+  const ordered = [...v.players].sort((a, b) => Number(sideWon(w, b.role, b.alive)) - Number(sideWon(w, a.role, a.alive)));
   const rows = ordered
     .map((p) => {
-      const win = roleWon(w, p.role);
+      const win = sideWon(w, p.role, p.alive);
       const r = p.role;
       return `<li class="fr ${win ? 'win' : 'lose'} ${p.alive ? '' : 'dead'} ${p.id === v.you ? 'me' : ''}" style="--pc:${seatColor(p)}">
         <span class="final-portrait">${portraitHtml(p.general)}</span>

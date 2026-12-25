@@ -2,12 +2,13 @@ import './style.css';
 import './theme.css';
 import { cleanTimers, DEFAULT_TIMERS, MAX_PLAYERS, MIN_PLAYERS, TIMER_LIMITS, type Timers } from '../shared/engine';
 import { mountBoard } from './board';
-import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, startGame, watchRoom } from './clients';
+import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, setSpies, startGame, watchRoom } from './clients';
 import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
 import { openSoundSettings } from './soundpanel';
 import { openStats } from './stats';
+import { rolePicker } from './rolepick';
 import { mountSandboxTools, sandboxScreen } from './sandbox';
 import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
@@ -26,6 +27,7 @@ preloadPortraits();
 const app = document.getElementById('app')!;
 const NAME_KEY = 'samkok.name';
 const TIMERS_KEY = 'samkok.timers';
+const SPIES_KEY = 'samkok.spies';
 
 function loadTimers(): Timers {
   try {
@@ -89,6 +91,7 @@ function home() {
               .map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`)
               .join('')}</select>
           </label>
+          <div id="roles"></div>
           <button class="ink-btn" id="local">เริ่มศึก</button>
         </section>
 
@@ -145,8 +148,8 @@ function home() {
   el.querySelector('#sandbox')?.addEventListener('click', () =>
     sandboxScreen(
       screen(),
-      (count, setup, passive) => {
-        const client = new LocalClient(count, name(), { setup, passive });
+      (count, spies, setup, passive) => {
+        const client = new LocalClient(count, name(), spies, { setup, passive });
         const removeTools = mountSandboxTools(client);
         mountBoard(screen(), client, () => {
           removeTools();
@@ -165,9 +168,21 @@ function home() {
     history.replaceState(null, '', location.pathname);
     loginScreen();
   });
+  const countEl = el.querySelector<HTMLSelectElement>('#count')!;
+  const rolesEl = el.querySelector<HTMLElement>('#roles')!;
+  let spies = localStorage.getItem(SPIES_KEY) === '2' ? 2 : 1;
+  const drawRoles = () => (rolesEl.innerHTML = rolePicker(Number(countEl.value), spies));
+  countEl.addEventListener('change', drawRoles);
+  rolesEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-spies]');
+    if (!b) return;
+    spies = Number(b.dataset.spies);
+    localStorage.setItem(SPIES_KEY, String(spies));
+    drawRoles();
+  });
+  drawRoles();
   el.querySelector('#local')!.addEventListener('click', () => {
-    const count = Number(el.querySelector<HTMLSelectElement>('#count')!.value);
-    const client = new LocalClient(count, name());
+    const client = new LocalClient(Number(countEl.value), name(), spies);
     mountBoard(screen(), client, home);
   });
   const createBtn = el.querySelector<HTMLButtonElement>('#create')!;
@@ -248,6 +263,7 @@ async function lobby(roomId: string) {
                 ${isHost && id !== user.uid ? `<button class="btn small ghost" data-kick="${esc(id)}">นำออก</button>` : ''}</li>`,
             )
             .join('')}</ul>
+          ${list.length >= MIN_PLAYERS ? `<h4 class="rp-head">บทบาทในเกมนี้ (${list.length} คน)</h4>${rolePicker(list.length, meta.spies, isHost)}` : ''}
           ${
             isHost
               ? `<div class="row">
@@ -269,6 +285,9 @@ async function lobby(roomId: string) {
       leave();
     });
     el.querySelector('#bot')?.addEventListener('click', () => addBot(roomId).catch((e) => toast(errorText(e))));
+    el.querySelectorAll<HTMLElement>('[data-spies]').forEach((b) =>
+      b.addEventListener('click', () => setSpies(roomId, Number(b.dataset.spies)).catch((e) => toast(errorText(e)))),
+    );
     el.querySelector('#start')?.addEventListener('click', () => startGame(roomId).catch((e) => toast(errorText(e))));
     el.querySelectorAll<HTMLElement>('[data-kick]').forEach((b) =>
       b.addEventListener('click', () => removePlayer(roomId, b.dataset.kick!).catch((e) => toast(errorText(e)))),

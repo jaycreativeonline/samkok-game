@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { botAction } from './bot';
-import { applyAction, createGame, currentActor, GameError, getPlayer, sandboxGive, sandboxHeal, stampClock } from './engine';
+import { applyAction, createGame, currentActor, GameError, getPlayer, roleSet, sandboxGive, sandboxHeal, stampClock } from './engine';
 import { distance } from './rules';
 import type { Card, GameState, SeatInfo } from './types';
 import { cleanTimers } from './types';
-import { gameRecord } from './stats';
+import { gameRecord, sideWon } from './stats';
 import { playerView, publicView } from './view';
 
 const seats = (n: number): SeatInfo[] =>
@@ -1328,6 +1328,54 @@ describe('พี่ใหญ่ติน', () => {
     s2 = applyAction(s2, s2.players[3].id, { type: 'endPlay' });
     expect(getPlayer(s2, s2.players[0].id).hp).toBe(3);
   });
+});
+
+describe('roles by number of players', () => {
+  const count = (roles: string[]) => ['ruler', 'loyal', 'spy', 'rebel'].map((r) => roles.filter((x) => x === r).length);
+  it.each([
+    [4, 1, [1, 1, 1, 1]],
+    [4, 2, [1, 1, 1, 1]],
+    [5, 1, [1, 1, 1, 2]],
+    [5, 2, [1, 1, 1, 2]],
+    [6, 1, [1, 1, 1, 3]],
+    [6, 2, [1, 1, 2, 2]],
+    [7, 1, [1, 1, 1, 4]],
+    [7, 2, [1, 1, 2, 3]],
+    [8, 1, [1, 2, 1, 4]],
+    [8, 2, [1, 2, 2, 3]],
+  ])('%i players, %i spies chosen', (n, spies, want) => {
+    expect(count(roleSet(n, spies))).toEqual(want);
+    // dealt, and drawn from the pile
+    const s = createGame(seats(n), 7, { pickGenerals: false, spies });
+    expect(count(s.players.map((p) => p.role))).toEqual(want);
+    expect(count(publicView(s).roleSet)).toEqual(want);
+    const d = createGame(seats(n), 7, { drawRoles: true, spies });
+    expect(count(d.roleDeck as string[])).toEqual(want);
+    expect(count(publicView(d).roleSet)).toEqual(want);
+  });
+
+  it('plays with one spy unless two are asked for', () => {
+    expect(count(createGame(seats(8), 7, NO_PICK).players.map((p) => p.role))).toEqual([1, 2, 1, 4]);
+  });
+
+  it('of two spies only the last one standing wins', () => {
+    expect(sideWon('spy', 'spy', true)).toBe(true);
+    expect(sideWon('spy', 'spy', false)).toBe(false);
+    // the ruler's and the rebels' sides still win together, dead or alive
+    expect(sideWon('ruler', 'loyal', false)).toBe(true);
+    expect(sideWon('rebel', 'rebel', false)).toBe(true);
+  });
+
+  it.each([6, 7, 8])('%i bots with two spies finish a game', (n) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = createGame(seats(n), seed * 53 + n, { pickGenerals: false, spies: 2 });
+      for (let i = 0; i < 8000 && s.phase !== 'over'; i++) s = applyAction(s, currentActor(s)!, botAction(s, currentActor(s)!));
+      expect(s.phase, `seed ${seed}`).toBe('over');
+      const won = gameRecord(s, 'g', 'solo')!.players.filter((p) => p.won);
+      expect(won.length).toBeGreaterThan(0);
+      if (s.winner === 'spy') expect(won).toHaveLength(1);
+    }
+  }, 60000);
 });
 
 describe('game records', () => {

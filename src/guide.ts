@@ -1,7 +1,8 @@
-import { CARD_DEFS, DECK_LIST, GENERALS, isDelayedKind, isEquipKind, type CardKind } from '../shared/engine';
+import { CARD_DEFS, DECK_LIST, GENERALS, isDelayedKind, isEquipKind, TWO_SPIES_FROM, type CardKind } from '../shared/engine';
 import { skillIcon } from './skillicons';
 import { SKILL_TYPE, fitCards, generalCard, zoomCard } from './board';
 import { esc } from './dom';
+import { roleChips } from './rolepick';
 
 type Tab = 'rules' | 'generals' | 'cards';
 const TABS: [Tab, string][] = [
@@ -29,6 +30,11 @@ function rulesHtml(): string {
         <div class="gd-role role-rebel"><b>⚔️ กบฏ</b><span>สังหารจักรพรรดิ</span></div>
         <div class="gd-role role-spy"><b>🎭 ทรยศ</b><span>ต้องเป็นคนสุดท้ายที่รอด (จักรพรรดิต้องตายเป็นคนสุดท้าย)</span></div>
       </div>
+      <h4>จำนวนบทบาทตามจำนวนผู้เล่น</h4>
+      <ul class="gd-rolesets">${[4, 5, 6, 7, 8]
+        .map((n) => `<li><b>${n} คน</b><span>${n >= TWO_SPIES_FROM ? `${roleChips(n, 1)}<em>หรือ</em>${roleChips(n, 2)}` : roleChips(n)}</span></li>`)
+        .join('')}</ul>
+      <p>ตั้งแต่ ${TWO_SPIES_FROM} คนขึ้นไป เลือกได้ว่าจะมีทรยศ 1 หรือ 2 คน ถ้ามีทรยศ 2 คน <b>ต่างคนต่างเล่น</b> ชนะเฉพาะคนที่รอดเป็นคนสุดท้าย</p>
     </section>
 
     <section class="gd-sec">

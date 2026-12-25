@@ -335,6 +335,8 @@ export interface GameState {
   /** Recent visual effects for clients to animate (numbered so each plays once). */
   fx?: Fx[];
   fxN?: number;
+  /** 2 when the game is played with two spies (missing = one). */
+  spies?: number;
   /** Seconds a player gets to answer a question (guard, nullify…) and to tap the deck. */
   timers?: Timers;
   /** Wall-clock times (ms) stamped by whoever hosts the game, for the game clock. */

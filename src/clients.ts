@@ -78,10 +78,10 @@ export class LocalClient implements GameClient {
   /** Test mode tools (only in a test game). Seats are 'you', 'bot1', 'bot2'… */
   readonly sandbox: { give(def: string): void; heal(): void; passive: boolean } | null = null;
 
-  constructor(players: number, name: string, test?: { setup: SandboxSetup; passive: boolean }) {
+  constructor(players: number, name: string, spies = 1, test?: { setup: SandboxSetup; passive: boolean }) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
     for (let i = 1; i < players; i++) seats.push({ id: `bot${i}`, name: BOT_NAMES[i - 1], isBot: true });
-    const opts = test ? { sandbox: test.setup } : { drawRoles: true };
+    const opts = test ? { sandbox: test.setup, spies } : { drawRoles: true, spies };
     this.state = stampClock(createGame(seats, (Math.random() * 2 ** 31) | 0, opts), Date.now());
     if (test) {
       const self = this;
@@ -221,6 +221,8 @@ export interface RoomMeta {
   status: 'lobby' | 'playing' | 'over';
   createdAt: number;
   timers?: Timers;
+  /** 1 (or missing) or 2 spies, chosen by the host. */
+  spies?: number;
 }
 
 export async function createRoom(name: string, timers: Timers): Promise<string> {
@@ -236,6 +238,7 @@ export async function joinRoom(roomId: string, name: string): Promise<void> {
 
 export const addBot = (roomId: string) => callFn('addBot', { roomId });
 export const removePlayer = (roomId: string, playerId: string) => callFn('removePlayer', { roomId, playerId });
+export const setSpies = (roomId: string, spies: number) => callFn('setSpies', { roomId, spies });
 export const startGame = (roomId: string) => callFn('startGame', { roomId });
 
 export function watchRoom(

@@ -1242,3 +1242,30 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
   .in-game .hand .card .c-text { flex: none; -webkit-line-clamp: 2; font-size: 9px; line-height: 1.3; height: 2.6em; }
 }
 @media (min-width: 641px) and (max-width: 899px) { .in-game .hand { --cw: 100px; } .in-game .hand .card { width: var(--cw) !important; } }
+
+/* the roles in play: chips per role, and two sets to choose between from six players on */
+.role-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.rp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rp-chips .role-chip { font-size: 12px; line-height: 1.5; padding: 1px 8px; }
+.rp-set { display: grid; gap: 6px; justify-items: start; align-content: start; padding: 8px 10px; border: 1.5px solid rgba(60, 40, 25, 0.35); border-radius: 4px; background: rgba(255, 255, 255, 0.35); color: #3a2a1c; font: inherit; text-align: left; cursor: pointer; opacity: 0.72; }
+.rp-set b::before { content: '○ '; }
+.rp-set.on { border-color: #a83a26; box-shadow: 0 0 0 1px #a83a26; background: rgba(255, 252, 244, 0.9); opacity: 1; }
+.rp-set.on b::before { content: '● '; color: #a83a26; }
+.rp-set:hover, .rp-set:focus-visible { opacity: 1; border-color: #a83a26; }
+.rp-head { margin: 12px 0 0; font-size: 15px; }
+.gd-rolesets { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.gd-rolesets li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; margin: 0; }
+.gd-rolesets li > span { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.gd-rolesets em { font-style: normal; opacity: 0.75; }
+.panel .rp-set:not(.on), .sandbox .rp-set:not(.on) { background: rgba(255, 255, 255, 0.05); border-color: rgba(240, 220, 185, 0.35); color: #efe0c4; }
+.rp-set, .role-pick { min-width: 0; }
+.rp-set .rp-chips, .gd-rolesets .rp-chips { gap: 3px; }
+.rp-set .role-chip, .gd-rolesets .role-chip { font-size: 11px; padding: 1px 6px; }
+.gd-rolesets li + li { border-top: 1px solid rgba(240, 220, 185, 0.14); padding-top: 6px; }
+@media (max-width: 640px) {
+  .gd-rolesets li { grid-template-columns: 40px 1fr; }
+  .gd-rolesets .role-chip { font-size: 10px; padding: 1px 4px; }
+  .rp-set .role-chip { font-size: 10.5px; padding: 1px 5px; }
+}
+.ink-mode .rp-set { padding: 7px 7px; }
+.ink-mode .rp-set .role-chip { font-size: 10.5px; padding: 1px 5px; }

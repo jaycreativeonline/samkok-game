@@ -25,8 +25,9 @@ export interface RecordPlayer {
   won: boolean;
 }
 
-export function sideWon(winner: Winner | null, role: Role | null | undefined): boolean {
-  return (winner === 'ruler' && (role === 'ruler' || role === 'loyal')) || (winner === 'rebel' && role === 'rebel') || (winner === 'spy' && role === 'spy');
+/** Whether a player won. A spy plays alone: of two spies only the last one standing wins. */
+export function sideWon(winner: Winner | null, role: Role | null | undefined, alive: boolean): boolean {
+  return (winner === 'ruler' && (role === 'ruler' || role === 'loyal')) || (winner === 'rebel' && role === 'rebel') || (winner === 'spy' && role === 'spy' && alive);
 }
 
 /** The record of a finished game (null while it is still going). */
@@ -49,7 +50,7 @@ export function gameRecord(s: GameState, id: string, mode: GameRecord['mode'], n
       role: p.role,
       general: p.general,
       alive: p.alive,
-      won: sideWon(s.winner, p.role),
+      won: sideWon(s.winner, p.role, p.alive),
     })),
   };
 }

@@ -21,16 +21,18 @@ export const WINNER_TEXT: Record<Winner, string> = {
   spy: 'ทรยศชนะ!',
 };
 
-export const ROLE_SETS: Record<number, Role[]> = {
-  4: ['ruler', 'loyal', 'rebel', 'spy'],
-  5: ['ruler', 'loyal', 'rebel', 'rebel', 'spy'],
-  6: ['ruler', 'loyal', 'rebel', 'rebel', 'rebel', 'spy'],
-  7: ['ruler', 'loyal', 'loyal', 'rebel', 'rebel', 'rebel', 'spy'],
-  8: ['ruler', 'loyal', 'loyal', 'rebel', 'rebel', 'rebel', 'rebel', 'spy'],
-};
-
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 8;
+/** From this many players on, the table chooses between one spy and two (the second takes a rebel's place). */
+export const TWO_SPIES_FROM = 6;
+
+/** The role cards for a table: one ruler, 1 loyal (2 with eight players), 1 or 2 spies, and rebels for the rest. */
+export function roleSet(players: number, spies = 1): Role[] {
+  const loyal = players >= 8 ? 2 : 1;
+  const spy = players >= TWO_SPIES_FROM && spies === 2 ? 2 : 1;
+  const of = (r: Role, n: number): Role[] => Array(n).fill(r);
+  return ['ruler', ...of('loyal', loyal), ...of('rebel', players - 1 - loyal - spy), ...of('spy', spy)];
+}
 const LOG_LIMIT = 80;
 const MAX_GOLD = 4;
 
@@ -45,6 +47,8 @@ export interface GameOptions {
   drawRoles?: boolean;
   /** Answer and tap-the-deck clocks, in seconds. */
   timers?: Timers;
+  /** 1 (default) or 2 spies; two only count from six players on. */
+  spies?: number;
   /** Test mode: the generals, roles and starting hands are chosen instead of dealt. */
   sandbox?: SandboxSetup;
 }
@@ -113,7 +117,8 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
   };
   if (opts.timers) s.timers = cleanTimers(opts.timers);
   s.deck = shuffle(s, buildDeck());
-  const roles = shuffle(s, [...ROLE_SETS[seats.length]]);
+  if (opts.spies === 2 && seats.length >= TWO_SPIES_FROM) s.spies = 2;
+  const roles = shuffle(s, roleSet(seats.length, s.spies));
   s.pool = shuffle(s, Object.keys(GENERALS));
   // Seats are dealt at random, not in joining order, so where someone sits says nothing about their role.
   seats = shuffle(s, [...seats]);

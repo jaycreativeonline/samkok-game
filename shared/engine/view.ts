@@ -1,4 +1,4 @@
-import { generalDeck, playController, ROLE_SETS, stillPicking } from './engine';
+import { generalDeck, playController, roleSet, stillPicking } from './engine';
 import { hasSkill } from './generals';
 import type { Card, Equipment, Fx, GameState, Prompt, Role, Timers, Winner } from './types';
 import { DEFAULT_TIMERS } from './types';
@@ -189,7 +189,7 @@ export function publicView(s: GameState): PublicView {
     fx: (s.fx ?? []).map((e) => (secretFx(e) ? { ...e, card: undefined } : e)),
     roleCards: s.roleDeck?.length ?? 0,
     roleTaken: (s.roleDeck ?? []).map((r, i) => (r ? -1 : i)).filter((i) => i >= 0),
-    roleSet: ROLE_SETS[s.players.length] ?? [],
+    roleSet: roleSet(s.players.length, s.spies),
     startedAt: s.startedAt ?? null,
     endedAt: s.endedAt ?? null,
     drawOrder: s.drawOrder ?? [],

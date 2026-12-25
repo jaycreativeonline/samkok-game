@@ -44,7 +44,7 @@ interface LobbyEntry {
   joinedAt: number;
 }
 interface Room {
-  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number; timers?: Timers };
+  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number; timers?: Timers; spies?: number };
   lobby?: Record<string, LobbyEntry>;
   public?: { json: string; seq: number };
   private?: Record<string, { json: string }>;
@@ -206,6 +206,20 @@ export const addBot = onCall(async (req) => {
   return { ok: true };
 });
 
+/** The host chooses one spy or two (it only matters from six players on). */
+export const setSpies = onCall(async (req) => {
+  const uid = uidOf(req);
+  const roomId = roomIdOf(req.data);
+  const spies = (req.data as { spies?: unknown })?.spies === 2 ? 2 : 1;
+  await withRoom(roomId, (room) => {
+    if (room.meta.host !== uid) throw new HttpsError('permission-denied', 'เฉพาะเจ้าของห้อง');
+    if (room.meta.status !== 'lobby') throw new HttpsError('failed-precondition', 'เกมเริ่มไปแล้ว');
+    room.meta.spies = spies;
+    return room;
+  });
+  return { ok: true };
+});
+
 export const removePlayer = onCall(async (req) => {
   const uid = uidOf(req);
   const roomId = roomIdOf(req.data);
@@ -242,7 +256,7 @@ export const startGame = onCall(async (req) => {
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([id, e]) => ({ id, name: e.name, isBot: e.isBot }));
     if (seats.length < MIN_PLAYERS) throw new HttpsError('failed-precondition', `ต้องมีอย่างน้อย ${MIN_PLAYERS} คน`);
-    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true, timers: room.meta.timers }));
+    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true, timers: room.meta.timers, spies: room.meta.spies }));
     return writeGame(room, state);
   });
   return { ok: true };

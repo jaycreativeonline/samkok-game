@@ -1,6 +1,7 @@
-import { CARD_DEFS, GENERALS, MAX_PLAYERS, MIN_PLAYERS, ROLE_NAMES, ROLE_SETS, type Role, type SandboxSetup } from '../shared/engine';
+import { CARD_DEFS, GENERALS, MAX_PLAYERS, MIN_PLAYERS, ROLE_NAMES, roleSet, type Role, type SandboxSetup } from '../shared/engine';
 import type { LocalClient } from './clients';
 import { esc, toast } from './dom';
+import { rolePicker } from './rolepick';
 
 /**
  * Test mode (root only): choose every general, your role and your starting hand, then play against
@@ -41,6 +42,7 @@ function generalOptions(selected: string, withRandom: boolean): string {
 
 interface Saved {
   count: number;
+  spies: number;
   me: string;
   role: Role | '';
   bots: string[];
@@ -50,7 +52,7 @@ interface Saved {
 
 function load(): Saved {
   const first = Object.keys(GENERALS)[0];
-  const base: Saved = { count: 4, me: first, role: '', bots: [], hand: {}, passive: true };
+  const base: Saved = { count: 4, spies: 1, me: first, role: '', bots: [], hand: {}, passive: true };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') };
   } catch {
@@ -59,11 +61,11 @@ function load(): Saved {
 }
 
 /** The set-up page. `start` gets the player count, the set-up and whether bots stay idle. */
-export function sandboxScreen(el: HTMLElement, start: (count: number, setup: SandboxSetup, passive: boolean) => void, back: () => void) {
+export function sandboxScreen(el: HTMLElement, start: (count: number, spies: number, setup: SandboxSetup, passive: boolean) => void, back: () => void) {
   const st = load();
   if (!GENERALS[st.me]) st.me = Object.keys(GENERALS)[0];
   const draw = () => {
-    const roles = [...new Set(ROLE_SETS[st.count])];
+    const roles = [...new Set(roleSet(st.count, st.spies))];
     if (st.role && !roles.includes(st.role)) st.role = '';
     const total = Object.values(st.hand).reduce((a, b) => a + b, 0);
     el.innerHTML = `
@@ -83,6 +85,7 @@ export function sandboxScreen(el: HTMLElement, start: (count: number, setup: San
             </label>
             <label class="ink-check"><input type="checkbox" id="sb-passive" ${st.passive ? 'checked' : ''}> บอทอยู่เฉย ๆ (ตอบคำถามแต่ไม่เล่นการ์ดในตาตัวเอง)</label>
           </div>
+          ${rolePicker(st.count, st.spies)}
           <label class="ink-field sb-me">ขุนพลของคุณ <select id="sb-me">${generalOptions(st.me, false)}</select></label>
           <div class="sb-bots">${Array.from({ length: st.count - 1 }, (_, i) => `
             <label class="ink-field">บอท ${i + 1} <select data-bot="${i}">${generalOptions(st.bots[i] ?? '', true)}</select></label>`).join('')}
@@ -119,7 +122,8 @@ export function sandboxScreen(el: HTMLElement, start: (count: number, setup: San
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!t) return;
     if (t.id === 'back') return back();
-    if (t.dataset.add) st.hand[t.dataset.add] = (st.hand[t.dataset.add] ?? 0) + 1;
+    if (t.dataset.spies) st.spies = Number(t.dataset.spies);
+    else if (t.dataset.add) st.hand[t.dataset.add] = (st.hand[t.dataset.add] ?? 0) + 1;
     else if (t.dataset.sub) {
       st.hand[t.dataset.sub] = Math.max(0, (st.hand[t.dataset.sub] ?? 0) - 1);
       if (!st.hand[t.dataset.sub]) delete st.hand[t.dataset.sub];
@@ -131,7 +135,7 @@ export function sandboxScreen(el: HTMLElement, start: (count: number, setup: San
       const generals: Record<string, string> = { you: st.me };
       bots.forEach((g, i) => g && (generals[`bot${i + 1}`] = g));
       const hand = Object.entries(st.hand).flatMap(([k, n]) => Array(n).fill(k) as string[]);
-      return start(st.count, { generals, roles: st.role ? { you: st.role } : undefined, hands: hand.length ? { you: hand } : undefined }, st.passive);
+      return start(st.count, st.spies, { generals, roles: st.role ? { you: st.role } : undefined, hands: hand.length ? { you: hand } : undefined }, st.passive);
     } else return;
     save();
     draw();
