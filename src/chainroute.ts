@@ -256,23 +256,25 @@ export class ChainMemory {
   private links: Link[][] = [];
   private size = '';
 
-  /** `groups`: for each kind of chain, the ids of everyone on it. `size`: anything that lays the table out anew (the window). */
-  paths(sc: Scene, ids: string[], groups: string[][], size: string): Pt[][][] {
+  /** `kinds`: for each kind of chain, the groups to join up (the ids of everyone in each). `size`: anything that lays the table out anew (the window). */
+  paths(sc: Scene, ids: string[], kinds: string[][][], size: string): Pt[][][] {
     if (size !== this.size) this.links = [];
     this.size = size;
     const used = new Used();
-    return groups.map((g, k) => {
-      const kept = (this.links[k] ?? []).filter((l) => g.includes(l.a) && g.includes(l.b));
+    return kinds.map((groups, k) => {
+      const kept = (this.links[k] ?? []).filter((l) => groups.some((g) => g.includes(l.a) && g.includes(l.b)));
       const out = kept.map((l) => {
         const path = this.wayOf(l, sc, ids, used);
         used.add(path);
         return path;
       });
       const at = (id: string) => ids.indexOf(id);
-      const fresh = linkUp(sc, g.map(at), used, kept.map((l) => [at(l.a), at(l.b)]));
-      for (const { a, b, path } of fresh) {
-        kept.push({ a: ids[a], b: ids[b], ways: [this.held(path, sc, ids, a, b)] });
-        out.push(path);
+      for (const g of groups) {
+        const joined = kept.filter((l) => g.includes(l.a) && g.includes(l.b)).map((l): [number, number] => [at(l.a), at(l.b)]);
+        for (const { a, b, path } of linkUp(sc, g.map(at), used, joined)) {
+          kept.push({ a: ids[a], b: ids[b], ways: [this.held(path, sc, ids, a, b)] });
+          out.push(path);
+        }
       }
       this.links[k] = kept;
       return out;

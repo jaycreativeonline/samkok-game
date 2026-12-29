@@ -1,4 +1,5 @@
 import { buildDeck, CARD_DEFS, SWORDS, cardLabel, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter, SUIT_SYMBOL } from './cards';
+import { bind, chainOf, ironLinks, release } from './links';
 import { noteDeed } from './suspicion';
 import { GENERALS, GOD_TOKENS, MAX_STARS, hasSkill, isFemale, kingdomOf, skillDef, type SkillKey } from './generals';
 import { randInt, shuffle } from './rng';
@@ -874,16 +875,28 @@ function doJade(s: GameState, lb: Player, act: JadeAct) {
   }
 }
 
+/** ⛓️ โซ่ตรวน holds nobody alone. */
+function chainFellOff(s: GameState, last: Player) {
+  log(s, `⛓️ ${who(last)} ไม่เหลือใครติดโซ่ด้วย โซ่ตรวนหลุด`);
+  fx(s, { kind: 'gear', to: last.id, label: '⛓️ โซ่หลุด', good: true });
+}
+
+/** Two players already on one chain are let go by the card; any other two are bound. */
+const sameChain = (s: GameState, a: string, b: string) => chainOf(s, a).includes(b);
+
 /** Fire / lightning damage spreads along chains: ⛓️ โซ่ตรวน (fire or lightning) and 🔥⛓️ โซ่เพลิง (fire only). */
 function spreadChains(s: GameState, hurt: Player, el: Element | undefined, src: string | null) {
   if (!el) return;
   const hit = new Set<string>();
   const chainGroup = (key: 'chained' | 'fireChain', label: string) => {
     if (!hurt[key]) return;
-    const group = s.players.filter((x) => x[key]);
+    // iron chains: only the one he is on; the fire chain is a single one
+    const mates = key === 'chained' ? chainOf(s, hurt.id) : null;
+    const group = s.players.filter((x) => (mates ? mates.includes(x.id) : x[key]));
+    if (mates) s.links = ironLinks(s).filter(([a]) => !mates.includes(a));
     for (const x of group) x[key] = false;
     const others = group.filter((x) => x.alive && x.id !== hurt.id);
-    log(s, `${label}: ${el === 'fire' ? 'ไฟ' : 'ไฟฟ้า'}ลามจาก ${who(hurt)}${others.length ? ` ไปหา ${others.map(who).join(', ')}` : ''} แล้วโซ่หลุดทั้งหมด`);
+    log(s, `${label}: ${el === 'fire' ? 'ไฟ' : 'ไฟฟ้า'}ลามจาก ${who(hurt)}${others.length ? ` ไปหา ${others.map(who).join(', ')}` : ''} แล้วโซ่${mates ? 'เส้นนี้' : ''}หลุดทั้งหมด`);
     for (const x of others) hit.add(x.id);
   };
   chainGroup('chained', '⛓️ โซ่ตรวน');
@@ -1172,8 +1185,7 @@ function kill(s: GameState, p: Player, killerId: string | null) {
   p.stars = [];
   p.starShield = undefined;
   for (const x of s.players) if (x.starShield === p.id) x.starShield = undefined; // no next turn of his to end it
-  const wasChained = p.chained;
-  p.chained = false;
+  const alone = release(s, [p.id]);
   p.fireChain = false;
   for (const x of s.players) if (x.controlledBy === p.id) x.controlledBy = undefined;
   log(s, `☠ ${who(p)} สิ้นชีพ — เปิดเผยว่าเป็น${ROLE_NAMES[p.role]}`);
@@ -1197,13 +1209,7 @@ function kill(s: GameState, p: Player, killerId: string | null) {
     return;
   }
   // ⛓️ โซ่ตรวน needs two: once a death leaves one player on it, it falls off (🔥⛓️ โซ่เพลิง stays)
-  const chained = alivePlayers(s).filter((x) => x.chained);
-  if (wasChained && chained.length === 1) {
-    const [last] = chained;
-    last.chained = false;
-    log(s, `⛓️ ${who(last)} ไม่เหลือใครติดโซ่ด้วย โซ่ตรวนหลุด`);
-    fx(s, { kind: 'gear', to: last.id, label: '⛓️ โซ่หลุด', good: true });
-  }
+  for (const x of alone) chainFellOff(s, x);
   const killer = killerId ? s.players.find((x) => x.id === killerId) : undefined;
   if (killer) killer.turnUsed.push('killed');
   // บังเต๊ก's แบกโลงศพออกรบ
@@ -2595,19 +2601,28 @@ function stepEffect(s: GameState, task: Extract<Task, { t: 'effect' }>) {
     return;
   }
   switch (eff.kind) {
-    case 'chains':
-      for (const id of [eff.tgt, eff.tgt2]) {
-        const t = id ? s.players.find((x) => x.id === id) : undefined;
-        if (!t?.alive) continue;
-        if (t.fireChain && !t.chained) {
-          log(s, `⛓️ ${who(t)} ติดโซ่เพลิงอยู่ ไม่รับผลโซ่ตรวน`);
-          continue;
-        }
-        t.chained = !t.chained;
-        log(s, t.chained ? `⛓️ ${who(t)} ถูกล่ามโซ่ตรวน` : `⛓️ ${who(t)} ปลดโซ่ตรวน`);
-        fx(s, { kind: 'gear', to: t.id, label: t.chained ? '⛓️ ติดโซ่ตรวน' : '⛓️ ปลดโซ่', good: !t.chained });
+    case 'chains': {
+      const pair = [eff.tgt, eff.tgt2].map((id) => s.players.find((x) => x.id === id));
+      const [a, b] = pair;
+      // it takes two: with one of them gone or out of reach nothing happens
+      if (!a?.alive || !b?.alive || a.fireChain || b.fireChain) {
+        const fire = pair.find((x) => x?.alive && x.fireChain);
+        log(s, fire ? `⛓️ ${who(fire)} ติดโซ่เพลิงอยู่ โซ่ตรวนไม่มีผล` : '⛓️ โซ่ตรวนไม่มีผล');
+        return;
       }
+      if (sameChain(s, a.id, b.id)) {
+        const alone = release(s, [a.id, b.id]);
+        log(s, `⛓️ ${who(a)} และ ${who(b)} ปลดโซ่ตรวน`);
+        for (const x of [a, b]) fx(s, { kind: 'gear', to: x.id, label: '⛓️ ปลดโซ่', good: true });
+        for (const x of alone) chainFellOff(s, x);
+        return;
+      }
+      bind(s, a.id, b.id);
+      const all = chainOf(s, a.id);
+      log(s, `⛓️ ${who(a)} ถูกผูกโซ่ตรวนกับ ${who(b)}${all.length > 2 ? ` (โซ่เส้นเดียวกัน: ${all.map((id) => who(getPlayer(s, id))).join(', ')})` : ''}`);
+      for (const x of [a, b]) fx(s, { kind: 'gear', to: x.id, label: '⛓️ ติดโซ่ตรวน', good: false });
       return;
+    }
     case 'fireRaid': {
       if (!tgt?.alive || !tgt.hand.length) {
         log(s, `🔥 ลอบเผาค่าย: ${tgt ? who(tgt) : ''} ไม่มีการ์ดในมือ ไม่มีผล`);
@@ -3460,12 +3475,20 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       return { ...base, kind: 'choose', reason: `คุนเผิง: กลับเป็นร่างคุน (ฟรี) ไหม? ตอนนี้มีพายุ ${tok(p)} อัน`, options: yesNo('🐋 กลับเป็นร่างคุน', '🦅 อยู่ร่างเผิงต่อ') };
     case 'chainsPick': {
       // someone in จิวยี่เทพ's fire chain can't be put in iron chains
-      const opts = alivePlayers(s).filter((x) => !x.fireChain).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
-      return { ...base, kind: 'choose', reason: 'โซ่ตรวน: เลือกผู้เล่นคนแรก (หรือร้อยใหม่: จั่ว 1 ใบ)', options: [...opts, { id: 'recast', label: '🔁 ร้อยใหม่ (จั่ว 1 ใบ)' }] };
+      const opts = alivePlayers(s).filter((x) => !x.fireChain).map((x) => ({ id: x.id, label: `${x.chained ? '⛓️ ' : ''}${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
+      // it always takes two
+      return { ...base, kind: 'choose', reason: 'โซ่ตรวน: เลือกคนแรกที่จะผูก ต้องผูก 2 คน (หรือร้อยใหม่: จั่ว 1 ใบ)', options: [...(opts.length > 1 ? opts : []), { id: 'recast', label: '🔁 ร้อยใหม่ (จั่ว 1 ใบ)' }] };
     }
     case 'chainsPick2': {
-      const opts = alivePlayers(s).filter((x) => x.id !== d.t1 && !x.fireChain).map((x) => ({ id: x.id, label: `${x.chained ? 'ปลดโซ่' : 'ล่ามโซ่'} ${x.id === p.id ? 'ตัวเอง' : who(x)}` }));
-      return { ...base, kind: 'choose', reason: 'โซ่ตรวน: เลือกผู้เล่นคนที่สอง (ไม่บังคับ)', options: [...opts, { id: 'no', label: 'คนเดียวพอ' }] };
+      const name = (id: string) => (id === p.id ? 'ตัวเอง' : who(getPlayer(s, id)));
+      const opts = alivePlayers(s).filter((x) => x.id !== d.t1 && !x.fireChain).map((x) => ({ id: x.id, label: sameChain(s, d.t1, x.id) ? `ปลดโซ่ทั้งคู่: ${name(x.id)}` : `ผูกกับ ${name(x.id)}` }));
+      const mates = chainOf(s, d.t1).filter((id) => id !== d.t1);
+      return {
+        ...base,
+        kind: 'choose',
+        reason: `โซ่ตรวน: เลือกคนที่สองให้ ${name(d.t1)}${mates.length ? ` (ติดโซ่อยู่กับ ${mates.map(name).join(', ')})` : ''}`,
+        options: [...opts, { id: 'back', label: '↩ เลือกคนแรกใหม่' }, { id: 'recast', label: '🔁 ร้อยใหม่ (จั่ว 1 ใบ)' }],
+      };
     }
     case 'fireRaidPay': {
       const t = getPlayer(s, d.tgt);
@@ -4467,11 +4490,15 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       choice(s, 'chainsPick2', me.id, { t1: opt });
       return;
     case 'chainsPick2': {
-      const t2 = opt && opt !== 'no' ? opt : undefined;
-      const names = [d.t1, t2].filter(Boolean).map((id) => who(getPlayer(s, id!)));
-      log(s, `⛓️ ${who(me)} ใช้โซ่ตรวน กับ ${names.join(', ')}`);
-      pushEffect(s, { kind: 'chains', src: me.id, tgt: d.t1, tgt2: t2 }, `โซ่ตรวน ของ ${who(me)} ต่อ ${names.join(', ')}`);
-      for (const id of [d.t1, t2]) if (id && id !== me.id) onTargeted(s, me, getPlayer(s, id), 'chains');
+      if (opt === 'back') return choice(s, 'chainsPick', me.id, {});
+      if (opt === 'recast' || !opt) {
+        drawLog(s, me, 1, '⛓️ ร้อยโซ่ตรวนใหม่:');
+        return;
+      }
+      const does = `${sameChain(s, d.t1, opt) ? 'ปลด' : 'ผูก'} ${who(getPlayer(s, d.t1))} กับ ${who(getPlayer(s, opt))}`;
+      log(s, `⛓️ ${who(me)} ใช้โซ่ตรวน ${does}`);
+      pushEffect(s, { kind: 'chains', src: me.id, tgt: d.t1, tgt2: opt }, `โซ่ตรวน ของ ${who(me)}: ${does}`);
+      for (const id of [d.t1, opt]) if (id !== me.id) onTargeted(s, me, getPlayer(s, id), 'chains');
       return;
     }
     case 'fireRaidPay': {

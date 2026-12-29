@@ -12,6 +12,7 @@ import {
   answersPrompt,
   attackRange,
   cannotPlayReason,
+  chainOf,
   distance,
   isRed,
   kindOf,
@@ -287,7 +288,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
   /** Out of time: "no" where that is allowed, otherwise the first thing that will do (starting with what was picked). */
   const timeUp = (p: Prompt) => {
     if (p.kind === 'choose') {
-      const o = p.options?.find((x) => x.id === 'no') ?? p.options?.[0];
+      const o = p.options?.find((x) => x.id === 'no') ?? p.options?.find((x) => x.id === 'recast') ?? p.options?.[0];
       if (o) send({ type: 'choose', id: o.id, ask: p.ask });
       return;
     }
@@ -752,7 +753,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
         <div class="top-right">
           <button class="btn small ghost guide-toggle" data-act="guide" title="คู่มือการเล่น">📖</button>
           <button class="btn small ghost sound-toggle" data-act="sound" title="ตั้งค่าเสียง">${soundOn() ? '🔊' : '🔇'}</button>
-          <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜 บันทึก</button>
+          <button class="btn small ghost log-toggle" data-act="log" title="บันทึกศึก">📜<span class="lbl"> บันทึก</span></button>
           <label class="speed"><span class="lbl">ความเร็ว </span><select data-speed>${(Object.keys(SPEED_LABEL) as Speed[])
             .map((k) => `<option value="${k}" ${k === getSpeed() ? 'selected' : ''}>${SPEED_LABEL[k]}</option>`)
             .join('')}</select></label>
@@ -819,7 +820,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     renderLog();
     chat?.refresh();
     holdOwnArea(root);
-    drawChains(root);
+    drawChains(root, v.links);
   }
 
   watchChains(root);
@@ -1011,7 +1012,10 @@ function statusTags(v: PlayerView, p: PublicPlayer, targetable = false): string 
   if (gt) t.push(`<span class="tag god-tok" title="${esc(`${gt.name} (สูงสุด ${gt.max})`)}">${gt.icon} ${esc(gt.name)} <b>${p.tokens}/${gt.max}</b></span>`);
   else if (p.tokens) tag(p.general === 'menghuo' ? 'โทเคนปล่อยตัว: ทิ้ง 1 อันเพื่อรอดตาย' : 'โทเคนทัพเหนือ: ครบ 3 อันทำดาเมจ 1 หน่วย', `🎖️ ${p.tokens}`);
   if (p.godForm) tag(p.godForm === 'peng' ? 'ร่างเผิง: ระยะ −1 · โจมตีเพิ่ม 1 ครั้ง · โจมตีแรก +1 · โจมตีโดนจั่ว 1' : 'ร่างคุน: ผู้อื่นนับระยะ +1 · ดาเมจ −1 (ไม่ต่ำกว่า 1)', p.godForm === 'peng' ? '🦅 ร่างเผิง' : '🐋 ร่างคุน');
-  if (p.chained) tag('โซ่ตรวน: ได้รับความเสียหายไฟหรือไฟฟ้า ลามไปผู้ติดโซ่คนอื่น', '⛓️ โซ่ตรวน');
+  if (p.chained) {
+    const mates = chainOf(v, p.id).filter((id) => id !== p.id).map((id) => (id === v.you ? 'คุณ' : (v.players.find((x) => x.id === id)?.name ?? '')));
+    tag(`โซ่ตรวนเส้นเดียวกับ ${mates.join(', ')}: ได้รับความเสียหายไฟหรือไฟฟ้า ลามไปหากัน`, '⛓️ โซ่ตรวน');
+  }
   if (p.fireChain) tag('โซ่เพลิง (จิวยี่เทพ): ได้รับความเสียหายไฟ ลามไปผู้ติดโซ่เพลิงคนอื่น', '🔥⛓️ โซ่เพลิง');
   // only he may open his own forms, any time; everyone else just sees how many he holds
   if (p.formCount && p.id === v.you && v.forms.length && !targetable)

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, currentActor, getPlayer, seatsOf, zoneCards } from './engine';
 import { botAction } from './bot';
 import { GENERALS, GOD_TOKENS, hasSkill } from './generals';
+import { chainOf } from './links';
 import { activeSkills, distance, skillTargets, handLimit, strikeLimit, targetsFor } from './rules';
 import { playerView, publicView } from './view';
 import type { Card, GameState, Player, Role, SeatInfo } from './types';
@@ -1930,7 +1931,7 @@ describe('การ์ดไฟและโซ่', () => {
     P(s, 0).hand.push(c);
     s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
     expect(s.prompt?.options?.map((o) => o.id)).not.toContain('p1');
-    s = drive(s, any(choose('p0', 'p3'), choose('p0', 'no')));
+    s = drive(s, any(choose('p0', 'p3'), choose('p0', 'p0')));
     expect(me(s, 1).chained).toBeFalsy();
     expect(me(s, 3).chained).toBe(true);
     // ร้อยโซ่เรือรบ can't take the iron-chained players
@@ -2115,15 +2116,91 @@ describe('โซ่: กรณีขอบ', () => {
     expect(me(s, 1).chained).toBe(true);
   });
 
-  it('the card takes chains off again, one on and one off at the same time', () => {
-    let s = table(gens);
-    P(s, 1).chained = true;
-    const c = card('chains');
-    P(s, 0).hand = [c];
-    s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
-    s = drive(s, any(choose('p0', 'p1'), choose('p0', 'p2')));
-    expect(!!me(s, 1).chained).toBe(false);
-    expect(me(s, 2).chained).toBe(true);
+  describe('โซ่ตรวน binds two players to each other', () => {
+    /** p0 plays the card on these two. */
+    const bindTwo = (s: GameState, a: number, b: number) => {
+      const c = card('chains');
+      P(s, 0).hand = [c];
+      s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+      s = applyAction(s, 'p0', { type: 'choose', id: `p${a}` });
+      return drive(applyAction(s, 'p0', { type: 'choose', id: `p${b}` }));
+    };
+    const chains = (s: GameState) => [...new Set(s.players.filter((p) => p.chained).map((p) => chainOf(s, p.id).sort().join()))].sort();
+    const hurt = (s: GameState) => s.players.flatMap((p, i) => (p.hp < p.maxHp ? [i] : []));
+    /** zhangliao, two each way: p1–p2 and p3–p4 */
+    const twoPairs = () => bindTwo(bindTwo(table(gens), 1, 2), 3, 4);
+
+    it('always takes two: there is no stopping after one', () => {
+      let s = table(gens);
+      const c = card('chains');
+      P(s, 0).hand = [c];
+      s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+      s = applyAction(s, 'p0', { type: 'choose', id: 'p1' });
+      expect(s.prompt!.options!.map((o) => o.id)).toEqual(['p0', 'p2', 'p3', 'p4', 'back', 'recast']);
+      s = applyAction(s, 'p0', { type: 'choose', id: 'back' });
+      s = applyAction(s, 'p0', { type: 'choose', id: 'p2' });
+      s = applyAction(s, 'p0', { type: 'choose', id: 'recast' });
+      expect(me(s, 0).hand).toHaveLength(1);
+      expect(chains(s)).toEqual([]);
+    });
+
+    it('with fewer than two to bind, it can only be traded', () => {
+      let s = table(gens);
+      for (const i of [1, 2, 3, 4]) P(s, i).fireChain = true;
+      const c = card('chains');
+      P(s, 0).hand = [c];
+      s = applyAction(s, 'p0', { type: 'play', cardId: c.id });
+      expect(s.prompt!.options!.map((o) => o.id)).toEqual(['recast']);
+    });
+
+    it('two pairs stay two chains: fire on one leaves the other alone', () => {
+      let s = twoPairs();
+      expect(chains(s)).toEqual(['p1,p2', 'p3,p4']);
+      s = drive(strike(s, 0, 1, card('fireStrike', 'club')));
+      expect(hurt(s)).toEqual([1, 2]);
+      expect(chains(s)).toEqual(['p3,p4']);
+    });
+
+    it('binding a third to one of a pair puts all three on one chain', () => {
+      let s = bindTwo(bindTwo(table(gens), 1, 2), 3, 2);
+      expect(chains(s)).toEqual(['p1,p2,p3']);
+      s = drive(strike(s, 0, 1, card('fireStrike', 'club')));
+      expect(hurt(s)).toEqual([1, 2, 3]);
+      expect(chains(s)).toEqual([]);
+    });
+
+    it('binding one of each pair makes them one chain', () => {
+      const s = bindTwo(twoPairs(), 2, 3);
+      expect(chains(s)).toEqual(['p1,p2,p3,p4']);
+    });
+
+    it('two on the same chain are let go; one left alone falls off, two left stay', () => {
+      expect(chains(bindTwo(twoPairs(), 1, 2))).toEqual(['p3,p4']);
+      expect(chains(bindTwo(bindTwo(bindTwo(table(gens), 1, 2), 2, 3), 1, 2))).toEqual([]);
+      expect(chains(bindTwo(bindTwo(twoPairs(), 2, 3), 2, 3))).toEqual(['p1,p4']);
+    });
+
+    it('a death frees only the one bound to the dead', () => {
+      let s = twoPairs();
+      P(s, 1).hp = 1;
+      P(s, 0).rangeBonus = 1; // เตียวเลี้ยว (Zhang Liao) is further off when hurt
+      s = drive(strike(s, 0, 1, card('strike', 'club')));
+      expect(me(s, 1).alive).toBe(false);
+      expect(me(s, 2).chained).toBe(false);
+      expect(chains(s)).toEqual(['p3,p4']);
+    });
+
+    it('a death in the middle leaves the rest of the chain together', () => {
+      let s = bindTwo(bindTwo(table(gens), 2, 1), 1, 3);
+      P(s, 1).hp = 1;
+      P(s, 0).rangeBonus = 1; // เตียวเลี้ยว (Zhang Liao) is further off when hurt
+      s = drive(strike(s, 0, 1, card('strike', 'club')));
+      expect(chains(s)).toEqual(['p2,p3']);
+    });
+
+    it('everyone sees who is bound to whom', () => {
+      expect(playerView(twoPairs(), 'p4').links).toEqual([['p1', 'p2'], ['p3', 'p4']]);
+    });
   });
 });
 

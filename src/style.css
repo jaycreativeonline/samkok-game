@@ -552,6 +552,7 @@ section.mine > .btn.end-turn { position: absolute; right: 12px; top: -64px; z-in
   /* top bar: one line */
   .in-game .topbar { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; font-size: 13px; }
   .in-game .topbar .wide-only, .in-game .topbar .lbl { display: none; }
+  .in-game .topbar .btn, .in-game .topbar .game-clock { white-space: nowrap; }
   .in-game .top-info { white-space: nowrap; }
   .in-game .role-badge { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
   .in-game .top-right { gap: 4px; }

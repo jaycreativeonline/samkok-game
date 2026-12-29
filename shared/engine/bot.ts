@@ -1,6 +1,7 @@
 import { CARD_DEFS, isDelayedKind, isRed, isTacticKind, kindOf, matchFilter } from './cards';
 import { askedState, currentActor, getPlayer, judgeGood, playController, seatsOf, zoneCards } from './engine';
 import { hasSkill, isFemale } from './generals';
+import { chainOf } from './links';
 import { activeSkills, answersPrompt, attackRange, cannotPlayReason, distance, inRange, skillTargets, strikeLimit, validTargets } from './rules';
 import { lean, readPlayers, rebelsMayRemain, type Read } from './suspicion';
 import type { Action, Card, EffectInfo, GameState, Player } from './types';
@@ -247,6 +248,19 @@ function effectValue(s: GameState, me: Player, eff: EffectInfo): number {
     default:
       return 0;
   }
+}
+
+/** The two to pick for โซ่ตรวน: two enemies not on one chain yet, else a friend (or himself) and a mate to be let go. */
+function chainPair(s: GameState, me: Player): [string, string] | null {
+  const free = s.players.filter((p) => p.alive && !p.fireChain);
+  const foes = free.filter((p) => isEnemy(s, me, p)).sort((a, b) => Number(!!a.chained) - Number(!!b.chained));
+  for (const a of foes) for (const b of foes) if (a.id !== b.id && !chainOf(s, a.id).includes(b.id)) return [a.id, b.id];
+  for (const p of free) {
+    if (p.id !== me.id && !isFriend(s, me, p)) continue;
+    const mate = chainOf(s, p.id).find((id) => id !== p.id);
+    if (mate) return [p.id, mate];
+  }
+  return null;
 }
 
 const instantTactic = (c: Card) => isTacticKind(kindOf(c)) && !isDelayedKind(kindOf(c));
@@ -509,13 +523,11 @@ function chooseFor(s: GameState, me: Player, key: string, d: any): string {
       return opts.find((o) => o.id.startsWith('eq:'))?.id ?? (has('hand') ? 'hand' : 'no');
     case 'kunReturn':
       return (me.tokens ?? 0) <= 1 ? 'yes' : 'no';
-    case 'chainsPick': {
-      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0] ?? players.find((p) => (p.id === me.id || isFriend(s, me, p)) && p.chained);
-      return t ? t.id : 'recast';
-    }
+    case 'chainsPick':
+      return chainPair(s, me)?.[0] ?? 'recast';
     case 'chainsPick2': {
-      const t = players.filter((p) => isEnemy(s, me, p) && !p.chained && !p.fireChain)[0];
-      return t ? t.id : 'no';
+      const pair = chainPair(s, me);
+      return pair?.[0] === d.t1 ? pair!.at(1)! : 'recast';
     }
     case 'rageCounter':
       return isFriend(s, me, getPlayer(s, d.tgt)) ? 'no' : 'yes';
@@ -904,9 +916,8 @@ function playTurn(s: GameState, me: Player): Action {
   }
 
   // 4. Targeted tactics (and skills that act like them)
-  for (const c of byKind('chains')) {
-    if (s.players.filter((p) => p.alive && p.id !== me.id && isEnemy(s, me, p) && !p.chained && !p.fireChain).length >= 1) return { type: 'play', cardId: c.id };
-  }
+  // (with nobody to bind the card still trades for a new one, unless tricks cost him)
+  for (const c of byKind('chains')) if (chainPair(s, me) || !hasSkill(me, 'noTricks')) return { type: 'play', cardId: c.id };
   for (const kind of ['confine', 'duel', 'raid', 'sabotage', 'fireRaid']) {
     for (const c of byKind(kind)) {
       const target = enemies(validTargets(table, me.id, c))[0];

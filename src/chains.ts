@@ -1,5 +1,5 @@
 /**
- * ⛓️ โซ่ตรวน and 🔥⛓️ โซ่เพลิง drawn as real chains between the boxes of everyone chained:
+ * ⛓️ โซ่ตรวน and 🔥⛓️ โซ่เพลิง drawn as real chains between the boxes of those bound to each other:
  * an SVG layer over the table, redrawn after every board render and on resize. The chains go round
  * the other players' boxes, never over them (src/chainroute.ts finds the way), and keep that way from turn to turn.
  */
@@ -22,10 +22,7 @@ function linksAlong(path: Pt[], cls: string): string {
   return out;
 }
 
-const KINDS: [string, string][] = [
-  ['chained', 'lk-iron'],
-  ['fire-chained', 'lk-fire'],
-];
+const KINDS = ['lk-iron', 'lk-fire'];
 
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -36,11 +33,18 @@ const boxOf = (el: Element): Box => {
 let last = { key: '', body: '' };
 let memory = new ChainMemory();
 
-export function drawChains(root: HTMLElement) {
+/** The pairs on iron chains at the last render, for drawing again when only the window changes. */
+let pairs: [string, string][] = [];
+
+export function drawChains(root: HTMLElement, links = pairs) {
+  pairs = links;
   root.querySelector('.chain-layer')?.remove();
   const panels = [...root.querySelectorAll<HTMLElement>('.player[data-pid]')];
-  const groups = KINDS.map(([cls]) => panels.flatMap((p) => (p.classList.contains(cls) && !p.classList.contains('dead') ? [p.dataset.pid!] : [])));
-  if (!groups.some((g) => g.length > 1)) {
+  const here = new Set(panels.map((p) => p.dataset.pid!));
+  const burning = panels.flatMap((p) => (p.classList.contains('fire-chained') && !p.classList.contains('dead') ? [p.dataset.pid!] : []));
+  // iron runs between each two that were bound; the fire chain goes round everyone on it
+  const groups: string[][][] = [links.filter((l) => l.every((id) => here.has(id))), burning.length > 1 ? [burning] : []];
+  if (!groups.some((g) => g.length)) {
     memory = new ChainMemory();
     return;
   }
@@ -57,7 +61,7 @@ export function drawChains(root: HTMLElement) {
     const body = memory
       .paths(sc, ids, groups, size)
       .map((paths, k) => {
-        const lk = KINDS[k][1];
+        const lk = KINDS[k];
         return paths
           .map((path) => {
             // a hook bolted to each box, the links between

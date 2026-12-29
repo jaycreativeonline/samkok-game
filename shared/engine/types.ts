@@ -132,7 +132,7 @@ export interface Player {
   activeSword?: 'weapon' | 'weapon2';
   /** ม้าเท้ง's ม้ารับดาบแทน: damage is capped at 1 until his next turn. */
   horseCap?: boolean;
-  /** ⛓️ โซ่ตรวน (the card): fire or lightning damage spreads to everyone else chained. */
+  /** ⛓️ โซ่ตรวน (the card): fire or lightning damage spreads to everyone else on the same chain (see links.ts). */
   chained?: boolean;
   /** 🔥⛓️ โซ่เพลิง (จิวยี่เทพ): fire damage spreads to everyone else chained. */
   fireChain?: boolean;
@@ -335,6 +335,8 @@ export interface GameState {
   /** Recent visual effects for clients to animate (numbered so each plays once). */
   fx?: Fx[];
   fxN?: number;
+  /** ⛓️ โซ่ตรวน: the pairs bound to each other. */
+  links?: [string, string][];
   /** 2 when the game is played with two spies (missing = one). */
   spies?: number;
   /** Seconds a player gets to answer a question (guard, nullify…) and to tap the deck. */
