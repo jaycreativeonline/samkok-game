@@ -10,6 +10,9 @@
         "lobby": {
           ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'"
         },
+        "cast": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && data.parent().child('meta').child('host').val() === auth.uid"
+        },
         "public": {
           ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password'"
         },

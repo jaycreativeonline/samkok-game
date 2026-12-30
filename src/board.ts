@@ -712,7 +712,7 @@ export function mountBoard(root: HTMLElement, client: GameClient, onLeave: () =>
     // while a judgment is on show: the table as it was, less the cards already played, and no questions
     const kept = held && new Set([...held.hand, ...held.plans].map((c) => c.id));
     const v: PlayerView = kept ? { ...view, prompt: null, hand: view.hand.filter((c) => kept.has(c.id)), plans: view.plans.filter((c) => kept.has(c.id)) } : view;
-    if (v.phase === 'role') sawRolePhase = true;
+    if (v.phase === 'role' || (v.phase === 'pick' && v.rolesGiven)) sawRolePhase = true;
     // the card flips once; later re-renders (bots drawing) keep it still
     const reveal = sawRolePhase && !roleRevealed && v.roleDrawn && v.phase !== 'over' ? roleReveal(v, !revealAnimated) : '';
     if (reveal) revealAnimated = true;

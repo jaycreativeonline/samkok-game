@@ -1,14 +1,14 @@
 import './style.css';
 import './theme.css';
-import { cleanTimers, DEFAULT_TIMERS, MAX_PLAYERS, MIN_PLAYERS, TIMER_LIMITS, type Timers } from '../shared/engine';
+import { cleanTimers, DEFAULT_TIMERS, fitCast, MAX_PLAYERS, MIN_PLAYERS, ROLE_NAMES, roleSet, TIMER_LIMITS, type Cast, type Role, type Timers } from '../shared/engine';
 import { mountBoard } from './board';
-import { addBot, createRoom, joinRoom, LocalClient, OnlineClient, removePlayer, setSpies, startGame, watchRoom } from './clients';
+import { createRoom, joinRoom, LocalClient, mockCastRoom, serverRoom, type RoomApi } from './clients';
 import { esc, toast } from './dom';
 import { preloadPortraits } from './portraits';
 import { openGuide } from './guide';
 import { openSoundSettings } from './soundpanel';
 import { openStats } from './stats';
-import { rolePicker } from './rolepick';
+import { roleIcon, rolePicker } from './rolepick';
 import { mountSandboxTools, sandboxScreen } from './sandbox';
 import { startLiving } from './living';
 import { auth, ensureSignedIn, login, logout, memberUser } from './firebase';
@@ -116,6 +116,17 @@ function home() {
             <button class="ink-btn line" id="join">เข้าร่วม</button>
           </div>
         </section>
+        ${
+          account?.root
+            ? `<section class="ink-mode ink-cast">
+          <span class="ink-chop" aria-hidden="true">命</span>
+          <span class="ink-water" aria-hidden="true">命</span>
+          <h3>ห้องกำหนดบทบาท</h3>
+          <p>เฉพาะผู้ดูแล: ตั้งห้องที่คุณเลือกบทบาทให้ทุกคนเอง ทั้งเพื่อนและบอท เพื่อนเข้าห้องด้วยรหัสเหมือนห้องปกติ ใช้เวลาตอบโต้และเวลาจั่วตามที่ตั้งไว้ด้านบน</p>
+          <button class="ink-btn" id="create-cast">สร้างห้องกำหนดบทบาท</button>
+        </section>`
+            : ''
+        }
       </div>
 
       <div class="ink-more">
@@ -185,20 +196,22 @@ function home() {
     const client = new LocalClient(Number(countEl.value), name(), spies);
     mountBoard(screen(), client, home);
   });
-  const createBtn = el.querySelector<HTMLButtonElement>('#create')!;
-  createBtn.addEventListener(
-    'click',
-    withBusy(createBtn, async () => {
-      if (!name()) throw new Error('กรุณาใส่ชื่อก่อน');
-      const timers = cleanTimers({
-        ask: el.querySelector<HTMLInputElement>('#t-ask')!.value,
-        tap: el.querySelector<HTMLInputElement>('#t-tap')!.value,
-      });
-      localStorage.setItem(TIMERS_KEY, JSON.stringify(timers));
-      const roomId = await createRoom(name(), timers);
-      lobby(roomId);
-    }),
-  );
+  for (const [id, cast] of [['#create', false], ['#create-cast', true]] as const) {
+    const btn = el.querySelector<HTMLButtonElement>(id);
+    btn?.addEventListener(
+      'click',
+      withBusy(btn, async () => {
+        if (!name()) throw new Error('กรุณาใส่ชื่อก่อน');
+        const timers = cleanTimers({
+          ask: el.querySelector<HTMLInputElement>('#t-ask')!.value,
+          tap: el.querySelector<HTMLInputElement>('#t-tap')!.value,
+        });
+        localStorage.setItem(TIMERS_KEY, JSON.stringify(timers));
+        if (cast && PREVIEW) return void lobby('พรีวิว', mockCastRoom(name(), timers));
+        lobby(await createRoom(name(), timers, cast));
+      }),
+    );
+  }
   const joinBtn = el.querySelector<HTMLButtonElement>('#join')!;
   joinBtn.addEventListener(
     'click',
@@ -212,10 +225,20 @@ function home() {
   );
 }
 
-async function lobby(roomId: string) {
-  const user = await ensureSignedIn();
+/** A choice of role for one player; a role already given to someone else can be picked too (the two swap). */
+function roleSelect(id: string, name: string, cast: Cast, roles: Role[]): string {
+  const now = cast[id];
+  return `<select class="cast-role ${now ? `role-${now}` : ''}" data-cast="${esc(id)}" aria-label="บทบาทของ ${esc(name)}">
+    <option value="">🎲 สุ่ม</option>
+    ${roles.map((r) => `<option value="${r}" ${r === now ? 'selected' : ''}>${roleIcon(r)} ${ROLE_NAMES[r]}</option>`).join('')}
+  </select>`;
+}
+
+async function lobby(roomId: string, stand?: RoomApi) {
+  const room = stand ?? serverRoom(roomId, (await ensureSignedIn()).uid);
+  const user = { uid: room.uid };
   const el = screen();
-  history.replaceState(null, '', `?room=${roomId}`);
+  if (!stand) history.replaceState(null, '', `?room=${roomId}`);
   const link = `${location.origin}${location.pathname}?room=${roomId}`;
 
   // onValue may fire synchronously from cache, so stop() must work before watchRoom returns.
@@ -225,7 +248,7 @@ async function lobby(roomId: string) {
     stopped = true;
     unwatch?.();
   };
-  unwatch = watchRoom(roomId, (meta, entries) => {
+  unwatch = room.watch((meta, entries, given) => {
     if (stopped) return;
     if (!meta) {
       el.innerHTML = `<div class="center-msg">ไม่พบห้อง ${esc(roomId)} <button class="btn" id="back">กลับ</button></div>`;
@@ -239,7 +262,7 @@ async function lobby(roomId: string) {
         return;
       }
       stop();
-      mountBoard(screen(), new OnlineClient(roomId, user.uid), leave);
+      mountBoard(screen(), room.open(), leave);
       return;
     }
     if (!entries[user.uid]) {
@@ -250,17 +273,28 @@ async function lobby(roomId: string) {
     }
     const isHost = meta.host === user.uid;
     const list = Object.entries(entries).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+    const casting = !!meta.cast && isHost;
+    const cast = fitCast(list.map(([id]) => id), given, meta.spies);
+    const roles = [...new Set(roleSet(Math.max(list.length, MIN_PLAYERS), meta.spies))];
     el.innerHTML = `
       <div class="home">
         <h2>ห้อง <span class="code">${esc(roomId)}</span></h2>
-        <p class="sub">ส่งลิงก์ให้เพื่อน: <a href="${esc(link)}">${esc(link)}</a></p>
+        ${stand ? '<p class="sub">พรีวิวไม่มีเซิร์ฟเวอร์ จึงลองได้กับบอทเท่านั้น</p>' : `<p class="sub">ส่งลิงก์ให้เพื่อน: <a href="${esc(link)}">${esc(link)}</a></p>`}
         <div class="panel">
           <h3>ผู้เล่น (${list.length}/${MAX_PLAYERS})</h3>
           <p class="sub lobby-timers">⏳ เวลาตอบโต้ <b>${(meta.timers ?? DEFAULT_TIMERS).ask}</b> วินาที · เวลาจั่วการ์ด <b>${(meta.timers ?? DEFAULT_TIMERS).tap}</b> วินาที</p>
+          ${
+            casting
+              ? '<p class="sub cast-note">เลือกบทบาทให้แต่ละคนได้เลย มีแต่คุณที่เห็น · ถ้าบทบาทนั้นเต็มแล้ว จะสลับกับคนที่ถืออยู่ · คนที่เป็น 🎲 จะสุ่มจากบทบาทที่เหลือ</p>'
+              : meta.cast
+                ? '<p class="sub cast-note">ห้องนี้เจ้าของห้องเป็นคนกำหนดบทบาท คุณจะรู้บทบาทของตัวเองเมื่อเริ่มเกม</p>'
+                : ''
+          }
           <ul class="lobby-list">${list
             .map(
-              ([id, e]) => `<li>${e.isBot ? '🤖 ' : ''}${esc(e.name)}${id === meta.host ? ' 👑' : ''}${id === user.uid ? ' (คุณ)' : ''}
-                ${isHost && id !== user.uid ? `<button class="btn small ghost" data-kick="${esc(id)}">นำออก</button>` : ''}</li>`,
+              ([id, e]) => `<li><span class="ll-name">${e.isBot ? '🤖 ' : ''}${esc(e.name)}${id === meta.host ? (meta.cast ? ' <small>เจ้าของห้อง</small>' : ' 👑') : ''}${id === user.uid ? ' (คุณ)' : ''}</span>
+                ${casting ? roleSelect(id, e.name, cast, roles) : ''}
+                ${isHost && id !== user.uid ? `<button class="btn small ghost" data-kick="${esc(id)}">นำออก</button>` : casting ? '<span class="ll-gap"></span>' : ''}</li>`,
             )
             .join('')}</ul>
           ${list.length >= MIN_PLAYERS ? `<h4 class="rp-head">บทบาทในเกมนี้ (${list.length} คน)</h4>${rolePicker(list.length, meta.spies, isHost)}` : ''}
@@ -278,19 +312,29 @@ async function lobby(roomId: string) {
       </div>`;
     el.querySelector('#leave')!.addEventListener('click', async () => {
       try {
-        await removePlayer(roomId, user.uid);
+        await room.removePlayer(user.uid);
       } catch {
         /* ignore */
       }
       leave();
     });
-    el.querySelector('#bot')?.addEventListener('click', () => addBot(roomId).catch((e) => toast(errorText(e))));
+    el.querySelector('#bot')?.addEventListener('click', () => room.addBot().catch((e) => toast(errorText(e))));
     el.querySelectorAll<HTMLElement>('[data-spies]').forEach((b) =>
-      b.addEventListener('click', () => setSpies(roomId, Number(b.dataset.spies)).catch((e) => toast(errorText(e)))),
+      b.addEventListener('click', () => room.setSpies(Number(b.dataset.spies)).catch((e) => toast(errorText(e)))),
     );
-    el.querySelector('#start')?.addEventListener('click', () => startGame(roomId).catch((e) => toast(errorText(e))));
+    el.querySelector('#start')?.addEventListener('click', () => room.start().catch((e) => toast(errorText(e))));
     el.querySelectorAll<HTMLElement>('[data-kick]').forEach((b) =>
-      b.addEventListener('click', () => removePlayer(roomId, b.dataset.kick!).catch((e) => toast(errorText(e)))),
+      b.addEventListener('click', () => room.removePlayer(b.dataset.kick!).catch((e) => toast(errorText(e)))),
+    );
+    el.querySelectorAll<HTMLSelectElement>('[data-cast]').forEach((b) =>
+      b.addEventListener('change', () => {
+        b.disabled = true;
+        room.setRole(b.dataset.cast!, (b.value || null) as Role | null).catch((e) => {
+          toast(errorText(e));
+          b.disabled = false;
+          b.value = cast[b.dataset.cast!] ?? '';
+        });
+      }),
     );
   });
 

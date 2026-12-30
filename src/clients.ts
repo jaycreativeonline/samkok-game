@@ -2,11 +2,15 @@ import { limitToLast, onValue, push, query, ref, serverTimestamp } from 'firebas
 import {
   applyAction,
   botAction,
+  castRole,
+  fitCast,
   combineView,
   createGame,
   sandboxGive,
   sandboxHeal,
   stampClock,
+  type Cast,
+  type Role,
   type SandboxSetup,
   currentActor,
   getPlayer,
@@ -78,10 +82,10 @@ export class LocalClient implements GameClient {
   /** Test mode tools (only in a test game). Seats are 'you', 'bot1', 'bot2'… */
   readonly sandbox: { give(def: string): void; heal(): void; passive: boolean } | null = null;
 
-  constructor(players: number, name: string, spies = 1, test?: { setup: SandboxSetup; passive: boolean }) {
+  constructor(players: number, name: string, spies = 1, test?: { setup: SandboxSetup; passive: boolean }, roles?: Cast) {
     const seats = [{ id: this.me, name: name || 'คุณ', isBot: false }];
     for (let i = 1; i < players; i++) seats.push({ id: `bot${i}`, name: BOT_NAMES[i - 1], isBot: true });
-    const opts = test ? { sandbox: test.setup, spies } : { drawRoles: true, spies };
+    const opts = test ? { sandbox: test.setup, spies } : roles ? { roles, spies } : { drawRoles: true, spies };
     this.state = stampClock(createGame(seats, (Math.random() * 2 ** 31) | 0, opts), Date.now());
     if (test) {
       const self = this;
@@ -223,11 +227,13 @@ export interface RoomMeta {
   timers?: Timers;
   /** 1 (or missing) or 2 spies, chosen by the host. */
   spies?: number;
+  /** The host hands out the roles. */
+  cast?: boolean;
 }
 
-export async function createRoom(name: string, timers: Timers): Promise<string> {
+export async function createRoom(name: string, timers: Timers, cast = false): Promise<string> {
   await ensureSignedIn();
-  const res = await callFn<{ roomId: string }>('createRoom', { name, timers });
+  const res = await callFn<{ roomId: string }>('createRoom', { name, timers, cast });
   return res.roomId;
 }
 
@@ -236,26 +242,108 @@ export async function joinRoom(roomId: string, name: string): Promise<void> {
   await callFn('joinRoom', { roomId, name });
 }
 
-export const addBot = (roomId: string) => callFn('addBot', { roomId });
-export const removePlayer = (roomId: string, playerId: string) => callFn('removePlayer', { roomId, playerId });
-export const setSpies = (roomId: string, spies: number) => callFn('setSpies', { roomId, spies });
-export const startGame = (roomId: string) => callFn('startGame', { roomId });
+/** What the lobby screen needs from a room: the real one on the server, or a stand-in in the preview. */
+export interface RoomApi {
+  uid: string;
+  addBot(): Promise<unknown>;
+  removePlayer(playerId: string): Promise<unknown>;
+  setSpies(spies: number): Promise<unknown>;
+  /** Rooms where the host hands out the roles: null leaves it to chance. */
+  setRole(playerId: string, role: Role | null): Promise<unknown>;
+  start(): Promise<unknown>;
+  watch(cb: WatchCb): () => void;
+  /** The game, once it has started. */
+  open(): GameClient;
+}
+type WatchCb = (meta: RoomMeta | null, lobby: Record<string, LobbyEntry>, cast: Cast) => void;
 
-export function watchRoom(
-  roomId: string,
-  cb: (meta: RoomMeta | null, lobby: Record<string, LobbyEntry>) => void,
-): () => void {
+export const serverRoom = (roomId: string, uid: string): RoomApi => ({
+  uid,
+  addBot: () => callFn('addBot', { roomId }),
+  removePlayer: (playerId) => callFn('removePlayer', { roomId, playerId }),
+  setSpies: (spies) => callFn('setSpies', { roomId, spies }),
+  setRole: (playerId, role) => callFn('setRole', { roomId, playerId, role }),
+  start: () => callFn('startGame', { roomId }),
+  watch: (cb) => watchRoom(roomId, uid, cb),
+  open: () => new OnlineClient(roomId, uid),
+});
+
+/** The preview has no server: a cast room with only you and bots in it, played in the browser. */
+export function mockCastRoom(name: string, timers: Timers): RoomApi {
+  const uid = 'you';
+  const meta: RoomMeta = { host: uid, status: 'lobby', createdAt: Date.now(), timers, spies: 1, cast: true };
+  let bots = 0; // they are called bot1, bot2… in the order they came, as in a game against bots
+  let cast: Cast = {};
+  let cb: WatchCb | null = null;
+  const ids = () => [uid, ...Array.from({ length: bots }, (_, i) => `bot${i + 1}`)];
+  const tell = () => {
+    const seat = (id: string, i: number): [string, LobbyEntry] => [id, { name: i ? BOT_NAMES[i - 1] : name, isBot: i > 0, joinedAt: i }];
+    cb?.({ ...meta }, Object.fromEntries(ids().map(seat)), { ...cast });
+  };
+  return {
+    uid,
+    addBot: async () => {
+      if (bots < BOT_NAMES.length) bots++;
+      tell();
+    },
+    removePlayer: async (id) => {
+      if (id === uid) return;
+      // the bots behind it move up a place, and keep their roles
+      const order = ids().filter((x) => x !== id);
+      const roles = order.map((x) => cast[x]);
+      bots--;
+      cast = {};
+      ids().forEach((x, i) => roles[i] && (cast[x] = roles[i]));
+      tell();
+    },
+    setSpies: async (n) => {
+      meta.spies = n;
+      tell();
+    },
+    setRole: async (id, role) => {
+      cast = castRole(ids(), cast, meta.spies, id, role);
+      tell();
+    },
+    start: async () => {
+      meta.status = 'playing';
+      tell();
+    },
+    watch: (f) => {
+      cb = f;
+      tell();
+      return () => (cb = null);
+    },
+    open: () => new LocalClient(bots + 1, name, meta.spies, undefined, fitCast(ids(), cast, meta.spies)),
+  };
+}
+
+function watchRoom(roomId: string, uid: string, cb: WatchCb): () => void {
   let meta: RoomMeta | null | undefined;
   let lobby: Record<string, LobbyEntry> | undefined;
   // Only report once both parts have loaded, so a half-loaded room is never shown.
+  let cast: Cast = {};
   const emit = () => {
-    if (meta !== undefined && lobby !== undefined) cb(meta, lobby);
+    if (meta !== undefined && lobby !== undefined) cb(meta, lobby, cast);
   };
   const onError = (e: Error) => console.error('watchRoom', e);
+  // who gets which role: only the host of such a room may read it
+  let u3: (() => void) | null = null;
+  const watchCast = () => {
+    if (u3 || !meta?.cast || meta.host !== uid || meta.status !== 'lobby') return;
+    u3 = onValue(
+      ref(db, `rooms/${roomId}/cast`),
+      (s) => {
+        cast = s.val() ?? {};
+        emit();
+      },
+      onError,
+    );
+  };
   const u1 = onValue(
     ref(db, `rooms/${roomId}/meta`),
     (s) => {
       meta = s.val();
+      watchCast();
       emit();
     },
     onError,
@@ -271,5 +359,6 @@ export function watchRoom(
   return () => {
     u1();
     u2();
+    u3?.();
   };
 }

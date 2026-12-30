@@ -8,6 +8,10 @@ import {
   cleanTimers,
   type Timers,
   botAction,
+  castRole,
+  fitCast,
+  type Cast,
+  type Role,
   createGame,
   gameRecord,
   stampClock,
@@ -33,6 +37,7 @@ const db = () => getDatabase();
 /**
  * Everything about a room lives under rooms/{roomId} so each change is one atomic transaction:
  *   meta     { host, status, createdAt }           readable by signed-in users
+ *   cast     { [uid]: role }                       readable only by the host (rooms where the host hands out roles)
  *   lobby    { [uid]: { name, isBot, joinedAt } }  readable by signed-in users
  *   public   { json }  PublicView                  readable by signed-in users
  *   private  { [uid]: { json } }  PrivateView      readable only by that uid
@@ -44,7 +49,8 @@ interface LobbyEntry {
   joinedAt: number;
 }
 interface Room {
-  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number; timers?: Timers; spies?: number };
+  meta: { host: string; status: 'lobby' | 'playing' | 'over'; createdAt: number; timers?: Timers; spies?: number; cast?: boolean };
+  cast?: Cast;
   lobby?: Record<string, LobbyEntry>;
   public?: { json: string; seq: number };
   private?: Record<string, { json: string }>;
@@ -153,14 +159,20 @@ function writeGame(room: Room, s: GameState): Room {
 
 // ---------------------------------------------------------------- lobby
 
+/** Everyone in the lobby, in the order they came. */
+const seatedIn = (room: Room) => Object.entries(room.lobby ?? {}).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+
 export const createRoom = onCall(async (req) => {
   const uid = uidOf(req);
+  // a room where the host hands out the roles: root only
+  const cast = (req.data as { cast?: unknown })?.cast === true;
+  if (cast) await requireRoot(req);
   const name = str((req.data as { name?: unknown })?.name, 'ชื่อ', 16);
   const timers = cleanTimers((req.data as { timers?: Partial<Timers> })?.timers);
   for (let attempt = 0; attempt < 10; attempt++) {
     const roomId = Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     const room: Room = {
-      meta: { host: uid, status: 'lobby', createdAt: Date.now(), timers },
+      meta: { host: uid, status: 'lobby', createdAt: Date.now(), timers, ...(cast ? { cast } : {}) },
       lobby: { [uid]: { name, isBot: false, joinedAt: Date.now() } },
     };
     const res = await db()
@@ -220,6 +232,24 @@ export const setSpies = onCall(async (req) => {
   return { ok: true };
 });
 
+/** The host of a cast room gives a player (or bot) a role; without one it is left to chance. */
+export const setRole = onCall(async (req) => {
+  const uid = uidOf(req);
+  const roomId = roomIdOf(req.data);
+  const d = req.data as { playerId?: unknown; role?: unknown };
+  const playerId = str(d.playerId, 'ผู้เล่น', 128);
+  const role = d.role ? (d.role as Role) : null;
+  if (role && !['ruler', 'loyal', 'rebel', 'spy'].includes(role)) throw new HttpsError('invalid-argument', 'บทบาทไม่ถูกต้อง');
+  await withRoom(roomId, (room) => {
+    if (room.meta.host !== uid || !room.meta.cast) throw new HttpsError('permission-denied', 'เฉพาะเจ้าของห้องกำหนดบทบาท');
+    if (room.meta.status !== 'lobby') throw new HttpsError('failed-precondition', 'เกมเริ่มไปแล้ว');
+    if (!room.lobby?.[playerId]) throw new HttpsError('not-found', 'ผู้เล่นคนนี้ไม่อยู่ในห้องแล้ว');
+    room.cast = castRole(seatedIn(room).map(([id]) => id), room.cast, room.meta.spies, playerId, role);
+    return room;
+  });
+  return { ok: true };
+});
+
 export const removePlayer = onCall(async (req) => {
   const uid = uidOf(req);
   const roomId = roomIdOf(req.data);
@@ -230,12 +260,16 @@ export const removePlayer = onCall(async (req) => {
     const lobby = room.lobby ?? {};
     delete lobby[playerId];
     room.lobby = lobby;
+    if (room.cast) delete room.cast[playerId];
     if (playerId === room.meta.host) {
       const nextHost = Object.entries(lobby)
         .filter(([, e]) => !e.isBot)
         .sort((a, b) => a[1].joinedAt - b[1].joinedAt)[0];
       if (!nextHost) return null; // no humans left: delete the room
       room.meta.host = nextHost[0];
+      // the roles were the old host's to give, and secret: without them it is an ordinary room
+      delete room.meta.cast;
+      delete room.cast;
     }
     return room;
   }).catch((e) => {
@@ -252,11 +286,11 @@ export const startGame = onCall(async (req) => {
   await withRoom(roomId, (room) => {
     if (room.meta.host !== uid) throw new HttpsError('permission-denied', 'เฉพาะเจ้าของห้อง');
     if (room.meta.status !== 'lobby') throw new HttpsError('failed-precondition', 'เกมเริ่มไปแล้ว');
-    const seats = Object.entries(room.lobby ?? {})
-      .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
-      .map(([id, e]) => ({ id, name: e.name, isBot: e.isBot }));
+    const seats = seatedIn(room).map(([id, e]) => ({ id, name: e.name, isBot: e.isBot }));
     if (seats.length < MIN_PLAYERS) throw new HttpsError('failed-precondition', `ต้องมีอย่างน้อย ${MIN_PLAYERS} คน`);
-    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { drawRoles: true, timers: room.meta.timers, spies: room.meta.spies }));
+    const given = room.meta.cast ? { roles: fitCast(seats.map((x) => x.id), room.cast, room.meta.spies) } : { drawRoles: true };
+    delete room.cast;
+    const state = runBots(createGame(seats, Math.floor(Math.random() * 2 ** 31), { ...given, timers: room.meta.timers, spies: room.meta.spies }));
     return writeGame(room, state);
   });
   return { ok: true };

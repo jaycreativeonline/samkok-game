@@ -335,6 +335,8 @@ export interface GameState {
   /** Recent visual effects for clients to animate (numbered so each plays once). */
   fx?: Fx[];
   fxN?: number;
+  /** The host handed out the roles: nobody drew a role card. */
+  rolesGiven?: boolean;
   /** ⛓️ โซ่ตรวน: the pairs bound to each other. */
   links?: [string, string][];
   /** 2 when the game is played with two spies (missing = one). */

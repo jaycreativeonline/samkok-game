@@ -1269,3 +1269,15 @@ body.has-ask .fx-announce { top: 12%; opacity: 0.92; }
 }
 .ink-mode .rp-set { padding: 7px 7px; }
 .ink-mode .rp-set .role-chip { font-size: 10.5px; padding: 1px 5px; }
+
+/* a room where the host hands out the roles */
+.ink-cast { grid-column: 1 / -1; }
+.ink-cast .ink-btn { align-self: start; margin-top: 10px; }
+.lobby-list li { gap: 8px; }
+.lobby-list .ll-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lobby-list .ll-name small { opacity: 0.7; }
+.lobby-list .ll-gap, .lobby-list [data-kick] { width: 68px; flex: none; padding-inline: 0; }
+.cast-note { margin: 4px 0 8px; }
+.cast-role { flex: none; width: 132px; padding: 6px 8px; border-radius: 4px; border: 1px solid rgba(240, 220, 185, 0.45); background: #2a1e14; color: #efe0c4; font: inherit; font-size: 14px; }
+.cast-role:disabled { opacity: 0.55; }
+@media (max-width: 640px) { .cast-role { width: 116px; padding: 6px 4px; font-size: 13px; } .lobby-list .ll-gap, .lobby-list [data-kick] { width: 58px; } .lobby-list .ll-name small { display: block; } }

@@ -50,6 +50,8 @@ export interface GameOptions {
   timers?: Timers;
   /** 1 (default) or 2 spies; two only count from six players on. */
   spies?: number;
+  /** Roles handed out by the host, by player id: nobody draws a role card, and whoever is not named gets one of the rest. */
+  roles?: Record<string, Role>;
   /** Test mode: the generals, roles and starting hands are chosen instead of dealt. */
   sandbox?: SandboxSetup;
 }
@@ -137,9 +139,9 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
     return s;
   }
 
-  if (opts.sandbox?.roles) {
+  const want = opts.roles ?? opts.sandbox?.roles;
+  if (want) {
     // roles asked for are given first; the others are dealt from what is left
-    const want = opts.sandbox.roles;
     const left = [...roles];
     const fixed = seats.map((info) => {
       const r = want[info.id];
@@ -167,6 +169,10 @@ export function createGame(seats: SeatInfo[], seed: number, opts: GameOptions = 
   const rulerIdx = roles.indexOf('ruler');
   const order = seats.map((_, i) => (i + rulerIdx) % seats.length);
   s.players = order.map((seatIdx, seat) => newPlayer(seats[seatIdx], seat, roles[seatIdx]));
+  if (opts.roles) {
+    s.rolesGiven = true;
+    log(s, 'เจ้าของห้องกำหนดบทบาทไว้แล้ว');
+  }
   beginGenerals(s, opts.pickGenerals !== false);
   return s;
 }

@@ -74,6 +74,8 @@ export interface PublicView {
   fx: Fx[];
   /** ⛓️ โซ่ตรวน: the pairs bound to each other. */
   links: Link[];
+  /** The host handed out the roles: each player's card turns over while the generals are picked. */
+  rolesGiven?: boolean;
   /** Role cards still face down (only during the 'role' phase). */
   roleCards: number;
   /** Which of those places have already been taken (everyone draws at once). */
@@ -190,6 +192,7 @@ export function publicView(s: GameState): PublicView {
     turn: s.turn,
     seq: s.seq,
     links: ironLinks(s),
+    rolesGiven: s.rolesGiven,
     fx: (s.fx ?? []).map((e) => (secretFx(e) ? { ...e, card: undefined } : e)),
     roleCards: s.roleDeck?.length ?? 0,
     roleTaken: (s.roleDeck ?? []).map((r, i) => (r ? -1 : i)).filter((i) => i >= 0),

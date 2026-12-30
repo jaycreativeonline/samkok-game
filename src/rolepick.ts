@@ -1,6 +1,7 @@
 import { ROLE_NAMES, roleSet, TWO_SPIES_FROM, type Role } from '../shared/engine';
 
 const ICON: Record<Role, string> = { ruler: '👑', loyal: '🛡️', spy: '🎭', rebel: '⚔️' };
+export const roleIcon = (r: Role) => ICON[r];
 
 /** How many of each role a table gets, as chips. */
 export function roleChips(players: number, spies = 1): string {
