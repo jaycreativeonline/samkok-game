@@ -2571,8 +2571,6 @@ function afterTacticUsed(s: GameState, me: Player, kind: CardKind) {
     me.turnUsed.push('strategist');
     drawLog(s, me, 1, 'เสนาธิการ');
   }
-  // ลิโป้เทพ pays for tactics that work at once (ยับยั้ง too), before anyone answers them
-  if (hasSkill(me, 'noTricks') && !isDelayedKind(kind)) choice(s, 'tricksPay', me.id);
   if (hasSkill(me, 'meiwu') && !isDelayedKind(kind)) {
     if (me.gold > 0) choice(s, 'meiwuPay', me.id);
     else {
@@ -2947,11 +2945,6 @@ function choicePrompt(s: GameState, task: Extract<Task, { t: 'choice' }>, p: Pla
       if (pool.length === 0) return null;
       const n = Math.min(d.count, pool.length);
       return { ...base, kind: 'cards', zone: d.zone ?? 'hand', filter: 'any', count: n, reason: `${d.why}: เลือกทิ้งการ์ด ${n} ใบ${d.zone === 'equipAll' ? ' (ในมือหรืออุปกรณ์)' : ''}` };
-    }
-    case 'tricksPay': {
-      const opts = [{ id: 'hp', label: 'เสียพลังชีวิต 1 หน่วย' }];
-      if (tok(p) >= 1) opts.unshift({ id: 'rage', label: `💢 เสียโทสะ 1 อัน (มี ${tok(p)})` });
-      return { ...base, kind: 'choose', reason: 'ไม่ถนัดกลอุบาย: ใช้การ์ดกลยุทธ์ ต้องจ่ายเพิ่ม', options: opts };
     }
     case 'rageCounter': {
       const t = getPlayer(s, d.tgt);
@@ -3758,13 +3751,6 @@ function resolveChoice(s: GameState, task: Extract<Task, { t: 'choice' }>, me: P
       for (const c of cards) discardFrom(s, me, c.id);
       log(s, `${who(me)} ทิ้ง ${cards.map(cardLabel).join(', ')} (${d.why})`);
       if (d.by) afterLoss(s, me, getPlayer(s, d.by), { hand: true, cards });
-      return;
-    case 'tricksPay':
-      if (opt === 'rage' && tok(me) >= 1) spendTok(s, me, 1, 'ไม่ถนัดกลอุบาย');
-      else {
-        log(s, `💢 ${who(me)} ไม่ถนัดกลอุบาย: เสียพลังชีวิต 1 หน่วย`);
-        s.stack.push({ t: 'damage', src: null, tgt: me.id, n: 1, via: 'loss' });
-      }
       return;
     case 'rageCounter':
       if (opt !== 'yes') return;

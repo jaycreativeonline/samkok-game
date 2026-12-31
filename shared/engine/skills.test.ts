@@ -2842,40 +2842,21 @@ describe('ขุนพลเทพ: ทุกสกิล', () => {
     expect(me(s, 0).tokens).toBe(3); // one for each player hurt
   });
 
-  it.each([
-    ['rage', 2, 1, 0],
-    ['hp', 2, 2, 1],
-    ['hp', 0, 0, 1], // no rage: only life is offered
-  ])('ลิโป้เทพ ⚠️ ไม่ถนัดกลอุบาย: a tactic that works at once costs 1 rage or 1 life (%s, holding %i)', (pay, rage, left, lost) => {
+  it('ลิโป้เทพ uses tactics like anyone else, ยับยั้ง too: no rage and no life to pay', () => {
     let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
-    P(s, 0).tokens = rage;
     const l = card('supply');
-    P(s, 0).hand = [l];
-    s = applyAction(s, 'p0', { type: 'play', cardId: l.id });
-    expect(s.prompt!.options!.map((o) => o.id)).toEqual(rage ? ['rage', 'hp'] : ['hp']);
-    s = drive(s, choose('p0', pay));
-    expect(me(s, 0).tokens).toBe(left); // losing life this way earns no rage
-    expect(me(s, 0).hp).toBe(me(s, 0).maxHp - lost);
-    expect(me(s, 0).hand).toHaveLength(2); // the card still does its work
-  });
-
-  it('ลิโป้เทพ ⚠️ ไม่ถนัดกลอุบาย: ยับยั้ง costs too; delayed tactics, strikes and his own skills are free', () => {
-    let s = table(['lubugod', 'zhangliao', 'guojia', 'xuchu']);
-    const l = card('lightning');
     P(s, 0).hand = [l];
     s = drive(applyAction(s, 'p0', { type: 'play', cardId: l.id }));
     expect(me(s, 0)).toMatchObject({ tokens: 2, hp: me(s, 0).maxHp });
-    expect(me(s, 0).delayed).toHaveLength(1);
-    s = drive(applyAction(s, 'p0', { type: 'skill', key: 'skyHalberd', cardIds: [], target: 'p1' }));
-    expect(me(s, 0)).toMatchObject({ tokens: 1, hp: me(s, 0).maxHp }); // 2 for the skill, 1 back for the damage
+    expect(me(s, 0).hand).toHaveLength(2);
     s = table(['zhangliao', 'lubugod', 'guojia', 'xuchu']);
     const r = card('sabotage');
     const n = card('nullify');
     P(s, 0).hand = [r];
     P(s, 1).hand = [n, card('feast')];
     s = applyAction(s, 'p0', { type: 'play', cardId: r.id, target: 'p1' });
-    s = drive(s, any((st) => (st.prompt?.kind === 'nullify' && st.prompt.group?.includes('p1') && me(st, 1).hand.length === 2 ? { type: 'respond', cardIds: [n.id] } : undefined), choose('p1', 'rage')));
-    expect(me(s, 1).tokens).toBe(1);
+    s = drive(s, (st) => (st.prompt?.kind === 'nullify' && st.prompt.group?.includes('p1') && me(st, 1).hand.length === 2 ? { type: 'respond', cardIds: [n.id] } : undefined));
+    expect(me(s, 1)).toMatchObject({ tokens: 2, hp: me(s, 1).maxHp });
     expect(me(s, 1).hand).toHaveLength(1);
   });
 
