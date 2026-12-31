@@ -29,6 +29,7 @@ import {
   type PlayerView,
   type PublicPlayer,
   type Role,
+  type SkillDef,
   type SkillSpec,
 } from '../shared/engine';
 import type { GameClient } from './clients';
@@ -962,6 +963,18 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
   const role = p.id === me.id ? v.myRole : p.role;
   // on your own box, a skill you can use right now is a button too (not only in the bar above)
   const usable = p.id === me.id && isCurrent && v.phase === 'play' && !v.prompt && p.alive ? activeSkills(me, v.players) : [];
+  /** The buttons for one skill: one, or one for each of its uses (เตียวหยุน's ♥ / ♦), named by what is in the brackets. */
+  const useBtns = (s: SkillDef, mark = '') => {
+    const btn = (key: string, label: string) =>
+      `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(skillPlain(s.text))}">${mark}${skillIcon(s.icon)} ${esc(label)}<b>ใช้</b></button>`;
+    if (usable.some((u) => u.key === s.key)) return btn(s.key, s.name);
+    return usable
+      .filter((u) => u.owner === s.key)
+      .map((u) => btn(u.key, u.label.match(/\((.*)\)/)?.[1] ?? u.label))
+      .join('');
+  };
+  // จอเจ๋า: a skill borrowed from a form is pressed here like his own (its 🎭 tag below only shows the card)
+  const borrowed = p.borrowed && GENERALS[p.borrowed.general]?.skills.find((s) => s.key === p.borrowed!.key);
   return `
     <div data-pid="${esc(p.id)}" data-g="${esc(p.general)}" style="--pc:${seatColor(p)};${place}" class="player ${KINGDOM_CLASS[g.kingdom]} ${g.god ? 'god' : ''} ${p.chained ? 'chained' : ''} ${p.fireChain ? 'fire-chained' : ''} ${!isCurrent && v.phase === 'play' ? 'waiting' : ''} ${p.alive ? '' : 'dead'} ${isCurrent ? 'current' : ''} ${isPrompted ? 'prompted' : ''} ${targetable ? 'targetable' : ''}"
       ${targetable ? `data-act="target" data-id="${esc(p.id)}"` : ''}>
@@ -976,17 +989,12 @@ function playerPanel(v: PlayerView, p: PublicPlayer, me: PublicPlayer, targetabl
       </div>
       <div class="p-general" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`} title="แตะเพื่อดูสกิล">${esc(g.name)} <small>ⓘ</small></div>
       <div class="p-skills" ${targetable ? '' : `data-act="info" data-id="${esc(p.id)}"`}>${g.skills
-        .map((s) => {
-          const useBtn = (key: string, label: string) =>
-            `<button class="sk sk-use" style="--skd:-${Date.now() % 1100}ms;--sks:-${Date.now() % 2200}ms" data-act="skill" data-key="${esc(key)}" title="กดเพื่อใช้ ${esc(s.name)}: ${esc(skillPlain(s.text))}">${skillIcon(s.icon)} ${esc(label)}<b>ใช้</b></button>`;
-          if (usable.some((u) => u.key === s.key)) return useBtn(s.key, s.name);
-          // one skill with several uses (เตียวหยุน's ♥ / ♦): a button for each, named by what is in its brackets
-          const ways = usable.filter((u) => u.owner === s.key);
-          return ways.length
-            ? ways.map((u) => useBtn(u.key, u.label.match(/\((.*)\)/)?.[1] ?? u.label)).join('')
-            : `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(skillPlain(s.text))}">${skillIcon(s.icon)} ${esc(s.name)}</span>`;
-        })
-        .join('')}</div>
+        .map(
+          (s) =>
+            useBtns(s) ||
+            `<span class="sk ${s.type === 'ruler' && role !== 'ruler' ? 'off' : ''}" title="${esc(s.name)}: ${esc(skillPlain(s.text))}">${skillIcon(s.icon)} ${esc(s.name)}</span>`,
+        )
+        .join('')}${borrowed ? useBtns(borrowed, '🎭 ') : ''}</div>
       <div class="p-hp">${hearts(p)}</div>
       <div class="p-meta">
         <span class="hand-backs" title="การ์ดในมือ ${p.handCount} ใบ">${'<i></i>'.repeat(Math.min(p.handCount, 6))}<b>${p.handCount}</b></span>

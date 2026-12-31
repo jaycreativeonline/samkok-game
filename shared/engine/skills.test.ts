@@ -1394,6 +1394,19 @@ describe('บังเต๊ก (reworked)', () => {
 });
 
 describe('ไช่เหวินจี (reworked)', () => {
+  it('จอเจ๋า uses a borrowed ขลุ่ยสิบแปดท่อน on his turn like his own', () => {
+    let s = table(['zuoci', 'zhangliao', 'guojia', 'luxun']);
+    P(s, 0).borrowed = { general: 'caiwenji', key: 'eighteenFlute' };
+    P(s, 1).hp = 2;
+    const pay = card('feast');
+    P(s, 0).hand = [pay];
+    stack(s, card('supply', 'club'), card('feast', 'heart'));
+    expect(activeSkills(playerView(s, 'p0').players[0], playerView(s, 'p0').players).map((x) => x.key)).toContain('eighteenFlute');
+    s = drive(useSkill(s, 0, 'eighteenFlute', [pay.id]), choose('p0', 'p1'));
+    expect(me(s, 1).hp).toBe(3);
+    expect(me(s, 0).hand.map((c) => c.def)).toEqual(['supply']);
+    expect(activeSkills(P(s, 0), s.players).map((x) => x.key)).not.toContain('eighteenFlute'); // once a turn
+  });
   it('ขลุ่ยสิบแปดท่อน: ♥ heals the chosen player, the rest go to hand', () => {
     let s = table(['caiwenji', 'zhangliao', 'guojia', 'luxun']);
     me(s, 1).hp = 2;
