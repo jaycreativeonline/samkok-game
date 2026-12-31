@@ -1266,7 +1266,7 @@ export const GENERALS: Record<string, General> = {
   lubugod: {
     name: 'ลิโป้เทพ',
     kingdom: 'qun',
-    hp: 6,
+    hp: 5,
     gender: 'm',
     god: true,
     skills: [
