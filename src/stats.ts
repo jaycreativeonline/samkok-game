@@ -1,4 +1,4 @@
-import { get, limitToLast, orderByChild, query, ref } from 'firebase/database';
+import { endBefore, get, limitToLast, orderByChild, query, ref } from 'firebase/database';
 import { GENERALS, ROLE_NAMES, type GameRecord, type Role, type Winner } from '../shared/engine';
 import { esc } from './dom';
 import { db, memberUser } from './firebase';
@@ -6,20 +6,33 @@ import { db, memberUser } from './firebase';
 /**
  * Game statistics: how long each finished game took, who won, who lost and who was what.
  * Only online games count: the server files each one when it ends. Games against bots are not kept.
+ * Everyone sees only the games they played in themselves.
  */
 
 const PREVIEW = import.meta.env.VITE_PREVIEW === '1';
-const ONLINE_MAX = 200;
+/** Games are fetched this many at a time, newest first, until this many of yours are found or there are no more. */
+const PAGE = 200;
+const MINE_MAX = 200;
 
-async function loadOnline(): Promise<GameRecord[]> {
+const playedIn = (r: GameRecord, uid: string | null) => r.players.some((p) => p.id === uid);
+
+async function loadMine(uid: string | null): Promise<GameRecord[]> {
   // the offline preview has no server (a test page may hand it sample records)
-  if (PREVIEW) return (window as unknown as { __previewStats?: GameRecord[] }).__previewStats ?? [];
-  const snap = await get(query(ref(db, 'stats'), orderByChild('endedAt'), limitToLast(ONLINE_MAX)));
-  const out: GameRecord[] = [];
-  snap.forEach((c) => {
-    out.push(c.val() as GameRecord);
-  });
-  return out;
+  if (PREVIEW) return ((window as unknown as { __previewStats?: GameRecord[] }).__previewStats ?? []).filter((r) => playedIn(r, uid));
+  const mine: GameRecord[] = [];
+  let before: { at: number; key: string } | null = null;
+  while (mine.length < MINE_MAX) {
+    const from = before ? [endBefore(before.at, before.key)] : [];
+    const snap = await get(query(ref(db, 'stats'), orderByChild('endedAt'), ...from, limitToLast(PAGE)));
+    const page: { key: string; rec: GameRecord }[] = [];
+    snap.forEach((c) => {
+      page.push({ key: c.key!, rec: c.val() as GameRecord });
+    });
+    mine.push(...page.map((x) => x.rec).filter((r) => playedIn(r, uid)));
+    if (page.length < PAGE) break;
+    before = { at: page[0].rec.endedAt, key: page[0].key };
+  }
+  return mine;
 }
 
 const WINNER_TEXT: Record<Winner, string> = {
@@ -66,7 +79,7 @@ function summaryHtml(list: GameRecord[], uid: string | null): string {
   const tile = (n: string, label: string) => `<div class="st-tile"><b>${n}</b><span>${label}</span></div>`;
   return `
     <div class="st-tiles">
-      ${tile(String(list.length), 'เกมที่จบแล้ว')}
+      ${tile(String(list.length), 'เกมที่คุณเล่น')}
       ${tile(played ? `${won}/${played}` : '–', 'คุณชนะ')}
       ${tile(played ? `${Math.round((won / played) * 100)}%` : '–', 'อัตราชนะ')}
       ${tile(list.length ? `${Math.max(1, Math.round(total / list.length / 60000))} นาที` : '–', 'เฉลี่ยต่อเกม')}
@@ -104,7 +117,7 @@ export async function openStats() {
   const wrap = document.createElement('div');
   wrap.className = 'guide stats';
   document.body.appendChild(wrap);
-  const uid = memberUser()?.uid ?? null;
+  const uid = PREVIEW ? 'you' : (memberUser()?.uid ?? null);
   let online: GameRecord[] | null = null;
   let failed = false;
 
@@ -116,8 +129,8 @@ export async function openStats() {
         : failed
           ? '<p class="st-empty">โหลดสถิติไม่ได้ในตอนนี้ ลองใหม่อีกครั้ง</p>'
           : `${summaryHtml(list, uid)}
-          ${list.length ? list.map((r) => recordHtml(r, uid)).join('') : '<p class="st-empty">ยังไม่มีเกมออนไลน์ที่เล่นจบ เล่นกับเพื่อนให้จบสักเกมแล้วผลจะมาอยู่ที่นี่</p>'}
-          <p class="st-note">เก็บเฉพาะเกมออนไลน์ที่เล่นจนจบ (ทุกคนในกลุ่มเห็น) · เกมกับบอทไม่ถูกเก็บ</p>`;
+          ${list.length ? list.map((r) => recordHtml(r, uid)).join('') : '<p class="st-empty">คุณยังไม่มีเกมออนไลน์ที่เล่นจบ เล่นกับเพื่อนให้จบสักเกมแล้วผลจะมาอยู่ที่นี่</p>'}
+          <p class="st-note">แสดงเฉพาะเกมออนไลน์ที่คุณเล่นและเล่นจนจบ · เกมกับบอทไม่ถูกเก็บ</p>`;
     wrap.innerHTML = `
       <div class="gd-box" role="dialog" aria-label="สถิติการเล่น">
         <header class="gd-head">
@@ -138,7 +151,7 @@ export async function openStats() {
   });
   draw();
   try {
-    online = await loadOnline();
+    online = await loadMine(uid);
   } catch {
     online = [];
     failed = true;
