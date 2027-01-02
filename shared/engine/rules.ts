@@ -226,7 +226,7 @@ export function answersPrompt(
 
 // ---------------------------------------------------------------- active skills
 
-export type SkillTarget = 'unchained' | 'gearAny' | 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | 'gearNear' | 'shuOther' | 'near2' | null;
+export type SkillTarget = 'unchained' | 'gearAny' | 'strike' | 'sabotage' | 'raid' | 'duel' | 'other' | 'female' | 'spy' | 'male' | 'strikeFar' | 'tigerWolf' | 'raidNear' | 'handOther' | 'anyone' | 'hurt' | 'gearNear' | 'near2' | null;
 
 export interface SkillSpec {
   key: string;
@@ -272,7 +272,7 @@ const SPECS: SkillSpec[] = [
   { key: 'shentingDuel', label: 'ท้าดวลที่เสินถิง (โจมตี = ท้าประลอง)', count: 1, filter: 'strike', zone: 'usable', target: 'duel' },
   { key: 'ratCase', label: 'สืบคดีขี้หนู (ดูมือ)', count: 0, filter: 'any', zone: 'usable', target: 'handOther' },
   { key: 'incite', label: 'ยุให้บุกเมือง (มอบการ์ดโจมตี)', count: 1, filter: 'strike', zone: 'usable', target: 'other' },
-  { key: 'chengduEdict', label: 'ราชโองการจากเฉิงตู (ขุนพลจ๊กโจมตีได้เพิ่มในเทิร์นหน้า)', count: 0, filter: 'any', zone: 'usable', target: 'shuOther' },
+  { key: 'chengduEdict', label: 'ราชโองการจากเฉิงตู (โจมตีได้เพิ่มในเทิร์นหน้า)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'heirRegent', label: 'ทายาทมหาอุปราช (ดูมือ)', count: 0, filter: 'any', zone: 'usable', target: 'other' },
   { key: 'eighteenFlute', label: 'ขลุ่ยสิบแปดท่อน (ทิ้ง 1 ใบ เปิด 2 ใบ)', count: 1, filter: 'any', zone: 'usable', target: null },
   { key: 'seizeTreasure', label: 'ยึดของมีค่า (เอาอุปกรณ์ มอบการ์ดในมือ 1 ใบแทน)', count: 1, filter: 'any', zone: 'usable', target: 'gearNear' },
@@ -395,8 +395,6 @@ export function skillTargets(players: Seated[], meId: string, spec: SkillSpec): 
         .map((p) => p.id);
     case 'near2':
       return others.filter((p) => distance(players, meId, p.id) <= 2).map((p) => p.id);
-    case 'shuOther':
-      return others.filter((p) => kingdomOf(p) === 'shu').map((p) => p.id);
     case 'anyone':
       return players.filter((p) => p.alive).map((p) => p.id);
     case 'hurt':

@@ -137,8 +137,8 @@ describe('เล่าปี่', () => {
     expect(me(s, 2).roundUsed).toContain('shoulder');
   });
 
-  it('คำสาบานสวนท้อ (ruler): two cards bring a dying Shu general back to 1', () => {
-    let s = table(['liubei', 'zhangfei', 'caocao', 'guojia'], ['ruler', 'loyal', 'rebel', 'spy']);
+  it('คำสาบานสวนท้อ (ruler): two cards bring anyone dying back to 1, whatever their kingdom', () => {
+    let s = table(['liubei', 'xuchu', 'caocao', 'guojia'], ['ruler', 'loyal', 'rebel', 'spy']);
     me(s, 0).hand = [card('duel'), card('feast')];
     me(s, 1).hp = 1;
     s.current = 2;
@@ -951,8 +951,8 @@ describe('ซุนเกี๋ยน', () => {
     expect(me(s, 0).hand).toHaveLength(4);
   });
 
-  it('พยัคฆ์กังตั๋ง: a Wu general who saves the ruler draws one', () => {
-    let s = table(['sunjian', 'zhangliao', 'lvmeng', 'guojia'], ['ruler', 'rebel', 'loyal', 'spy']);
+  it('พยัคฆ์กังตั๋ง: anyone who saves the ruler draws one', () => {
+    let s = table(['sunjian', 'zhangliao', 'xuchu', 'guojia'], ['ruler', 'rebel', 'loyal', 'spy']);
     me(s, 0).hp = 1;
     const peach = card('elixir');
     me(s, 2).hand = [peach];
@@ -992,7 +992,7 @@ describe('ซุนเซ็ก', () => {
     s = nextTurnOf(s, 0);
     expect(me(s, 0).hand).toHaveLength(2 + 3); // 2 from สืบทอดบิดา, 3 in his first draw phase
     s = nextTurnOf(s, 2);
-    expect(me(s, 2).hand).toHaveLength(3); // Wu loyal's first draw phase
+    expect(me(s, 2).hand).toHaveLength(2); // only his own first draw phase, not another Wu general's
   });
 });
 
@@ -1860,8 +1860,8 @@ describe('เตียวสิ้ว (reworked)', () => {
 });
 
 describe('เล่าเสี้ยน + จูกัดเจี๋ยม (reworked actives)', () => {
-  it('ราชโองการจากเฉิงตู: a Shu general strikes once more next turn', () => {
-    let s = table(['liushan', 'zhaoyun', 'guojia', 'luxun'], ['ruler', 'loyal', 'rebel', 'spy']);
+  it('ราชโองการจากเฉิงตู: any other player strikes once more next turn', () => {
+    let s = table(['liushan', 'zhangliao', 'guojia', 'luxun'], ['ruler', 'loyal', 'rebel', 'spy']);
     s = useSkill(s, 0, 'chengduEdict', [], 1);
     s = nextTurnOf(s, 1);
     expect(strikeLimit(me(s, 1))).toBe(2);
@@ -3201,8 +3201,8 @@ describe('ถามผู้เล่นพร้อมกัน', () => {
     expect(me(s, 1).hp).toBe(me(s, 1).maxHp);
   });
 
-  it('ทัพเรือคุ้มกัน: every Wu general is asked at once to guard for Sun Quan', () => {
-    let s = table(['caocao', 'sunquan', 'zhouyu', 'huanggai'], ['rebel', 'ruler', 'loyal', 'spy']);
+  it('ทัพเรือคุ้มกัน: everyone but the attacker is asked at once to guard for Sun Quan, whatever their kingdom', () => {
+    let s = table(['zhouyu', 'sunquan', 'xuchu', 'guojia'], ['rebel', 'ruler', 'loyal', 'spy']);
     const g = card('guard');
     me(s, 3).hand = [g];
     s = until(strike(s, 0, 1), (x) => x.prompt?.kind === 'guard');

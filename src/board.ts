@@ -1082,7 +1082,7 @@ export const SKILL_TYPE: Record<string, string> = {
   '🔴': 'ตอบโต้ — ทำงานเมื่อเกิดเหตุการณ์',
   '🟣': 'ตัดสิน — เกี่ยวกับการเปิดการ์ดตัดสิน',
   '⭐': 'สกิลพิเศษ — ทำงานเมื่อเงื่อนไขครบ',
-  '👑': 'จักรพรรดิ — ใช้ได้เฉพาะเมื่อเป็นจักรพรรดิ',
+  '👑': 'ทักษะจักรพรรดิ — ใช้ได้เมื่อเป็นจักรพรรดิเท่านั้น ไม่ต้องมีขุนพลก๊กเดียวกัน',
   '💗': 'กดใช้ — กดปุ่มสกิลในเทิร์นของคุณ',
   '🛡️': 'ตอบโต้ — ทำงานเมื่อกำลังจะตาย',
   '🪙': 'อัตโนมัติ — ทองคำ (❌ มีข้อเสียด้วย)',
@@ -1186,7 +1186,7 @@ export function generalCard(key: string, role: Role | null | undefined, o: { hp?
     <div class="gc-skills">${g.skills
       .map(
         (s) => `<div class="gc-skill ${s.type === 'ruler' && role !== 'ruler' ? 'sk-off' : ''}" data-key="${esc(s.key)}" title="${esc(SKILL_TYPE[s.icon] ?? '')}">
-          <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b></div><div class="gc-sk-text">${skillLines(s.text)}</div></div>`,
+          <div class="gc-sk-head">${skillIcon(s.icon)} <b>${esc(s.name)}</b>${s.type === 'ruler' ? ' <span class="gc-sk-kind">ทักษะจักรพรรดิ</span>' : ''}</div><div class="gc-sk-text">${skillLines(s.text)}</div></div>`,
       )
       .join('')}${g.rank === 'leader' ? '<div class="gc-note">⭐ มีผลเมื่อมีขุนพลก๊กเดียวกันคนอื่นยังมีชีวิต</div>' : ''}</div>
   </div>`;

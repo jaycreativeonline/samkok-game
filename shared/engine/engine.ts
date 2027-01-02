@@ -1084,10 +1084,10 @@ function stepTurnStart(s: GameState, task: Extract<Task, { t: 'turnStart' }>) {
 /** How many cards a draw phase brings. */
 function drawCount(s: GameState, p: Player): number {
   let n = 2;
-  // ซุนเซ็ก as ruler: every Wu general's first draw phase brings one more
+  // ซุนเซ็ก as ruler: his first draw phase brings one more
   if (!used(p.gameUsed, 'firstDraw')) {
     p.gameUsed.push('firstDraw');
-    if (kingdomOf(p) === 'wu' && s.players.some((x) => x.alive && hasSkill(x, 'jiangdongFoundation'))) n++;
+    if (hasSkill(p, 'jiangdongFoundation')) n++;
   }
   if (hasSkill(p, 'genius')) n++;
   if (hasSkill(p, 'oldButStrong') && p.hp <= 2) n++;
@@ -1749,9 +1749,9 @@ function stepNeed(s: GameState, task: Extract<Task, { t: 'need' }>) {
       return;
     }
   }
-  // Sun Quan as ruler may ask other Wu generals to guard for him.
+  // Sun Quan as ruler may ask everyone but the attacker to guard for him.
   if (isStrike && task.need === 'guard' && hasSkill(p, 'navalGuard')) {
-    task.helpers = (task.helpers ?? fromCurrent(s).filter((x) => x.id !== p.id && kingdomOf(x) === 'wu').map((x) => x.id)).filter((id) => getPlayer(s, id).alive);
+    task.helpers = (task.helpers ?? fromCurrent(s).filter((x) => x.id !== p.id && x.id !== src.id).map((x) => x.id)).filter((id) => getPlayer(s, id).alive);
     if (task.helpers.length) {
       task.helpAsk ??= newAsk(s);
       s.prompt = { player: task.helpers[0], kind: 'guard', about: p.id, group: [...task.helpers], ask: task.helpAsk, reason: `ทัพเรือคุ้มกัน: ${who(p)} ขอให้คุณใช้ตั้งรับแทน` };
@@ -2163,7 +2163,7 @@ function stepDying(s: GameState, task: Extract<Task, { t: 'dying' }>) {
     case 1:
     case 2:
       task.stage = 3;
-      if (kingdomOf(p) === 'shu') {
+      {
         const lb = holders(s, 'peachOath').find((x) => !used(x.roundUsed, 'peachOath') && usable(x).length >= 2);
         if (lb) choice(s, 'peachOath', lb.id, { who: p.id });
       }
@@ -4776,7 +4776,7 @@ function respond(s: GameState, me: Player, cardIds: number[], pay = false) {
           draw(s, dying, 1);
           log(s, `🤝 มิตรในศัตรู: ${who(me)} กับ ${who(dying)} จั่วคนละ 1 ใบ`);
         }
-        if (hasSkill(dying, 'jiangdongTiger') && kingdomOf(me) === 'wu') drawLog(s, me, 1, 'พยัคฆ์กังตั๋ง:');
+        if (hasSkill(dying, 'jiangdongTiger')) drawLog(s, me, 1, 'พยัคฆ์กังตั๋ง:');
       }
       cardUsed(s, me, card);
     } else {
